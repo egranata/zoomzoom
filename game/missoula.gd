@@ -5,9 +5,14 @@ var stream: RefCounted
 var elko := false
 var sagebrush
 
-func _init(nevada := false):
+var seattle := false
+var enhanced := not OS.get_cmdline_user_args().has("--no-enhancements")
+const LOCAL_MODELS = {Vector2i(11,-19): "coffee", Vector2i(14,-18): "crossings"}
+
+func _init(nevada := false, sound := false):
+	seattle = sound
 	elko = nevada
-	stream = preload("res://highway_stream.gd").new(nevada)
+	stream = preload("res://highway_stream.gd").new(nevada,seattle)
 
 signal roads_added(id: String, ways: Array)
 signal roads_removed(id: String)
@@ -76,7 +81,7 @@ var directions := [Vector2(.89016,-.45566),Vector2(-.8849,.46575),Vector2(.02285
 const NAMES := ["Brooks NE", "Brooks SW", "Reserve S", "Reserve N"]
 
 func elevation(x: float,z: float) -> float:
-	if not elko and (maxf(absf(x),absf(z)) <= 740.0 or terrain_grid.city.is_empty()):
+	if not stream.grid and (maxf(absf(x),absf(z)) <= 740.0 or terrain_grid.city.is_empty()):
 		return grade.dot(Vector2(x,z))
 	return terrain_grid.at(x,z)
 
@@ -85,7 +90,7 @@ func spawn(index: int) -> Transform3D:
 	var d: Vector2 = directions[index]
 	focus(p,true)
 	var y := elevation(p.x,p.y)
-	if elko:
+	if stream.grid:
 		y = roads.deck_height(p,data.spawns[index].road)
 	elif index>=4:
 		var road: String = data.spawns[index-4].road if index<9 else (NEW_STARTS.values()[index-9][2] if index<12 else stream.manifest.spawns[index-12].road)
@@ -94,15 +99,19 @@ func spawn(index: int) -> Transform3D:
 
 func _ready() -> void:
 	facade.shader = load("res://facade.gdshader")
-	if elko:
+	if stream.grid:
 		start_points.clear()
 		directions.clear()
-		data = {"region":"elko","origin":stream.manifest.origin,"coverage":{"cells":[]},
+		data = {"region":"seattle" if seattle else "elko","origin":stream.manifest.origin,"coverage":{"cells":[]},
 			"roads":[],"junctions":[],"connectors":[],"tiles":[],"tile_size":250,"spawns":stream.manifest.spawns}
-		terrain_grid.configure({},"res://m3/elko/terrain.bin",stream.manifest.terrain)
-		ground.shader = load("res://basin.gdshader")
-		ground.set_shader_parameter("land",load("res://art/elko_cover.png"))
-		sagebrush = preload("res://sagebrush.gd").new()
+		terrain_grid.configure({},stream.source_root+"terrain.bin",stream.manifest.terrain)
+		if seattle:
+			ground.shader = load("res://sound.gdshader")
+			ground.set_shader_parameter("cover",load("res://art/seattle_cover.png"))
+		else:
+			ground.shader = load("res://basin.gdshader")
+			ground.set_shader_parameter("land",load("res://art/elko_cover.png"))
+			sagebrush = preload("res://sagebrush.gd").new()
 		for extra in data.spawns:
 			start_points.append(Vector2(extra.point[0],extra.point[1]))
 			directions.append(Vector2(extra.direction[0],extra.direction[1]))
@@ -126,7 +135,7 @@ func _ready() -> void:
 			ground.set_shader_parameter(area,load("res://art/"+area+".jpg"))
 	index_roads(data.roads)
 	add_child(parking)
-	if not elko: landscape()
+	if not stream.grid: landscape()
 	roads = load("res://roads.gd").new()
 	add_child(roads)
 	roads.build(data,elevation)
@@ -248,11 +257,11 @@ func _build_chunk(key: Vector2i) -> void:
 	if elko and count==0 and not tile.parking:
 		sagebrush.scatter(self,key,tile_root)
 	if tile.trees: forest.build(tile.trees,suffix,tile_root)
-	if not elko and key==Vector2i(-4,1): city_sign()
-	if not elko and (key==Vector2i(11,-19) or key==Vector2i(14,-18)):
+	if enhanced and not stream.grid and key==Vector2i(-4,1): city_sign()
+	if enhanced and not stream.grid and LOCAL_MODELS.has(key):
 		var local = load("res://local_landmarks.gd").new()
 		tile_root.add_child(local)
-		local.build(self,"coffee" if key.x==11 else "crossings")
+		local.build(self,LOCAL_MODELS[key])
 	tile_root = null
 
 func tri(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,tint: Color) -> void:
@@ -357,7 +366,7 @@ func canopy(top: PackedVector3Array,center: Vector3,brand: String) -> void:
 		tile_root.add_child(island)
 
 func extrude(item: Dictionary,lot: bool) -> void:
-	if not lot and item.id=="822785942": return
+	if enhanced and not lot and item.id=="822785942": return
 	var footprint := PackedVector2Array()
 	var top := PackedVector3Array()
 	var roof := -INF
@@ -371,7 +380,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	var ids := Geometry2D.triangulate_polygon(footprint)
 	if ids.is_empty(): return
 	var place: Dictionary = {} if lot else places.get(item.id,{})
-	if elko and not lot: place = item.tags
+	if stream.grid and not lot: place = item.tags
 	var kind: String = place.get("type","")
 	var business: String = place.get("name","")
 	var seed_id := absi(hash(item.id))
@@ -381,7 +390,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	var paint := Color(["bdb8a6","99664e","c6b698","dfd4ba","885845","b8afa0"][seed_id%6])
 	var cap := Color("737579") if lot else paint.darkened(.47)
 	var pitched: bool = home or kind in ["restaurant","casino"]
-	match item.id:
+	match item.id if enhanced else "":
 		"750627752":
 			paint = Color("875333")
 			cap = Color("61483c")
@@ -418,7 +427,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 			accent = Color("cd3f21")
 	# The historic commercial blocks use narrower sash windows above shops.
 	var core := Vector2(center.x-3460,center.z+3960).rotated(-.39)
-	var historic: bool = not elko and absf(core.x)<285 and absf(core.y)<320 and not home and not lot and h>=5.2 and kind!="industrial"
+	var historic: bool = not stream.grid and absf(core.x)<285 and absf(core.y)<320 and not home and not lot and h>=5.2 and kind!="industrial"
 	if elko:
 		historic = Vector2(center.x,center.z).length()<330 and not home and not lot and h>=5.2
 		# OSM footprints anchor inferred downtown storefront materials.
@@ -430,26 +439,36 @@ func extrude(item: Dictionary,lot: bool) -> void:
 				accent = Color("65513b")
 			"534609812": accent = Color("9c252a")
 	if historic:
-		if not elko and place.get("height_source","estimate")=="estimate" and h<=6.5:
+		if not stream.grid and place.get("height_source","estimate")=="estimate" and h<=6.5:
 			h = [8.4,8.8,11.8,12.4,15.6][seed_id%5]
 		paint = Color(["904735","a05540","c7ae88","8c5d46","b77251","d1b99a"][seed_id%6])
 		if not elko: accent = Color(["2e4338","612a22","343840","183837"][seed_id%4])
 		pitched = false
-	if item.id in Landmarks.STYLES:
+	if enhanced and item.id in Landmarks.STYLES:
 		var style: Array = Landmarks.STYLES[item.id]
 		business = style[0]
 		h = style[1]
 		paint = Color(style[2])
 		accent = Color(style[3])
 		pitched = item.id=="671009338"
+	var model: String = item.get("model","") if enhanced else ""
+	if model:
+		business = ""
+		paint = Color("d2cdbc") if model=="armory" else Color("8e4028")
+		h = 11.5 if model=="armory" else 6.2
+		pitched = false
+	var glass := seattle and not lot and h>=18 and not home
+	if glass: paint = Color(["718188","acb5b7","56626a"][seed_id%3])
 	roof += h
 	center.y = roof
 	for p in footprint:
 		top.append(Vector3(p.x,elevation(p.x,p.y)-.047 if lot else roof,p.y))
-	if not lot and item.id=="824379739":
+	if model=="armory": Landmarks.new(self,details).armory(roof)
+	if model=="boats": Landmarks.new(self,details).boathouse(roof)
+	if enhanced and not lot and item.id=="824379739":
 		Landmarks.new(self,details).pavilion(top,center)
 		return
-	if not lot and item.id in Landmarks.STYLES:
+	if enhanced and not lot and item.id in Landmarks.STYLES:
 		Landmarks.new(self,details).decorate(item.id,top,center,h)
 	structures.set_uv2(Vector2.ZERO)
 	structures.set_uv(Vector2.ZERO)
@@ -458,7 +477,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	if lot:
 		parking_stripes(footprint)
 		return
-	if item.id in ["1226018240","1226018241","1226018270","1226018271"]:
+	if enhanced and item.id in ["1226018240","1226018241","1226018270","1226018271"]:
 		canopy(top,center,business)
 		return
 	var clockwise := Geometry2D.is_polygon_clockwise(footprint)
@@ -481,7 +500,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 		var normal := u.cross(up)
 		var middle := (a+b)*.5
 		if not clockwise: normal = -normal
-		if item.id=="810645183" and normal.z>.7 and length>12:
+		if enhanced and item.id=="810645183" and normal.z>.7 and length>12:
 			lettering("Montana Lil's Casino",middle+normal*.22-up*1.05,normal,length*.86,1.1,Color("fff1bd"))
 		var weight := minf(length,30.)*(1.0+normal.dot(front))
 		if historic and length>3:
@@ -495,7 +514,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 		var bottom := minf(roof-h-2,minf(elevation(a.x,a.z),elevation(b.x,b.z))-1)
 		var fall := roof-bottom
 		structures.set_color(paint)
-		structures.set_uv2(Vector2(h,3 if blank or length<1.5 else (1 if home else (5 if shop else (4 if historic else 2)))))
+		structures.set_uv2(Vector2(h,6 if glass else 3 if blank or length<1.5 else (1 if home else (5 if shop else (4 if historic else 2)))))
 		for uv in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(1,1),Vector2(0,1),Vector2(0,0)]:
 			structures.set_uv(Vector2(uv.x*columns,h-uv.y*fall))
 			structures.add_vertex(a.lerp(b,uv.x)-up*uv.y*fall)

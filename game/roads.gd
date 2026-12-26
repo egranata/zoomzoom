@@ -179,7 +179,7 @@ func update_focus(pos: Vector2) -> void:
 	var teleport := last_focus.distance_squared_to(pos)>140.0*140.0
 	last_focus = pos
 	pending.clear()
-	var distances := _distances(pos,KEEP)
+	var distances := _distances(pos,950 if region=="seattle" else KEEP)
 	if loading and (teleport or not distances.has(loading_key)): _load(loading_key)
 	_trim(distances)
 	var urgent := 545.0 if teleport else 330.0
@@ -188,7 +188,7 @@ func update_focus(pos: Vector2) -> void:
 		if distances[key] < urgent:
 			if loading: _load(loading_key)
 			if not active_cells.has(key): _load(key)
-		elif distances[key] < PREFETCH and not (loading and loading_key == key):
+		elif distances[key] < (690 if region=="seattle" else PREFETCH) and not (loading and loading_key == key):
 			pending.append(key)
 	pending.sort_custom(func(a,b): return distances[a]>distances[b])
 
@@ -248,6 +248,9 @@ func _paired_crest(r: Dictionary,a: Vector2,b: Vector2) -> float:
 	return peak
 
 func _profile(r: Dictionary) -> void:
+	if region=="seattle":
+		if r.has("clearance"): elevated[r.id] = true
+		return
 	if not r.tags.has("bridge") or r.tags.bridge=="no": return
 	var a := _v(r.points[0])
 	var b := _v(r.points[-1])
@@ -260,7 +263,7 @@ func _profile(r: Dictionary) -> void:
 	# the upper grade across the cut instead of tracing a trench on the deck.
 	var crest := -INF
 	if freeway and (road_refs.has(r.id) or region=="elko"):
-		crest = _paired_crest(r,a,b) if region=="elko" and arterial else _crest(a,b)
+		crest = _paired_crest(r,a,b) if arterial else _crest(a,b)
 	elevated[r.id] = [a,b,span,freeway,crest]
 	if not freeway: return
 	# Extend the elevated road onto incident ramps and carriageways, but
@@ -284,8 +287,22 @@ func _profile(r: Dictionary) -> void:
 				var path: Array = []
 				# A cloverleaf ramp can return beneath its own departure
 				# bridge. Measure lift along the first 135 m of that ramp.
-				if adjacent.tags.highway.ends_with("_link"):
-					var forward: bool = adjacent.nodes[0] == node
+				var forward: bool = adjacent.nodes[0] == node
+				var along: bool = adjacent.tags.highway.ends_with("_link")
+				if along and missoula and arterial:
+					# Keep radial grades continuous across short split ways at
+					# Wye, except where a loop returns beneath the bridge.
+					along = false
+					var inside := false
+					var outside := false
+					for i in adjacent.points.size():
+						var q := _v(adjacent.points[i if forward else -1-i])
+						if q.distance_to(endpoint)>=135: outside = inside
+						elif outside:
+							along = true
+							break
+						else: inside = true
+				if along:
 					var from := _v(adjacent.points[0 if forward else -1])
 					var distance := endpoint.distance_to(from)
 					for i in range(1,adjacent.points.size()):
@@ -301,6 +318,22 @@ func _profile(r: Dictionary) -> void:
 
 func deck_height(p: Vector2, id: String) -> float:
 	var ground: float = terrain.call(p.x,p.y)
+	if region=="seattle":
+		var road: Dictionary = by_id.get(id,{})
+		if not road.has("lift"): return ground
+		var nearest := INF
+		var minimum: float = road.get("clearance",0.)
+		var rise := minimum
+		var a := _v(road.points[0])
+		for i in range(1,road.points.size()):
+			var b := _v(road.points[i])
+			var foot := Geometry2D.get_closest_point_to_segment(p,a,b)
+			var distance := foot.distance_squared_to(p)
+			if distance<nearest:
+				nearest = distance
+				rise = maxf(minimum,maxf(road.lift[i-1]-a.distance_to(foot)*.085,road.lift[i]-b.distance_to(foot)*.085))
+			a = b
+		return ground+rise
 	var deck := ground
 	if elevated.has(id):
 		var profile: Array = elevated[id]
@@ -514,14 +547,14 @@ var cached_offsets := PackedVector2Array()
 
 func _downtown(p: Vector2) -> bool:
 	if missoula: return p.distance_to(Vector2(3380,-3840))<720
-	return region=="elko" and p.length()<950
+	return (region=="elko" and p.length()<950) or (region=="seattle" and p.length()<2400)
 
 func _road(r: Dictionary, deadline := 0) -> bool:
 	var freeway: bool = r.tags.highway in ["motorway","motorway_link"]
 	var bridge := elevated.has(r.id)
 	var surface: String = r.tags.get("surface","")
 	var unpaved: bool = region=="elko" and not bridge and (surface in ["dirt","unpaved","gravel","compacted","ground","sand"] or (r.tags.highway=="track" and surface.is_empty()))
-	active_road = r.id if bridge or approaches_90.has(r.id) else ""
+	active_road = r.id if bridge or r.has("lift") or approaches_90.has(r.id) else ""
 	var downtown := _downtown(_v(r.points[0]))
 	var half := float(r.width) / 2.0
 	var lanes := int(r.lanes)

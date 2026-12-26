@@ -93,7 +93,7 @@ func begin():
     for k in keys.keys(): key(k,false)
     print("Ticks ",ticks," farthest z ",far," last ",car.position," largest step ",max_gap," m, lane error ",max_error)
     if "--blocked" in OS.get_cmdline_user_args():
-        check(paused and far>=12249 and far<12251 and not d.available(game.blocked_at),"Pause on entering uncached region")
+        check(paused and far>=12104 and far<12107 and car.surface=="asphalt" and not d.available(game.blocked_at),"Pause on entering uncached region")
         var at:Vector3=car.position
         key(KEY_UP,true)
         await physics_frame

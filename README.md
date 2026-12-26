@@ -27,6 +27,7 @@ Browse scenery on the left. Switch as often as you like, then click a starting p
 | Missoula | Start at Brooks & Reserve, visit the [North Higgins Xs](reports/scenery/crossings.png), or look inside [Hunter Bay Coffee](reports/scenery/coffee.png). |
 | [US 93](reports/M3-drive.md) | Head south from Lolo toward Hamilton or take the US 93 exit at Wye toward Polson. |
 | [Elko, NV](reports/M3-elko.md) | Follow I‑80 east to [Elburz at exit 317](reports/M34.md), cross under the freeway to head west, or start downtown on East Idaho Street. |
+| [Seattle](reports/M35.md) | Cross Denny Way from South Lake Union, explore Fairview Avenue and downtown, or drive west on the Lake Washington floating bridge to the tunnel limit. |
 | Test track | Practice handling, braking and reversing on a closed course. |
 
 On mapped drives, the gold line traces your recent route. The trip meter counts forward and reverse travel even with the map closed. Returning with **B** starts a new line and keeps your mileage. Holding **R** or choosing a new drive clears both.
@@ -52,7 +53,7 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 
 ## Vision and roadmap
 
-The [game vision](docs/vision.md) describes a road trip simulator with different vehicles, weather, traffic, fuel stops and optional damage. The **current prototype** has one compact car and prepared regions in Montana and Nevada. Seattle and automatic acquisition of new regions are still on the [milestone roadmap](docs/milestones.md).
+The [game vision](docs/vision.md) describes a road trip simulator with different vehicles, weather, traffic, fuel stops and optional damage. The **current prototype** has one compact car and prepared regions in Montana, Nevada and Washington. Automatic acquisition of new regions is still on the [milestone roadmap](docs/milestones.md).
 
 For development, see the [architecture](docs/architecture.md), [world generation pipeline](docs/world.md), [scenery authoring guide](docs/scenery-agent.md) and [validation drives](docs/validation.md).
 

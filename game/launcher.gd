@@ -22,6 +22,12 @@ const NEVADA = [
 	["ElkoHills","East of Elko","I-80  /  Into the hills",102,Vector2(450,278),Vector2(497,243)],
 	["ElkoCity","Downtown Elko","City streets  /  Northeast",103,Vector2(389,361),Vector2(174,299)]
 ]
+const SEATTLE = [
+	["Union","South Lake Union","Westlake Avenue N  /  South toward Denny",200,Vector2(381,376),Vector2(125,294)],
+	["Lake","Lakefront","Fairview Avenue N  /  Southwest",201,Vector2(411,326),Vector2(472,212)],
+	["Fourth","Downtown","4th Avenue  /  Northwest",202,Vector2(386,429),Vector2(146,488)],
+	["Floating","Lake Washington","I-90 floating bridge  /  Westbound",203,Vector2(639,543),Vector2(536,602)]
+]
 const TRACK = [["Circuit","Test circuit","Closed course  /  Main straight",-1,Vector2(295,360),Vector2(345,337)]]
 const MINT := Color("80f1c0")
 const WHITE := Color("f4fafb")
@@ -50,9 +56,13 @@ func _ready():
 	label(page,"02    STARTING POINT",Vector2(696,38),15,MINT)
 	label(page,"Choose a drive",Vector2(54,66),35,WHITE)
 	label(page,"Esc   Exit",Vector2(512,80),15,Color("adc4cc"))
-	for i in 4:
-		var slot: int = [0,2,3,1][i]
-		var tab := button(page,["Missoula","Highway","Track","Elko"][i],["Missoula","US 93","Test track","Elko, NV"][i],Vector2(56+270*(slot%2),132+58*floori(slot*.5)),Vector2(258,48))
+	for i in 5:
+		var slot: int = [0,0,1,2,1][i]
+		var lower := i==1 or i==2
+		var width := 258 if lower else 168
+		var tab := button(page,["Missoula","Highway","Track","Elko","Seattle"][i],
+			["Missoula","US 93","Test track","Elko, NV","Seattle"][i],
+			Vector2(56+(width+12)*slot,190 if lower else 132),Vector2(width,48))
 		tab.toggle_mode = true
 		tab.pressed.connect(show_area.bind(i))
 		tabs.append(tab)
@@ -62,6 +72,9 @@ func _ready():
 	if preload("res://highway_stream.gd").catalog(true).spawns.is_empty():
 		tabs[3].disabled = true
 		tabs[3].tooltip_text = "Elko scenery catalog unavailable"
+	if preload("res://highway_stream.gd").catalog(false,true).spawns.is_empty():
+		tabs[4].disabled = true
+		tabs[4].tooltip_text = "Seattle scenery catalog unavailable"
 	preview.position = Vector2(94,254)
 	preview.scale = Vector2.ONE*.58
 	page.add_child(preview)
@@ -118,6 +131,7 @@ func show_area(index: int):
 		var overview := TextureRect.new()
 		overview.texture = preload("res://art/overview.svg") if index==0 else preload("res://art/highway.svg")
 		if index==3: overview.texture = preload("res://art/elko.svg")
+		if index==4: overview.texture = preload("res://art/seattle.png")
 		overview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		overview.size = Vector2(780,720)
 		overview.position = Vector2.ZERO
@@ -127,6 +141,9 @@ func show_area(index: int):
 			label(preview,"I-80",Vector2(203,513),15,MINT)
 			label(preview,"I-80",Vector2(521,151),15,MINT)
 			label(preview,"5 mi",Vector2(46,632),14,Color("adc4cc"))
+		elif index==4:
+			label(preview,"S E A T T L E",Vector2(246,404),18,WHITE)
+			label(preview,"I-90",Vector2(503,549),16,MINT)
 		elif index==0:
 			label(preview,"M I S S O U L A",Vector2(274,166),18,Color("deeeea"))
 			label(preview,"US  93",Vector2(162,470),14,Color("b0c8c9"))
@@ -145,7 +162,7 @@ func show_area(index: int):
 			line.add_point(Vector2(390+95*cos(a),360+95*sin(a)+(144 if i<=32 else -144)))
 		line.closed = true
 		preview.add_child(line)
-	var entries: Array = [STARTS,HIGHWAY,TRACK,NEVADA][index]
+	var entries: Array = [STARTS,HIGHWAY,TRACK,NEVADA,SEATTLE][index]
 	for i in entries.size():
 		var entry: Array = entries[i]
 		var row := button(choices,entry[0],"",Vector2(696,132+92*i),Vector2(528,80))

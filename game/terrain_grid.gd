@@ -47,6 +47,28 @@ func configure(grid: Dictionary,path := SOURCE, expected := EXPECTED) -> void:
 	for z in range(grid.z0,grid.z0+core.size.y/STEP+1):
 		city.append(PackedFloat64Array(grid.heights[z].slice(grid.x0,grid.x0+core.size.x/STEP+1)))
 
+	_smooth_wye_cut()
+
+func _smooth_wye_cut() -> void:
+	# The original valley grid folds sharply across both I-90 carriageways
+	# east of Wye. Filter the cut once, before terrain or road meshes exist.
+	var center := Vector2i(-6000,-11920)
+	if not core.encloses(Rect2i(center-Vector2i(360,360),Vector2i(720,720))): return
+	var revised := {}
+	for x in range(center.x-240,center.x+241,STEP):
+		for z in range(center.y-240,center.y+241,STEP):
+			var p := Vector2i(x,z)
+			var weight := 1.-smoothstep(80.,240.,Vector2(p-center).length())
+			if weight<=0: continue
+			var total := 0.
+			var kernel := [1,4,6,4,1]
+			for i in 5:
+				for j in 5:
+					total += kernel[i]*kernel[j]*height(x+(i-2)*STEP,z+(j-2)*STEP)
+			revised[p] = lerpf(height(x,z),total/256.,weight)
+	for p in revised:
+		city[(p.y-core.position.y)/STEP][(p.x-core.position.x)/STEP] = revised[p]
+
 func height(x: int,z: int) -> float:
 	if not city.is_empty() and x>=core.position.x and x<=core.end.x and z>=core.position.y and z<=core.end.y:
 		return city[(z-core.position.y)/STEP][(x-core.position.x)/STEP]

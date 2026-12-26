@@ -9,6 +9,7 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 The corresponding machine-readable databases are freely available in [the source repository](https://github.com/egranata/zoomzoom/tree/master/game). For an exported build, use the matching Git revision in the accompanying `SOURCE.txt`. The following paths are relative to the repository root.
 
 - Montana databases include `game/missoula.json`, `game/places.json`, `game/corridor.json`, `game/city.json`, `game/city_places.json`, `game/m3/bitterroot.json` and `game/m3/mission.json`.
+- Seattle uses gzip-compressed UTF-8 JSON chunks in `game/m3/seattle/`, a USGS elevation grid and King County TIGER/Line water polygons. See the [Seattle and interstate guide](https://github.com/egranata/zoomzoom/blob/master/docs/geo/m35.md).
 - The runtime databases in `game/m3/pack/` and `game/m3/elko/` contain JSON catalogs and UTF-8 JSON chunks with a `.bin` suffix. The separate `terrain.bin` files are graded elevation grids. See the [Montana](https://github.com/egranata/zoomzoom/blob/master/docs/geo/m3-us93.md) and [Nevada](https://github.com/egranata/zoomzoom/blob/master/docs/geo/m3-elko.md) format and rebuild guides.
 - OSM-derived data in other geographic fixtures, the graded height fields, overview maps and land-cover layers also carry OpenStreetMap attribution. Keep the ODbL notice and access to the corresponding databases with redistributions. When distributing modified databases, provide the matching machine-readable data under ODbL.
 

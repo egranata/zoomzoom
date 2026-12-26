@@ -39,6 +39,7 @@ var approach := 0
 var preview := false
 var blocked_at := Vector2.INF
 var blocked_spawn := false
+var tunnel_end := false
 var mapped_stop: Transform3D
 var paved_stop: Transform3D
 var has_pavement := false
@@ -86,6 +87,7 @@ func show_menu() -> void:
 	has_pavement = false
 	edge_notice_until = 0
 	blocked_at = Vector2.INF
+	tunnel_end = false
 	blocked_spawn = false
 	street_map = null
 	camera = null
@@ -108,8 +110,8 @@ func show_menu() -> void:
 	add_child(menu)
 
 func choose(start: int):
-	approach = start-100 if start>=100 else maxi(0,start)
-	var trip := PackedStringArray(["--track" if start<0 else ("--elko" if start>=100 else "--missoula")])
+	approach = start%100 if start>=100 else maxi(0,start)
+	var trip := PackedStringArray(["--track" if start<0 else ("--seattle" if start>=200 else ("--elko" if start>=100 else "--missoula"))])
 	trip.append_array(recording_args)
 	recording_args.clear()
 	launch(trip)
@@ -149,17 +151,18 @@ func launch(args: PackedStringArray):
 	var world := Node3D.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	if args.has("--elko"):
+	if args.has("--elko") or args.has("--seattle"):
+		var seattle := args.has("--seattle")
 		var slot := args.find("--approach")
 		if slot>=0:
 			if slot+1>=args.size() or args[slot+1] not in ["1","2","3","4"]:
-				fail("Select Elko approach 1–4")
+				fail("Select Seattle approach 1–4" if seattle else "Select Elko approach 1–4")
 				return
 			approach = int(args[slot+1])-1
-		district = load("res://missoula.gd").new(true)
+		district = load("res://missoula.gd").new(not seattle,seattle)
 		if approach>=district.stream.manifest.spawns.size():
 			district.free()
-			push_warning("Elko catalog or terrain unavailable")
+			push_warning("Seattle catalog or terrain unavailable" if seattle else "Elko catalog or terrain unavailable")
 			show_menu()
 			return
 		world.add_child(district)
@@ -280,6 +283,19 @@ func check_terrain(at: Vector2, back: bool) -> void:
 		if back and has_stop: local_stop(mapped_stop)
 		return
 	if not guard_scenery(at): return
+	if district.seattle:
+		# Tunnel interiors have no collision mesh yet. Stop on the approach.
+		var forward := -Vector2(car.basis.z.x,car.basis.z.z)
+		for pair in district.stream.manifest.get("portals",[]):
+			var end := Vector2(pair[1][0],pair[1][1])
+			var axis := Vector2(pair[0][0],pair[0][1]).direction_to(end)
+			var ahead := (end-at).dot(axis)
+			if ahead>0 and ahead<20 and absf((end-at).cross(axis))<9 and forward.dot(axis)>.8 and car.speed_mps>0:
+				tunnel_end = true
+				get_tree().paused = true
+				pressed = ""
+				update_hints()
+				return
 	if car.surface=="air" or car.basis.y.y<.85: return
 	if not has_stop or mapped_stop.origin.distance_to(car.position)>12:
 		mapped_stop = car.transform
@@ -334,7 +350,8 @@ func hud() -> void:
 		location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		location_help = label(layer,Vector2(42,59),Vector2(387,26),14,"93e2eb","")
 		credit = label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
-		if district.elko: credit.text = "© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP"
+		if district.stream.grid: credit.text = "© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP"
+		if district.seattle: credit.text += "  ·  US Census Bureau"
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		credit.add_theme_constant_override("outline_size",4)
 		street_map = preload("res://street_map.gd").new()
@@ -395,6 +412,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not running: return
 	if get_tree().paused:
+		if tunnel_end: return
 		if code==KEY_B and blocked_at.is_finite() and has_stop and not blocked_spawn:
 			# A missing strip can truncate pavement before its first owned cell.
 			var target := mapped_stop
@@ -504,6 +522,7 @@ func _physics_process(_delta: float) -> void:
 	speed.text = str(roundi(mph))
 	status.text = "%s     /     %s     /     %d RPM" % ["R" if car.gear<0 else "D"+str(car.gear),car.surface.to_upper(),car.rpm]
 	banner.text = "PAUSED     /     Arrow key to resume     /     Esc for main menu" if get_tree().paused else ("RESETTING   %d%%" % mini(100,recovery*100/60) if recovery>0 else "")
+	if tunnel_end: banner.text = "TUNNEL NOT AVAILABLE     /     Esc for main menu"
 	if blocked_at.is_finite(): banner.text = blocked_message()
 	if record:
 		var p: Vector3 = car.position

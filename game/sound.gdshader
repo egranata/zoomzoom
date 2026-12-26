@@ -1,0 +1,21 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D cover : repeat_disable, filter_linear_mipmap;
+varying vec3 world;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+}
+
+void fragment() {
+	vec2 p = world.xz;
+	vec3 mask = texture(cover,(p+vec2(9600.,14400.))/vec2(24000.,32000.)).rgb;
+	float grain = fract(52.982 * fract(dot(floor(p*4.),vec2(.06711,.00584))));
+	vec3 land = mix(vec3(.205,.205,.183), vec3(.083,.154,.049),mask.r);
+	float water = smoothstep(.37,.65,mask.b);
+	float wave = sin(p.y*3.+sin(p.x*.8+TIME)+TIME*1.4)*cos(p.x*.41+p.y*1.5-TIME);
+	vec3 lake = mix(vec3(.018,.08,.105), vec3(.13,.25,.32),pow(1.-abs(dot(NORMAL,VIEW)),3.));
+	ALBEDO = mix(land*(.93+.14*grain),lake*(1.+.14*wave),water);
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*vec3(.032*wave,0.,.016*sin(p.y*5.+TIME))*water);
+	ROUGHNESS = mix(.91,.23,water);
+}

@@ -5,6 +5,7 @@ const EXPECTED = {
 	"Missoula": {"XXX":10, "Coffee":11, "Bridge":7, "Brooks":0, "Limits":9, "Lolo":5},
 	"Highway": {"South":12, "Hamilton":13, "North":14, "Polson":15},
 	"Elko": {"ElkoEast":100, "ElkoWest":101, "ElkoHills":102, "ElkoCity":103},
+	"Seattle": {"Union":200,"Lake":201,"Fourth":202,"Floating":203},
 	"Track": {"Circuit":-1}
 }
 var failures := 0
@@ -67,7 +68,7 @@ func run():
 				root.add_child(menu)
 				menu.selected.connect(func(n): arrivals.append(n))
 				await process_frame
-				for next_area in ["Track","Elko","Missoula","Highway",area,area]:
+				for next_area in ["Track","Seattle","Elko","Seattle","Missoula","Highway",area,area]:
 					click(target(next_area,-1))
 					for a in EXPECTED:
 						for k in EXPECTED[a]:

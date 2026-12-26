@@ -115,3 +115,45 @@ func decorate(id: String, top: PackedVector3Array, center: Vector3, height: floa
 			for direction in [-1.,1.]:
 				for j in 5:
 					district.lettering("WILMA"[j],blade+front*direction*.4-UP*(1.4+j*2.43),front*direction,2.85,2.3,Color("ffe4a8"))
+
+# The Armory's long axis runs north-south. Fit the barrel vault between
+# the two lower concrete wings, retaining the mapped walls for collision.
+func armory(y: float):
+	var origin := Vector3(-46.4,y,-509.94)
+	var concrete := Color("d7d2c0")
+	var steel := Color("385765")
+	for i in 20:
+		var a := PI*i/20.
+		var b := PI*(i+1)/20.
+		var left := origin+Vector3(14*cos(a),4.8*sin(a),0)
+		var right := origin+Vector3(14*cos(b),4.8*sin(b),0)
+		var axis := Vector3.BACK*30.5
+		district.quad(mesh,left-axis,right-axis,right+axis,left+axis,Color("838f91"))
+		box(left+UP*.08,axis,Vector3.RIGHT*.055,.12,steel)
+		for side in [-1,1]:
+			district.tri(mesh,left+axis*side,right+axis*side,origin+axis*side,concrete)
+	for side in [-1,1]:
+		var facade: Vector3 = origin+Vector3.BACK*30.92*side
+		box(facade,Vector3.RIGHT*22.9,Vector3.BACK*.47,.56,concrete)
+		for j in range(-4,5):
+			var bay: Vector3 = facade+Vector3.RIGHT*4.45*j
+			box(bay-UP*1.15,Vector3.RIGHT*1.85,Vector3.BACK*.17,6.9,steel)
+			for k in range(-2,3):
+				box(bay+Vector3.RIGHT*k*.79-UP*1.1,Vector3.RIGHT*.05,Vector3.BACK*.25,7.,concrete)
+			for k in 4:
+				box(bay-UP*(1.1+2.31*k),Vector3.RIGHT*1.92,Vector3.BACK*.23,.09,concrete)
+		var normal: Vector3 = Vector3.BACK*side
+		box(facade+normal*1.5-UP*6.8,Vector3.RIGHT*7,normal*1.9,.41,Color("263940"))
+		district.lettering("MOHAI",facade+normal*.5+UP*1.75,normal,13.,2.8,Color("bc382b"))
+
+func boathouse(y: float):
+	var ridge := Vector3(7.47,y+2.9,-466.55)
+	var axis := Vector3.BACK*8.35
+	for sign_value in [-1,1]:
+		var eave := ridge+Vector3(5.6*sign_value,-3.2,0)
+		district.quad(mesh,ridge-axis,ridge+axis,eave+axis,eave-axis,Color("454e50"))
+		for side in [-1,1]:
+			district.tri(mesh,ridge+axis*side,eave+axis*side,ridge+axis*side-UP*3.2,Color("924632"))
+		for i in 9:
+			box(eave+Vector3.BACK*(2*i-8),Vector3.RIGHT*.09,Vector3.BACK*.09,6.8,STONE)
+		box(eave,axis,Vector3.RIGHT*.13,.25,STONE)

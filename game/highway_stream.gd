@@ -3,16 +3,17 @@ extends RefCounted
 const ROOT := "res://m3/pack/"
 const CACHE := "user://m3/"
 const ELKO := "res://m3/elko/"
-static func catalog(nevada := false) -> Dictionary:
+const SEATTLE := "res://m3/seattle/"
+static func catalog(nevada := false, seattle := false) -> Dictionary:
 	var empty := {"spawns":[],"cells":[],"bands":[],"span":4000}
-	if not nevada and not preload("res://terrain_grid.gd").valid(): return empty
-	var root := ELKO if nevada else ROOT
+	if not nevada and not seattle and not preload("res://terrain_grid.gd").valid(): return empty
+	var root := SEATTLE if seattle else (ELKO if nevada else ROOT)
 	var path := root+"catalog.json"
 	if not FileAccess.file_exists(path) or not FileAccess.file_exists(root+"catalog.sha256"): return empty
 	var content := FileAccess.get_file_as_string(path)
 	if content.sha256_text()!=FileAccess.get_file_as_string(root+"catalog.sha256"): return empty
 	var meta: Dictionary = JSON.parse_string(content)
-	if nevada and preload("res://terrain_grid.gd").verified_samples(ELKO+"terrain.bin",meta.terrain).is_empty(): return empty
+	if (nevada or seattle) and preload("res://terrain_grid.gd").verified_samples(root+"terrain.bin",meta.terrain).is_empty(): return empty
 	return meta
 
 # Optional drive diagnostics. Timings are collected by the main thread.
@@ -22,19 +23,29 @@ var attempts := 0
 var attempt_lock := Mutex.new()
 var manifest: Dictionary
 var grid := false
+var city := false
+var source_root: String
 var boxes := {}
 var origin_port := 0
 var offline := false
 var active := {}
 var workers := {}
 var required := {}
+# The first generated way can begin inside a curated cell. Keep a braking
+# margin around both carriageways without changing tile ownership.
+const JOINS = {
+	"3": Rect2(-3040,12105,80,145),
+	"-3": Rect2(-4750,-11370,130,125)
+}
 var blocked_trees := {}
 var failed := {}
 var stats := {"hits":0,"repairs":0,"write_failures":0,"bytes":0,"mounts":0,"retired":0,"failed":0,"decode_usec":0}
 
-func _init(nevada := false):
-	grid = nevada
-	manifest = catalog(grid)
+func _init(nevada := false, seattle := false):
+	city = seattle
+	grid = nevada or city
+	source_root = SEATTLE if city else (ELKO if nevada else ROOT)
+	manifest = catalog(nevada,city)
 	if grid:
 		for id in manifest.bands:
 			var coords = id.split("_")
@@ -85,16 +96,22 @@ func prepare(id: String, spec: Dictionary) -> Dictionary:
 	var repair := not hit and FileAccess.file_exists(path)
 	if not hit:
 		if offline: return {}
-		bytes = download(id,spec) if origin_port else verified((ELKO if grid else ROOT)+id+".bin",spec)
+		bytes = download(id,spec) if origin_port else verified(source_root+id+".bin",spec)
 		if bytes.is_empty(): return {}
 	var saved := hit or persist(path,bytes,spec)
 	var start := Time.get_ticks_usec()
+	if spec.has("raw_size"):
+		bytes = bytes.decompress(int(spec.raw_size),FileAccess.COMPRESSION_GZIP)
+		if bytes.is_empty(): return {}
 	var pack: Dictionary = JSON.parse_string(bytes.get_string_from_utf8())
 	for tile in pack.tiles:
 		tile.band = id
 	return {"pack":pack,"hit":hit,"repair":repair and saved,"saved":saved,"usec":Time.get_ticks_usec()-start}
 
 func available(p: Vector2) -> bool:
+	if not grid:
+		for id in JOINS:
+			if not active.has(id) and JOINS[id].has_point(p): return false
 	var key := Vector2i((p/250).floor())
 	return not required.has(key) or active.has(required[key])
 
@@ -108,12 +125,12 @@ func update(district, pos: Vector2, immediate: bool):
 			var lo: float = float(id)*manifest.span
 			distance = absf(pos.y-clampf(pos.y,lo,lo+manifest.span))
 		if active.has(id):
-			if distance>(4600 if grid else 7000):
+			if distance>(2050 if city else (4600 if grid else 7000)):
 				district.unmount(id,active[id])
 				active.erase(id)
 				stats.retired+=1
 			continue
-		if distance>(3100 if grid else 5200):
+		if distance>(1450 if city else (3100 if grid else 5200)):
 			if workers.has(id) and not workers[id].is_alive():
 				workers[id].wait_to_finish()
 				workers.erase(id)
@@ -123,7 +140,7 @@ func update(district, pos: Vector2, immediate: bool):
 			var thread := Thread.new()
 			if thread.start(prepare.bind(id,manifest.bands[id]))!=OK: continue
 			workers[id] = thread
-		if workers[id].is_alive() and not immediate and (origin_port or distance>1750): continue
+		if workers[id].is_alive() and not immediate and (origin_port or distance>(750 if city else 1750)): continue
 		var result: Dictionary = workers[id].wait_to_finish()
 		workers.erase(id)
 		if result.is_empty():
@@ -162,7 +179,7 @@ func download(id: String,spec: Dictionary) -> PackedByteArray:
 		match client.get_status():
 			HTTPClient.STATUS_CONNECTED:
 				if requested: break
-				if client.request(HTTPClient.METHOD_GET,("/elko/" if grid else "/")+id+".bin",PackedStringArray())!=OK: return empty
+				if client.request(HTTPClient.METHOD_GET,("/seattle/" if city else ("/elko/" if grid else "/"))+id+".bin",PackedStringArray())!=OK: return empty
 				requested = true
 			HTTPClient.STATUS_BODY:
 				if client.get_response_code()!=200 or client.get_response_body_length()!=int(spec.size): return empty

@@ -38,6 +38,7 @@ void fragment(){
 		float glass_width=upper ? .205 : (kind==1.? .225 : .409);
 		if(upper && abs(local.x-.5)<.28 && (abs(local.y-.79)<.038 || abs(local.y-.16)<.026)) wall=vec3(.53,.43,.30);
 		vec2 bounds=abs(local-vec2(.5,.46))-vec2(glass_width,.27);
+		if(kind==6.) bounds=abs(local-vec2(.5,.48))-vec2(.486,.402);
 		float dist=max(bounds.x,bounds.y);
 		float seed=hash(floor(cell));
 		if (xy.y>.0 && xy.y<height && kind!=3.){
@@ -48,7 +49,7 @@ void fragment(){
 				vec3 pane=mix(vec3(.015,.029,.037),vec3(.14,.22,.26),horizon);
 				pane*=.68+.54*seed;
 				if(local.y>.65 || abs(local.x-.5)<.012) pane*=.28;
-				if(shop){
+				if(shop || kind==6.){
 					// Apparent skyline shifts with the viewer across neighboring panes.
 					vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
 					float block=floor(atan(ray.x,ray.z)*9.);
