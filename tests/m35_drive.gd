@@ -10,9 +10,21 @@ func times(values: PackedInt64Array):
 		if values: result.append(values[ceili(values.size()*f)-1])
 	return result
 
+var frame_us := PackedInt64Array()
+var last_frame := 0
+var video_bytes := 0
+
+func record_frame():
+	var now := Time.get_ticks_usec()
+	if last_frame: frame_us.append(now-last_frame)
+	last_frame = now
+	video_bytes = maxi(video_bytes,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED))
+
 func run():
 	var args := OS.get_cmdline_user_args()
 	var route: Array = JSON.parse_string(FileAccess.get_file_as_string(args[-1]))
+	if "--measure-render" in args:
+		while Time.get_ticks_msec()<5500: await process_frame
 	var road := Curve2D.new()
 	for p in route: road.add_point(Vector2(p[0],p[1]))
 	var game = load("res://main.tscn").instantiate()
@@ -49,6 +61,7 @@ func run():
 	var peak := 0
 	var tiles := 0
 	var previous_s := -100.
+	if "--measure-render" in args: process_frame.connect(record_frame)
 	for tick in 100000:
 		await physics_frame
 		var p := Vector2(car.position.x,car.position.z)
@@ -83,6 +96,7 @@ func run():
 			stream.close()
 			print("RESULT ",JSON.stringify({"distance":s,"rough":rough,"step":step,"error":worst,"attempts":stream.attempts,
 				"stats":stream.stats,"build_us":times(d.tile_usec),"mount_us":times(stream.activation_usec),
+				"frame_us":times(frame_us),"video_bytes":video_bytes,"frames":frame_us.size(),"worst_frame_us":frame_us[-1] if frame_us else 0,
 				"generated":d.tile_usec.size(),"tiles":tiles,"memory":peak,"seconds":(Time.get_ticks_msec()-begin)*.001,"samples":samples}))
 			quit(int(rough>0 or stream.stats.failed>0))
 			return

@@ -66,7 +66,7 @@ Migrate Missoula and Lolo enhancements without losing custom models. Exercise bo
 
 Support route and area preparation with coverage and byte estimates, pinning, budget controls, explicit refresh and rollback. Confirm that the tested route and alternate exits survive a disconnected restart. Compare cold, warm and offline passes, including failure injection. Publish measured limitations and obtain independent review for each increment. Keep each approved increment in its own commit.
 
-[Implementation and measurements](../reports/M36.md) cover preset routes and areas in the shipped catalogs, with [independent review](../reports/review-m36.md). Manual review is pending. GPS guidance remains a separate proposal.
+[Implementation and measurements](../reports/M36.md) cover preset routes and areas in the shipped catalogs, with [independent review](../reports/review-m36.md). M3.10 implements the GPS proposal below.
 
 #### Proposal · GPS navigation
 
@@ -86,7 +86,7 @@ Use one visual standard across regions. Preserve mapped geometry, grades and col
 
 Prove this on an unprepared route starting with an empty cache and direct public sources. Include a high-speed approach, an unexpected turn, a slow or unavailable source and a disconnected repeat. Measure distance ahead, bytes, build time, frame stalls and peak memory. Stop safely on verified pavement and offer retry or return if generation falls behind. Test an arbitrary area outside the three working sets, both with aerial imagery and with it unavailable. Compare matching street-level views in Missoula, Elko and Seattle with enhancements disabled and enabled. Check that changing quality or crossing a boundary preserves alignment and collision.
 
-[Runtime implementation and measurements](../reports/M37.md) and [independent review](../reports/review-m37.md) cover a coordinate start, direct provider requests, runtime generation, a Boise boundary drive, two offline repeats per imagery setting and street-level comparisons. Manual review is pending. Seamless handoff from the authored sets, photographic fidelity and the full M3 exit remain open.
+[Runtime implementation and measurements](../reports/M37.md) and [independent review](../reports/review-m37.md) cover a coordinate start, direct provider requests, runtime generation, a Boise boundary drive, two offline repeats per imagery setting and street-level comparisons. M3.9 connects generated tiles to the authored sets. Photographic fidelity varies by data source.
 
 ### M3.8 · Start from a location
 
@@ -105,6 +105,8 @@ Implement the GPS proposal above with the same location picker. Show route, mane
 [Long drives](../reports/long-drives.md) remove the 50 km extension limit from generated drives, rebase the physics origin while moving and follow a road corridor through uncached terrain. [Independent review](../reports/review-long.md) includes the Elko to Jackpot route.
 
 **M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
+
+[M3 driving results](../reports/M3-closeout.md) and [independent review](../reports/review-closeout.md) cover the regional loops, offline US-93 generation and remaining limitations. See [Elko to Jackpot](../reports/continuous.md) for the end-to-end driving test. Tunnel pavement and scenery activation stalls remain open. I-90 has source and projection checks only.
 
 ## M4 · Expand coverage and trip management
 

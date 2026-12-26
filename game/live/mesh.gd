@@ -55,7 +55,60 @@ func quad(layer:String,a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color):
 	tri(layer,a,b,c,color)
 	tri(layer,c,d,a,color)
 
+# A wide road quad can straddle a terrain ridge and pass under it. Split
+# highway surfaces on the same grid lines and diagonals as the ground.
+# Clip the overhang to this tile so an extrapolated lip cannot cover the
+# adjoining road. Work in grid coordinates for exact edge comparisons.
+var drape := false
+
+func cut(poly:PackedVector2Array,axis:Vector2,level:float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	var prev := poly[-1]
+	var d := prev.dot(axis)-level
+	for p in poly:
+		var next := p.dot(axis)-level
+		if d*next<0.: result.append(prev.lerp(p,d/(d-next)))
+		if next<=0.: result.append(p)
+		prev = p
+		d = next
+	return result
+
+func pavement(layer:String,a:Vector2,b:Vector2,r:Vector2,h:float,color:Color):
+	var scale := extent/GRID
+	var pieces := [PackedVector2Array([(a+r)/scale,(b+r)/scale,(b-r)/scale,(a-r)/scale])]
+	for axis in [Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
+		var split := []
+		for poly:PackedVector2Array in pieces:
+			var lo := INF
+			var hi := -INF
+			for v in poly:
+				var x := v.dot(axis)
+				lo = minf(lo,x)
+				hi = maxf(hi,x)
+			if axis!=Vector2.ONE:
+				if hi<=0. or lo>=GRID: continue
+				if lo<0.: poly = cut(poly,-axis,0.)
+				if hi>GRID: poly = cut(poly,axis,GRID)
+			for n in range(floori(maxf(0.,lo))+1,ceili(minf(2.*GRID if axis==Vector2.ONE else GRID,hi))):
+				var left := cut(poly,axis,n)
+				if left.size()>=3: split.append(left)
+				poly = cut(poly,-axis,-n)
+				if poly.size()<3: break
+			if poly.size()>=3: split.append(poly)
+		pieces = split
+	for poly:PackedVector2Array in pieces:
+		var first := xyz(poly[0]*scale,h)
+		var last := xyz(poly[1]*scale,h)
+		for i in range(2,poly.size()):
+			var next := xyz(poly[i]*scale,h)
+			if (last-first).cross(next-first).length_squared()>1e-10:
+				tri(layer,first,last,next,color)
+			last = next
+
 func strip(layer:String,a:Vector2,b:Vector2,r:Vector2,h:float,color:Color):
+	if drape:
+		pavement(layer,a,b,r,h,color)
+		return
 	quad(layer,xyz(a+r,h),xyz(b+r,h),xyz(b-r,h),xyz(a-r,h),color)
 
 func point(p:Array) -> Vector2:
@@ -70,6 +123,7 @@ func road(seg:Array,base:Vector2):
 	var across := dir.orthogonal()
 	var obs: Dictionary = seg[5]
 	var kind: String = seg[3]
+	drape = kind in ["motorway","trunk","primary"]
 	var origin := a+base
 	var end := b+base
 	roads.append({"name":seg[4],"points":[[origin.x,origin.y],[end.x,end.y]],"tags":{"highway":kind},"width":seg[2],"oneway":seg[6]})
@@ -115,6 +169,7 @@ func road(seg:Array,base:Vector2):
 			if kind in ["motorway","trunk"]:
 				var shoulder:Vector2 = across*side*(half+.65)
 				strip("ground",p+shoulder,q+shoulder,across*.65,.064,Color("777775"))
+	drape = false
 
 func polygon(points:Array) -> PackedVector2Array:
 	var poly := PackedVector2Array()
@@ -199,12 +254,28 @@ func land(record:Array):
 			var b := Vector2.RIGHT.rotated((j+1)*TAU/6)*2.6
 			tri("detail",base+Vector3(a.x,1,a.y),base+Vector3(b.x,1,b.y),base+Vector3.UP*9,Color("486941"))
 
+# Suppress isolated DEM spikes without depending on which neighbours are
+# resident. Each edge is filtered along its own axis only, and corner
+# samples stay fixed, so both tiles compute identical shared elevations.
+func smooth_grid(raw:Array) -> Array:
+	var values := raw.duplicate()
+	for _pass in 4:
+		for stride in [1,GRID+1]:
+			var next := values.duplicate()
+			for line in range(GRID+1):
+				var start: int = line*(GRID+1 if stride==1 else 1)
+				for i in range(1,GRID):
+					var k: int = start+i*stride
+					next[k] = (values[k-stride]+2.*values[k]+values[k+stride])*.25
+			values = next
+	return values
+
 func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 	limit = floori(memory/450.)
 	span = width
 	tile_origin = base
 	extent = chart.base(Vector2i(scene.x+1,scene.y+1))-base if chart else Vector2.ONE*span
-	heights = scene.heights
+	heights = smooth_grid(scene.heights)
 	for key in ["ground","asphalt","walls","detail","paint","furniture"]:
 		var s := SurfaceTool.new()
 		s.begin(Mesh.PRIMITIVE_TRIANGLES)

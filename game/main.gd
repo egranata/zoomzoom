@@ -176,7 +176,7 @@ func launch(args: PackedStringArray):
 			push_warning("Seattle catalog or terrain unavailable" if seattle else "Elko catalog or terrain unavailable")
 			show_menu()
 			return
-		if menu and menu.offline_start: district.stream.use_pinned()
+		configure_region()
 		world.add_child(district)
 	elif args.has("--missoula"):
 		var start := args.find("--approach")
@@ -193,7 +193,7 @@ func launch(args: PackedStringArray):
 				return
 			approach = 9+names.find(args[named+1])
 		district = load("res://missoula.gd").new()
-		if menu and menu.offline_start: district.stream.use_pinned()
+		configure_region()
 		world.add_child(district)
 	else:
 		world.add_child(load("res://track.gd").new())
@@ -264,12 +264,21 @@ func launch(args: PackedStringArray):
 	view(1.0)
 	if district: guard_scenery(Vector2(car.map_position.x,car.map_position.z),true)
 
-# Stay in the current session on a cache miss. The paused world retains its
-# velocity and camera until collision and terrain can be loaded together.
+func configure_region():
+	if not menu: return
+	if menu.offline_start:
+		district.stream.use_pinned()
+	elif menu.location and not district.stream.pinned_only and not district.stream.origin_port:
+		# Address/coordinate drives can always read the installed game pack.
+		# The live tile cache retains its own network restriction.
+		district.stream.offline = false
+
 func generator():
 	if not district: return null
 	return district if live else district.extension
 
+# Stay in the current session on a cache miss. The paused world retains its
+# velocity and camera until collision and terrain can be loaded together.
 func guard_scenery(at: Vector2, at_spawn := false) -> bool:
 	if district.available(at): return true
 	blocked_at = at
