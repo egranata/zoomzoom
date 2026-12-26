@@ -60,7 +60,8 @@ def parents(region, nodes, cache):
 
 def trace(region, cells, roads, cache):
     # Reproduce the old importer policy, then compare actual current node degrees.
-    before = {k: r for k, r in roads.items() if k in MERCER or r['tags'].get('tunnel','no')=='no'}
+    before = {k: r for k, r in roads.items() if not r.get('edge_fill') and
+              (k in MERCER or r['tags'].get('tunnel','no')=='no')}
     starts, remaining = loose(before), loose(roads)
     if remaining - starts:
         raise ValueError(f'Review new loose ends {remaining - starts}')
@@ -79,8 +80,8 @@ def trace(region, cells, roads, cache):
         x, z = r['points'][r['nodes'].index(node)]
         if not candidate({'tags':tags}):
             kind = 'restricted'
-        elif (x//250,z//250) not in cells:
-            kind = 'outside cells'
+        elif roads.get(peer,{}).get('edge_fill') or (x//250,z//250) not in cells:
+            kind = 'outside original cells'
         elif tags.get('tunnel') == 'yes':
             kind = 'tunnel'
         elif tags.get('tunnel') == 'building_passage':

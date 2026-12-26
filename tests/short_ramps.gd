@@ -17,13 +17,24 @@ const RUNS = [
 	[Vector2(12102,4690),"4744405","31884787","31884808"]
 ]
 
+const UNDERGROUND = [
+	[Vector2(8090,4140),"344287120","160640896","160640906"],
+	[Vector2(334,1482),"96260967","106927268","171121251"],
+	[Vector2(365,1401),"428227916","171121268","1383924412","623536802"],
+	[Vector2(413,1091),"96260970","96260963","426055964","6453040"],
+	[Vector2(349,1176),"608799189","608799188","1217909729","124940362","1217909732","1217909736","426055964","6453040"],
+	[Vector2(2495,3685),"4810376","4810379","481403971","98733142"],
+	[Vector2(7268,3544),"531647128","42856600","14382125","1493558953"],
+	[Vector2(58,3300),"635713741","635718966","668520065","635718965","548597249","243738295"]
+]
+
 func _initialize(): run.call_deferred()
 
 func run():
 	var failures := 0
 	var args := OS.get_cmdline_user_args()
 	var runs := 0
-	for item in RUNS:
+	for item in UNDERGROUND if "--underground" in args else RUNS:
 		if "--only" in args and item[2]!=args[-1]: continue
 		var game = preload("res://main.tscn").instantiate()
 		root.add_child(game)
@@ -50,6 +61,14 @@ func drive(game,ids:Array) -> String:
 	var covered := 0.
 	for id in ids:
 		var road:Dictionary = district.roads.by_id.get(id,{})
+		if not road and ids[1]=="635718966":
+			# Read the far exit for steering only. The map must still
+			# mount it during the drive through the long SR 99 tunnel.
+			var stream = district.stream
+			var far:Dictionary = stream.prepare("-1_0",stream.manifest.bands["-1_0"])
+			if far:
+				for other in far.pack.roads:
+					if other.id==id: road=other
 		if not road or not road.forward or road.backward: return "missing one-way "+id
 		if ways and ways[-1].nodes[-1]!=road.nodes[0]: return "disconnected "+id
 		if id=="1067912206":
@@ -63,7 +82,7 @@ func drive(game,ids:Array) -> String:
 		if road.get("covered"): covered += route.get_baked_length()-before
 		ways.append(road)
 		if id==ids[0]: entry = route.get_baked_length()
-	var start := entry-20.
+	var start := entry-minf(20.,entry-.5)
 	var stop := exit+14.
 	if start<0. or stop>route.get_baked_length(): return "insufficient approach"
 	var origin := route.sample_baked(start)
@@ -84,14 +103,17 @@ func drive(game,ids:Array) -> String:
 	var dirt := 0
 	var last:Vector3 = car.map_position
 	var step := 0.
-	for tick in 5000:
+	for tick in ceili(1200.+(stop-start)*10.):
 		await physics_frame
 		var at:Vector3 = car.map_position
 		var p := Vector2(at.x,at.z)
 		var s := route.get_closest_offset(p)
 		var lateral := p.distance_to(route.sample_baked(s))
 		step = maxf(step,at.distance_to(last))
-		if paused or car.reset_pending or not district.available(p) or step>1. or absf(s-previous)>1. or lateral>1.45:
+		# At the sharp Convention Place corner the nearest projection
+		# switches segments as the car rounds the inside of the bend.
+		var corner:bool = ids[1]=="608799188" and absf(s-entry-4.55)<3.
+		if paused or car.reset_pending or not district.available(p) or step>1. or absf(s-previous)>(3. if corner else 1.) or lateral>1.45:
 			return "interrupted at %s station %.2f lateral %.2f step %.2f"%[at,s-entry,lateral,step]
 		last = at
 		previous = s
@@ -103,10 +125,12 @@ func drive(game,ids:Array) -> String:
 			print(ids[1]," travelled ",s-start," covered ",covered," peak ",peak," max lateral ",worst," max step ",step," dirt ",dirt," air ",air," requests ",district.stream.attempts)
 			if dirt or air or district.stream.attempts: return "pavement or offline failure"
 			return ""
+		var tight:bool = ids[1]=="608799188" and s<entry+14.
 		var heading := -Vector2(car.basis.z.x,car.basis.z.z).normalized()
-		var aim := route.sample_baked(s+6.)-p+heading*1.33
+		var aim := route.sample_baked(s+(4.75 if tight else 6.))-p+heading*(.55 if tight else 1.33)
 		var correction:float = -atan(5.32*heading.cross(aim)/maxf(1.,aim.length_squared()))-car.steer
 		game.pressed = "W" if car.speed_mps<8. else "S" if car.speed_mps>8.65 else ""
+		if tight: game.pressed = "W" if car.speed_mps<3.8 else "S" if car.speed_mps>4.4 else ""
 		if correction>.003: game.pressed+="A"
 		if correction<-.003: game.pressed+="D"
 	return "stalled at %s station %.2f"%[last,previous-entry]

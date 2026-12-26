@@ -143,6 +143,7 @@ func _ready() -> void:
 			"roads":[],"junctions":[],"connectors":[],"tiles":[],"tile_size":250,"spawns":stream.manifest.spawns}
 		terrain_grid.configure({},stream.source_root+"terrain.bin",stream.manifest.terrain)
 		if seattle:
+			terrain_grid.cuts.configure(stream.manifest.get("cuts",[]))
 			ground.shader = load("res://sound.gdshader")
 			var aerial = load("res://art/slu.jpg")
 			ground.set_shader_parameter("aerial",aerial)
@@ -413,6 +414,7 @@ func canopy(top: PackedVector3Array,center: Vector3,brand: String) -> void:
 		island.add_child(col)
 		tile_root.add_child(island)
 
+const Clearance = preload("res://seattle_clearance.gd")
 func extrude(item: Dictionary,lot: bool) -> void:
 	if enhanced and not lot and item.id=="822785942": return
 	if seattle and enhanced and not lot and item.id in ["12903132","166910699"]: return
@@ -422,12 +424,18 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	var center := Vector3.ZERO
 	for point in item.points:
 		var p := Vector2(point[0],point[1])
+		if seattle and not lot and Clearance.ALLEYS.has(item.id):
+			p = Clearance.wall(roads,item.id,p)
 		footprint.append(p)
 		center += Vector3(p.x,0,p.y)
 		roof = maxf(roof,elevation(p.x,p.y))
 	center /= footprint.size()
 	var ids := Geometry2D.triangulate_polygon(footprint)
 	if ids.is_empty(): return
+	if seattle and lot and item.id in ["374783441","374784952","296601678","159100722"]:
+		preload("res://forecourts.gd").pave(self,footprint)
+		parking_stripes(footprint)
+		return
 	var place: Dictionary = {} if lot else places.get(item.id,{})
 	if stream.grid and not lot: place = item.tags
 	var kind: String = place.get("type","")
@@ -580,6 +588,8 @@ func extrude(item: Dictionary,lot: bool) -> void:
 		var columns := maxf(1,roundf(length/(3.2 if home or historic else 4.5)))
 		var bottom := minf(roof-h-2,minf(elevation(a.x,a.z),elevation(b.x,b.z))-1)
 		if tower: bottom = roof-h+4.5
+		if seattle and stream.manifest.has("cuts") and item.id in ["13866261","223565734"]:
+			bottom = roof-h+5.4
 		if urban and length>4. and not blank:
 			var stone := Color("c0bcb1") if not glass else Color("6e8288")
 			var rim := normal*.23

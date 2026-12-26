@@ -31,9 +31,10 @@ func vertex(p:Vector2):
 
 func collect(roads:Array):
 	for road in roads:
+		if preload("res://places/geo.gd").private_approach(road): continue
 		var tags:Dictionary = road.get("tags",{})
 		if tags.get("motorcar",tags.get("motor_vehicle",tags.get("vehicle",tags.get("access","")))) in ["no","private"]: continue
-		if tags.get("highway") in ["footway","steps","cycleway","pedestrian","path","construction","proposed"] or (tags.get("tunnel")=="yes" and not road.get("covered",false)): continue
+		if tags.get("highway") in ["footway","steps","cycleway","pedestrian","path","construction","proposed"] or (tags.get("tunnel") in ["yes","building_passage"] and not road.get("covered",false)): continue
 		var nodes:Array = road.get("nodes",[])
 		var one = road.get("oneway",tags.get("oneway",1 if tags.get("junction")=="roundabout" else 0))
 		var forward:bool = road.get("forward",1)>0 and one not in [-1,"-1"]

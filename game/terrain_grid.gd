@@ -16,6 +16,7 @@ var city: Array
 var fine := []
 var coarse := []
 var active := {}
+var cuts := preload("res://cuttings.gd").new()
 
 static func verified_samples(path: String, expected := EXPECTED) -> PackedByteArray:
 	var file := FileAccess.open(path,FileAccess.READ)
@@ -145,8 +146,8 @@ func build(origin: Vector2i,detail: bool) -> ArrayMesh:
 		normals.append(Vector3(dx,2*STEP,dz).normalized())
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_INDEX] = cuts.carve(self,origin,vertices,layout[1],colors,normals) if detail and not cuts.mouths.is_empty() else layout[1]
 	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_INDEX] = layout[1]
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	var mesh := ArrayMesh.new()

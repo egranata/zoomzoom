@@ -102,10 +102,22 @@ static func match_region(p:Dictionary) -> int:
 		if map.origin and map.cells.has(Vector2i((project(map.origin,p)/250.).floor())): return id
 	return 300
 
+# One-way approaches whose only onward connection is explicitly private.
+# Match source node IDs too so unrelated generated ways are unaffected.
+static func private_approach(road:Dictionary) -> bool:
+	var nodes:Array = road.get("nodes",[])
+	if nodes.is_empty(): return false
+	match road.get("id",""):
+		"1541091922": return nodes[-1]=="14029486745" # Humdinger Lane
+		"98239862": return nodes[-1]=="1136502915" # 11th Avenue SW approach
+		"223565743": return nodes[-1]=="2324487525" # 11th Avenue SW passage
+	return false
+
 static func nearby(roads:Array,at:Vector2,max_range:=240.) -> Dictionary:
 	var best := max_range
 	var hit := {}
 	for road in roads:
+		if private_approach(road): continue
 		if road.tags.get("access","") in ["private","no"] or road.tags.has("tunnel"): continue
 		for i in range(1,road.points.size()):
 			var a := Vector2(road.points[i-1][0],road.points[i-1][1])

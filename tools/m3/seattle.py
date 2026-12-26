@@ -353,5 +353,6 @@ def bake():
 if __name__=='__main__':
     read()
     bake()
-    from .lids import apply
-    apply()
+    from . import lids, edges
+    lids.apply(OUT)
+    edges.apply(OUT)

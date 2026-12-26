@@ -55,9 +55,9 @@ Seattle catalog `94bf52b110a4f70de31af151fc3ddac7591f2aa48ab0a9a652f01910f25fc62
 
 The first attempt applied a separate slope along each road. That reduced the clearance at one crossing over I-5 to about a metre. Raising those crossings still left obstacles along adjacent lanes and steep grades on East Roanoke Street. Extending a common plateau west over the steep approach resolved the remaining grade regressions. The [independent comparison](review-m46c.md) measured 57,680 samples within 310 m of the two interchanges. There were no new flags. The 363 flags also present on the previous map still need investigation.
 
-### Outstanding access
+### Outstanding access at M4.6c
 
-The [source trace](ramp-review.md) lists every remaining ramp end. Four lie at coverage boundaries and one leads to private property. Ten lead into omitted tunnels and two into building passages. For example, ramp 160640896 runs alongside the missing four-lane I-90 tunnel 160637562 on Mercer Island. Their eastern portal centers are only about 9.5 m apart. The estimated pavement widths total 17.5 m before shoulders and walls. Separate full-width tunnel meshes would overlap. The ramp needs a shared cross-section or verified narrower geometry. These connections remain unavailable in GPS.
+The [source trace](ramp-review.md) lists every remaining ramp end. Four lie at coverage boundaries and one leads to private property. Ten lead into omitted tunnels and two into building passages. For example, ramp 160640896 runs alongside the missing four-lane I-90 tunnel 160637562 on Mercer Island. Their eastern portal centers are only about 9.5 m apart. The estimated pavement widths total 17.5 m before shoulders and walls. Separate full-width tunnel meshes would overlap. The ramp needs a shared cross-section or verified narrower geometry. M4.6c kept these connections unavailable. M4.6d restores the ramp and leaves the separate parallel mainline portal closed.
 
 ### Final regression checks
 
@@ -81,3 +81,77 @@ for test in short_ramps forecourts; do
     done
 done
 ```
+
+## M4.6d · Tunnel and boundary connections
+
+**Refresh Seattle before driving in prepared-only mode.** Its base map now includes 16 more cells and the portal outlines used by the terrain mesh. The prior 588-band pin is incompatible. Preparing the new 590-band map worked offline after the initial preparation. See the [independent test of both revisions](review-m46d.md).
+
+The [source trace](ramp-review.md) accounts for 41 joined ends and the intentional private terminal on Humdinger Lane. Both private approaches have signs and are excluded from GPS and spawn selection. The map still shows the roads. The final inventory found no dangling Seattle or Elko ramp ways. It counted 928 Seattle road records outside the largest undirected group. The offline street index now includes 3,385 Seattle entries.
+
+### How the tunnels work
+
+The importer follows the missing ramp ends through 22 tunnel sections and eight building passages. Some merge under the surface. The source supplies their one-way geometry and node identities. Estimated heights connect the deck at each mouth to the lower section. The near terrain mesh and collision share the same clipped triangles. Upper routes carry a common elevation offset across the width of the shallow crossings. The two affected buildings have open lower levels. The clearance estimates and the resulting openings have not been visually surveyed.
+
+The original terrain cut missed half of each grid square. That left dirt and overhead obstructions across several lanes. Applying the cuts to both triangles and separating the surface approaches cleared the new flags. The eastbound Mount Baker drive then spent 92 frames on dirt after the last portal, where the old bridge taper created a step. Blending the exit into the bridge eliminated that failure. A false stop on the Union Street exit required checking both its approach and the first tunnel segment alongside the still-closed I-5 entrance.
+
+### Reproduction
+
+The installed snapshot is `c1ff362403586aa89fce1720d71479ed0cafc42096ee3880734d6d951f827e35`. Starting with the previous installation and the pinned Seattle and Washington extracts, two consecutive bakes produced that same hash and identical files. The inventory, source trace and street checks passed.
+
+```bash
+set -e
+export DIR=$(mktemp -d)
+git archive 4f647e6 game/m3/seattle | tar -x -C "$DIR"
+PYTHONPATH=tools python3 -B - <<'PY'
+import os
+from pathlib import Path
+from m3 import lids, edges
+folder = Path(os.environ["DIR"]) / "game/m3/seattle"
+for _ in range(2):
+    lids.apply(folder)
+    edges.apply(folder)
+    assert (folder/"catalog.sha256").read_bytes() == Path("game/m3/seattle/catalog.sha256").read_bytes()
+PY
+diff -qr game/m3/seattle "$DIR/game/m3/seattle"
+python3 -B tools/coverage_audit.py
+python3 -B tools/ramp_review.py --check
+python3 -B tests/streets.py
+bash tools/export.sh
+verify_drive() {
+    export XDG_DATA_HOME=$(mktemp -d)
+    touch "$XDG_DATA_HOME/review46"
+    script=$1
+    shift
+    for mode in "" --offline-cache; do
+        dist/Drive --headless --fixed-fps 60 --script "$PWD/tests/$script.gd" -- --menu $mode "$@"
+    done
+}
+verify_drive short_ramps --underground
+verify_drive short_ramps
+verify_drive clearance_drive
+verify_drive interchange_edges
+verify_drive review/m46_portals
+verify_drive street_drives
+verify_drive forecourts
+```
+
+### Exported driving results
+
+The Linux export ran at a fixed 60 physics frames per second with the default compact. The fresh-profile pass drove 6.65 km across the eight new tests, including 6.38 km under cover. For SR 99 the driver script reads the far exit for steering. The game still streams and mounts the road during the drive. All eight drives stayed on asphalt with zero airborne samples and no provider requests.
+
+| Route through the first covered way | Distance driven | Maximum lateral error |
+| --- | ---: | ---: |
+| Mercer Island 160640896 | 148.50 m | 0.23 m |
+| Seneca 106927268 | 245.54 m | 0.20 m |
+| Convention Center I-5 merge 171121268 | 332.85 m | 0.32 m |
+| Union exit 96260963 | 310.38 m | 0.54 m |
+| Convention Place 608799188 | 221.83 m | 1.18 m |
+| Mount Baker 4810379 | 1,084.00 m | 0.07 m |
+| Mercer Island 42856600 | 929.58 m | 0.18 m |
+| SR 99 635718966 | 3,376.25 m | 0.13 m |
+
+The initial driver overshot the tight Convention Place turn. It now slows to about 4 m/s there. At this bend, the nearest point on the polyline switches edges, so the test permits a local jump in projected distance up to 3 m. It retains the same physical step and lateral limits. No observed physics step exceeded 0.15 m. The portal script initially exited before testing because the disposable profile lacked its marker file. Both runs passed after creating the marker as shown above.
+
+The [clearance report](seattle-clearance.md) covers the original two sites. The [independent results](review-m46d.md) include 394 source, routing and seam checks and the broader comparison of 450,595 samples. All 363 original flags cleared. The wider scan found 2,417 retained flags in other areas and no new flags. Repeated samples can refer to the same obstruction. The tests do not establish high-speed safety, visual accuracy or complete clearance across Seattle.
+
+All seven exported suites passed with a fresh profile and again with the same profile in disconnected mode. The eight underground drives repeated with identical measurements. The other checks included nine earlier ramp drives, three clearance drives, four boundary drives, two restricted entries, portal controls, thirteen named-street starts and nine fuel-access legs.

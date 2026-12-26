@@ -34,6 +34,21 @@ UPPER = set("""
 """.split())
 
 
+# Underground merges need the complete chain to the next surface exit.
+CUTS = {
+    "baker": "4810379 98733141 481403971 123889275 123889282 4744267",
+    "island": "42856600 14382125 621898623",
+    "aurora": "548597249 635718966 548597250 635718965 668520065 668520066",
+    "arch": "171121268 486260017 1383924412",
+    "union": "96260963 426055964",
+    "seneca": "106927268",
+    "crest": "160640896",
+    "passage": "608799188 223565743 1217909729 1217909730 124940362 1217909731 1217909732 1217909736",
+}
+CUT_IDS = {key:site for site,keys in CUTS.items() for key in keys.split()}
+WAYS.update(CUT_IDS)
+
+
 def extract():
     src = CACHE/'seattle.osm.pbf'
     if sha256(src.read_bytes()).hexdigest() != SOURCE:
@@ -52,10 +67,14 @@ def extract():
     records = {}
     for w in root.findall('way'):
         t = tags(w)
-        if t.get('tunnel')!='yes' or t.get('oneway')!='yes' or t.get('access') in ('private','no'):
+        site = CUT_IDS.get(w.get('id'))
+        expected = 'building_passage' if site=='passage' else 'yes'
+        if t.get('tunnel')!=expected or t.get('oneway')!='yes' or t.get('access') in ('private','no'):
             raise ValueError(w.get('id'))
         road = street(w,[n.get('ref') for n in w.findall('nd')],coords)
         road.update(bore=True, covered=True)
+        if site:
+            road['cut'] = site
         # The inferred two-lane envelope must fit beside 114th Avenue.
         if road['id']=='30617899':
             road.update(width=6.4, east_shift=.75)
@@ -134,7 +153,7 @@ def apply(folder=OUT):
     # Limit the working set to the covers and adjoining bands.
     for key,spec in catalog['bands'].items():
         x,z = map(int,key.split('_'))
-        if not (-1<=x<=10 and -4<=z<=0 or 10<=x<=12 and 3<=z<=6 or 6<=x<=9 and 2<=z<=5
+        if not (-2<=x<=10 and -4<=z<=6 or 10<=x<=12 and 3<=z<=6 or 6<=x<=9 and 2<=z<=5
                 or 0<=x<=3 and -8<=z<=-6 or 0<=x<=3 and 2<=z<=5
                 or 9<=x<=12 and -1<=z<=2):
             continue
@@ -147,6 +166,7 @@ def apply(folder=OUT):
             if r['id'] not in WAYS:
                 r.pop('lid_lift',None)
                 r.pop('stack_lift',None)
+                r.pop('crossing',None)
                 roads[r['id']] = r
     profiles(roads,bores)
     # Move all upper levels together. Exclude the lower approaches and
@@ -163,6 +183,24 @@ def apply(folder=OUT):
             if any(overlaps(a,b,(west,z),(east,z),radius)
                    for a,b in zip(r['points'],r['points'][1:])):
                 r['stack_lift'] = [west,east,z]
+    # Raise the surface streets across the shallow mouths. Include
+    # neighboring streets on the same plane to keep shared nodes level.
+    for x,z,rise,start,end,ids in [
+        (2542,3671,4.6,20,87,{'337742188'}),
+        (6473,3604,5.7,19,87,{'344300161'}),
+        (421,1132,6.1,39,108,None),
+        (-635,104,5.6,18,97,None),
+        (47,3240,3.6,17,74,{'635755148'}),
+    ]:
+        for key,r in {**roads,**bores}.items():
+            if key in bores and r.get("cut")!="passage": continue
+            if ids is not None:
+                if key not in ids: continue
+            elif r['tags']['highway'].startswith('motorway') and key not in (
+                    '243738297','243738305','531638072','124940792','4755239'):
+                continue
+            if any(near(a,b,(x,z))<end+15 for a,b in zip(r['points'],r['points'][1:])):
+                r['crossing'] = [x,z,rise,start,end]
     for key,pack in packs.items():
         pack['roads'] = [roads[r['id']] for r in pack['roads'] if r['id'] not in WAYS]
         for r in bores.values():
@@ -179,6 +217,10 @@ def apply(folder=OUT):
         catalog['bands'][key] = dict(sha=sha256(blob).hexdigest(),size=len(blob),raw_size=len(raw))
         path.write_bytes(blob)
         print('Updated',key)
+    # The terrain mesh is generated before streaming the roads. Store
+    # the mouth outlines in the same snapshot as the new pavements.
+    catalog['cuts'] = [[r['cut'],r['width'],r['points']] for r in bores.values()
+                       if r.get('cut') in ('aurora','arch','baker','island','seneca')]
     blob = encode(catalog)
     (folder/'catalog.json').write_bytes(blob)
     (folder/'catalog.sha256').write_text(sha256(blob).hexdigest())

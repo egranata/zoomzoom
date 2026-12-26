@@ -26,6 +26,7 @@ var current := {}
 var approaches := []
 var by_id := {}
 var open_portals := {}
+const Clearance = preload("res://seattle_clearance.gd")
 var ends := {}
 var pavement: Array[ShaderMaterial] = []
 var fixtures := SurfaceTool.new()
@@ -331,12 +332,37 @@ func deck_height(p: Vector2, id: String) -> float:
 		if p.x>8930. and id in ["290255685","913036484","913036483","290255687"]:
 			var profile := lerpf(51.7,45.8,smoothstep(8965.,9070.,p.x))
 			return lerpf(ground,maxf(ground,profile),smoothstep(8930.,8965.,p.x))
+		# NE 160th meets the I-405 ramps on level ground. Leave a flat
+		# junction across the full paved width before each bridge taper.
+		if id in ["159941962","55198736"]: return ground
+		if id in ["428239556","428239583","428239600"]:
+			var west := id=="428239556"
+			var foot := Vector2(11115.458,-13237.424) if west else Vector2(11270.641,-13389.244)
+			var deck := Vector2(11164.97,-13285.766) if west else Vector2(11228.066,-13348.496)
+			var run := (p-foot).dot(foot.direction_to(deck))
+			return ground+5.65*clampf((run-12.)/(foot.distance_to(deck)-12.),0.,1.)
+		# Carry the Mount Baker exit onto the bridge approach without
+		# adding the old three-metre lift at the tunnel mouth.
+		if id in ["98733142","4744325","98733144","14380236"] and p.x<3620.:
+			var deck := 41.8-maxf(0.,p.x-3564.1)*.088
+			var ramp := 5.65*smoothstep(3564.,3591.,p.x)
+			return lerpf(maxf(deck,ground+ramp),ground+5.65,smoothstep(3600.,3620.,p.x))
+		if road.has("cut") and road.cut!="passage":
+			return preload("res://cuttings.gd").floor_y(road.cut,p,ground)
+		if road.has("crossing"):
+			var cross_section:Array = road.crossing
+			var offset:float = cross_section[2]*(1.-smoothstep(cross_section[3],cross_section[4],p.distance_to(_v(cross_section))))
+			# Return to grade before the Convention Place entrance.
+			if cross_section[0]==421: offset *= 1.-smoothstep(1160.,1240.,p.y)
+			ground += offset
 		if road.has("stack_lift"):
 			# A common offset keeps neighboring lanes and elevated decks
 			# aligned even when their centerlines have different sampling.
 			var span: Array = road.stack_lift
 			var site := Vector2(clampf(p.x,span[0],span[1]),span[2])
 			ground += 6.2*(1.-smoothstep(78.,190.,p.distance_to(site)))
+		if id in ["6405357","421921181","6346529"]:
+			ground += Clearance.grade(p,id)
 		if not road.has("lift") and not road.has("lid_lift"): return ground
 		var nearest := INF
 		var minimum: float = road.get("clearance",0.)
@@ -365,6 +391,7 @@ func deck_height(p: Vector2, id: String) -> float:
 		if p.x>6350. and p.x<7270. and id in MEDINA:
 			var deck_y := lerpf(10.65,42.35,smoothstep(6350.,7180.,p.x))
 			return lerpf(maxf(ground+rise,deck_y),ground+rise,smoothstep(7190.,7270.,p.x))
+		if Clearance.JOINS.has(id): rise = Clearance.rise_at(p,id,rise)
 		return ground+rise
 	var deck := ground
 	if elevated.has(id):
@@ -423,7 +450,7 @@ func _tunnel_span(way:Dictionary,a: Vector2,b: Vector2,n: Vector2,m: Vector2,wid
 		var p: Vector3 = pair[0]
 		var q: Vector3 = pair[1]
 		# Leave the ramp merge clear inside the Montlake lid.
-		if way.get("covered",false) and _merge_opening(Vector2(p.x+q.x,p.z+q.z)*.5,way.id): continue
+		if way.get("covered",false) and _merge_opening(Vector2(p.x+q.x,p.z+q.z)*.5,way.id,not way.has("cut")): continue
 		_face(p,q,q+ceiling,p+ceiling,concrete)
 		barriers.append_array(PackedVector3Array([p,q,q+ceiling,p,q+ceiling,p+ceiling]))
 		var inset := (left+right-p*2).normalized()*.035
@@ -662,8 +689,10 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 	active_road = r.id if region=="seattle" or bridge or r.has("lift") or approaches_90.has(r.id) else ""
 	var downtown := _downtown(_v(r.points[0]))
 	var half := float(r.width) / 2.0
+	var refine:bool = region=="seattle" and r.id in ["244350707","565850369","178601460","6388279","8071891"]
 	var lanes := int(r.lanes)
 	var sidewalk: bool = r.tags.highway in ["trunk","primary","secondary","tertiary","residential"] and r.tags.get("sidewalk") != "no"
+	if r.has("cut"): sidewalk = false
 	var divided: bool = r.tags.highway in ["trunk","primary","motorway"] and lanes >= 2 and (int(r.backward)==0 or int(r.forward)==0)
 	var major := lanes >= 3 or divided
 	var highway: bool = r.tags.highway in ["trunk","primary"]
@@ -675,6 +704,14 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 	var offsets := cached_offsets
 	if points.is_empty():
 		if r.has("guide"): _mercer_guide(r)
+		if r.id in ["1541091922","98239862"] and preload("res://places/geo.gd").private_approach(r):
+			var start := _v(r.points[0])
+			var forward := start.direction_to(_v(r.points[1]))
+			var frame := _frame(start+forward*20.-forward.orthogonal()*(half+1.9),forward)
+			frame.name = "PrivateAhead_"+r.id
+			_pole(frame,0,2.4,.095)
+			_panel(frame,Vector3(0,2.4,0),Vector3(2.45,.95,.09),Color("722a1e"))
+			_label(frame,Vector3(0,2.4,.07),"PRIVATE ROAD\nAHEAD",.004,Color.WHITE)
 		for point in r.points:
 			var p := _v(point)
 			if points.is_empty() or points[-1].distance_to(p) > 0.01:
@@ -689,6 +726,9 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 				var node: String = r.nodes[0 if at_start else -1]
 				var tangent := outgoing if at_start else incoming
 				for other in ends.get(node,[]):
+					# A third slip road meets I-5 here. The two carriageway
+					# segments must share the same miter across all four lanes.
+					if node=="29484785" and other.id not in ["608025475","623957746"]: continue
 					if other.id == r.id or other.name != r.name and not (other.highway and highway): continue
 					var axis: Vector2 = other.direction
 					if absf(axis.dot(tangent)) < .94: continue
@@ -702,7 +742,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 		var start := points[i-1]
 		var end := points[i]
 		var length := start.distance_to(end)
-		var count := ceili(length / STEP)
+		var count := ceili(length / (.65 if refine else STEP))
 		for j in range(interval if i==section else 0,count):
 			if deadline and Time.get_ticks_usec()>=deadline:
 				section = i
@@ -748,6 +788,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 			var center := (a+b)*0.5
 			# Narrow strips limit interpolation error on changes of grade.
 			var parts := ceili(half*2.0/3.5) if not missoula or center.length()>700 else 1
+			if refine: parts = ceili(half*2./.65)
 			if depot: parts = 5
 			for strip in parts:
 				var left := half*(2.0*strip/parts-1.0)

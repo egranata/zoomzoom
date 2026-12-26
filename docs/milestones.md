@@ -128,6 +128,8 @@ Expand tested starts and arbitrary road selection across the three sets, add sav
 
 **M4.6c · [Stacked interchanges](../reports/regional-links.md)**. Reconnect three more ramps at Roanoke and I-90/I-405. Compare the surrounding lanes with the prior map in the [independent review](../reports/review-m46c.md).
 
+**M4.6d · [Tunnel and boundary connections](../reports/regional-links.md)**. Follow the remaining ramp endpoints to public roads or signed private limits, add the underground merges and correct the [363 clearance flags](../reports/seattle-clearance.md). The new Seattle base requires a fresh offline pin. See the [independent review](../reports/review-m46d.md).
+
 **Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road

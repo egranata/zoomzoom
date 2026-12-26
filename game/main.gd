@@ -362,6 +362,15 @@ func check_terrain(at: Vector2, back: bool) -> void:
 		for pair in district.stream.manifest.get("portals",[]):
 			var end := Vector2(pair[1][0],pair[1][1])
 			if district.roads.open_portals.has(end): continue
+			# The Union exit diverges within the I-5 portal's stop envelope.
+			# Exempt only the mounted exit lane, never the mainline.
+			if end.distance_squared_to(Vector2(406.092,1124.193))<.01 and district.roads.by_id.has("96260963"):
+				var foot := Geometry2D.get_closest_point_to_segment(at,Vector2(416.796,1084.168),Vector2(403.559,1106.971))
+				var exit_lane:Dictionary = district.roads.by_id["96260963"]
+				var first:Array = exit_lane.points[0]
+				var second:Array = exit_lane.points[1]
+				var next := Geometry2D.get_closest_point_to_segment(at,Vector2(first[0],first[1]),Vector2(second[0],second[1]))
+				if minf(foot.distance_to(at),next.distance_to(at))<2.9: continue
 			var axis := Vector2(pair[0][0],pair[0][1]).direction_to(end)
 			var ahead := (end-at).dot(axis)
 			if ahead>0 and ahead<20 and absf((end-at).cross(axis))<9 and forward.dot(axis)>.8 and car.speed_mps>0:
