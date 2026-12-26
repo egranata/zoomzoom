@@ -19,24 +19,12 @@ func _ready() -> void:
 	origin = district.data.origin
 	for pair in district.data.coverage.cells:
 		coverage[Vector2i(pair[0],pair[1])] = true
-	for road in district.data.roads:
-		var name_tag: String = road.name
-		var ref: String = road.tags.get("ref","").replace(";"," / ")
-		if ref and ref != name_tag:
-			name_tag = ref if not name_tag else name_tag+"  ·  "+ref
-		var major: bool = road.tags.highway in ["motorway","motorway_link","trunk","primary","secondary","trunk_link"]
-		for i in range(1,road.points.size()):
-			var a := Vector2(road.points[i-1][0],road.points[i-1][1])
-			var b := Vector2(road.points[i][0],road.points[i][1])
-			if a == b: continue
-			var segment := [a,b,road.width*.5,name_tag,major]
-			var lo := cell(a.min(b))
-			var hi := cell(a.max(b))
-			for x in range(lo.x,hi.x+1):
-				for y in range(lo.y,hi.y+1):
-					var bucket := Vector2i(x,y)
-					if not grid.has(bucket): grid[bucket] = []
-					grid[bucket].append(segment)
+	coverage.merge(district.stream.required)
+	index_ways("",district.data.roads)
+	for id in district.stream.active:
+		index_ways(id,district.stream.active[id].roads)
+	district.roads_added.connect(index_ways)
+	district.roads_removed.connect(remove_ways)
 	add_child(ink)
 	ink.draw.connect(draw_roads)
 	arrow.polygon = PackedVector2Array([Vector2(0,-11),Vector2(8,9),Vector2(0,5),Vector2(-8,9)])
@@ -114,3 +102,35 @@ func draw_roads() -> void:
 				var b: Vector2 = (seg[1]-anchor)*SCALE
 				var tint := Color("ae8b53") if seg[4] else Color("59738c")
 				ink.draw_line(a,b,tint,maxf(2,seg[2]*SCALE*1.7),true)
+
+var buckets := {}
+
+func remove_ways(id: String):
+	for key in buckets[id]:
+		grid[key] = grid[key].filter(func(seg): return seg[5]!=id)
+		if grid[key].is_empty(): grid.erase(key)
+	buckets.erase(id)
+	anchor = Vector2.INF
+
+func index_ways(id: String,ways: Array):
+	anchor = Vector2.INF
+	buckets[id] = {}
+	for road in ways:
+		var name_tag: String = road.name
+		var ref: String = road.tags.get("ref","").replace(";"," / ")
+		if ref and ref != name_tag:
+			name_tag = ref if not name_tag else name_tag+"  ·  "+ref
+		var major: bool = road.tags.highway in ["motorway","motorway_link","trunk","primary","secondary","trunk_link"]
+		for i in range(1,road.points.size()):
+			var a := Vector2(road.points[i-1][0],road.points[i-1][1])
+			var b := Vector2(road.points[i][0],road.points[i][1])
+			if a == b: continue
+			var segment := [a,b,road.width*.5,name_tag,major,id]
+			var lo := cell(a.min(b))
+			var hi := cell(a.max(b))
+			for x in range(lo.x,hi.x+1):
+				for y in range(lo.y,hi.y+1):
+					var bucket := Vector2i(x,y)
+					if not grid.has(bucket): grid[bucket] = []
+					grid[bucket].append(segment)
+					if id: buckets[id][bucket] = true

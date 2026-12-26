@@ -1,6 +1,38 @@
 extends Node3D
 
 const Landmarks = preload("res://landmarks.gd")
+var stream := preload("res://highway_stream.gd").new()
+signal roads_added(id: String, ways: Array)
+signal roads_removed(id: String)
+
+func available(p: Vector2) -> bool:
+	return stream.available(p)
+
+func _exit_tree():
+	stream.close()
+
+func mount(id: String, pack: Dictionary):
+	roads.inject_chunk(id,pack)
+	index_roads(pack.roads,id)
+	roads_added.emit(id,pack.roads)
+	for tile in pack.tiles:
+		var k := Vector2i(tile.x,tile.z)
+		catalog[k] = tile
+		unbuilt[k] = tile
+
+func unmount(id: String, pack: Dictionary):
+	roads.retire_chunk(id)
+	roads_removed.emit(id)
+	for key in edge_keys[id]:
+		road_edges[key] = road_edges[key].filter(func(e): return e[2]!=id)
+		if road_edges[key].is_empty(): road_edges.erase(key)
+	edge_keys.erase(id)
+	for tile in pack.tiles:
+		var k := Vector2i(tile.x,tile.z)
+		catalog.erase(k)
+		unbuilt.erase(k)
+
+var edge_keys := {}
 var driver: Node3D
 var forest := preload("res://trees.gd").new()
 var unbuilt := {}
@@ -9,7 +41,7 @@ var resident := {}
 var tile_root: Node3D
 var pressure_until := 0
 var next_check := 0
-var terrain_blocks := []
+var terrain_grid := preload("res://terrain_grid.gd").new()
 var terrain_bodies := {}
 const NEW_STARTS = {
 	"limits":[Vector2(-965.237,491.348),Vector2(.90691032,-.42132371),"812646226"],
@@ -28,11 +60,6 @@ var road_edges := {}
 var facade := ShaderMaterial.new()
 var ground := ShaderMaterial.new()
 var grade: Vector2
-var heights: Array
-var step: float
-var offset_x: int
-var offset_z: int
-var rect: Rect2
 var structures := SurfaceTool.new()
 var details := SurfaceTool.new()
 var start_points := [Vector2(-165.395,90.628),Vector2(159.209,-85.336),Vector2(-5.598,-168.696),Vector2(2.84,183.214)]
@@ -40,21 +67,9 @@ var directions := [Vector2(.89016,-.45566),Vector2(-.8849,.46575),Vector2(.02285
 const NAMES := ["Brooks NE", "Brooks SW", "Reserve S", "Reserve N"]
 
 func elevation(x: float,z: float) -> float:
-	if maxf(absf(x),absf(z)) <= 740.0 or heights.is_empty():
+	if maxf(absf(x),absf(z)) <= 740.0 or terrain_grid.city.is_empty():
 		return grade.dot(Vector2(x,z))
-	var u := (clampf(x,rect.position.x,rect.end.x)-rect.position.x)/step
-	var v := (clampf(z,rect.position.y,rect.end.y)-rect.position.y)/step
-	var i := int(u)+offset_x
-	var j := int(v)+offset_z
-	u -= floorf(u)
-	v -= floorf(v)
-	# Use the same NW-SE diagonal as landscape(). Bilinear interpolation
-	# would put the pavement inside some steep terrain triangles.
-	var nw: float = heights[j][i]
-	var se: float = heights[j+1][i+1]
-	if u > v:
-		return nw*(1-u) + heights[j][i+1]*(u-v) + se*v
-	return nw*(1-v) + heights[j+1][i]*(v-u) + se*u
+	return terrain_grid.at(x,z)
 
 func spawn(index: int) -> Transform3D:
 	var p: Vector2 = start_points[index]
@@ -62,7 +77,7 @@ func spawn(index: int) -> Transform3D:
 	focus(p,true)
 	var y := elevation(p.x,p.y)
 	if index>=4:
-		var road: String = data.spawns[index-4].road if index<9 else NEW_STARTS.values()[index-9][2]
+		var road: String = data.spawns[index-4].road if index<9 else (NEW_STARTS.values()[index-9][2] if index<12 else stream.manifest.spawns[index-12].road)
 		y = roads.deck_height(p,road)
 	return Transform3D(Basis(Vector3.UP,atan2(-d.x,-d.y)),Vector3(p.x,y+.55,p.y))
 
@@ -74,6 +89,9 @@ func _ready() -> void:
 	for start in NEW_STARTS.values():
 		start_points.append(start[0])
 		directions.append(start[1])
+	for extra in stream.manifest.spawns:
+		start_points.append(Vector2(extra.point[0],extra.point[1]))
+		directions.append(Vector2(extra.direction[0],extra.direction[1]))
 	valley = JSON.parse_string(FileAccess.get_file_as_string("res://valley.json"))
 	grade = Vector2(valley.grade[0],valley.grade[1])
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://city_places.json"))
@@ -82,7 +100,7 @@ func _ready() -> void:
 	for area in ["brooks","south","lolo","downtown","region"]:
 		if not ResourceLoader.exists("res://art/"+area+".jpg"): continue
 		ground.set_shader_parameter(area,load("res://art/"+area+".jpg"))
-	index_roads()
+	index_roads(data.roads)
 	add_child(parking)
 	landscape()
 	roads = load("res://roads.gd").new()
@@ -90,7 +108,8 @@ func _ready() -> void:
 	roads.build(data,elevation)
 	add_child(forest)
 	for tile in data.tiles:
-		unbuilt[Vector2i(tile.x,tile.z)] = tile
+		var key := Vector2i(tile.x,tile.z)
+		if not stream.required.has(key): unbuilt[key] = tile
 	catalog = unbuilt.duplicate()
 
 func _evict(pos: Vector2, radius: float) -> void:
@@ -114,25 +133,7 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_OS_MEMORY_WARNING and is_node_ready(): trim_memory()
 
 func _terrain_focus(pos: Vector2) -> void:
-	for block in terrain_blocks:
-		var mesh: MeshInstance3D = block[0]
-		var box: Rect2 = block[1]
-		var distance := pos.distance_to(pos.clamp(box.position,box.end))
-		if distance>1100 and terrain_bodies.has(mesh):
-			var old: StaticBody3D = terrain_bodies[mesh]
-			mesh.remove_child(old)
-			old.queue_free()
-			terrain_bodies.erase(mesh)
-		elif distance<580 and not terrain_bodies.has(mesh):
-			var body := StaticBody3D.new()
-			body.set_meta("surface","dirt")
-			var shape := CollisionShape3D.new()
-			var surface := mesh.mesh.create_trimesh_shape()
-			surface.backface_collision = true
-			shape.shape = surface
-			body.add_child(shape)
-			mesh.add_child(body)
-			terrain_bodies[mesh] = body
+	terrain_grid.focus(self,pos,ground,terrain_bodies)
 
 func tile_center(key: Vector2i) -> Vector2:
 	return (Vector2(key)+Vector2(.5,.5))*float(data.tile_size)
@@ -143,6 +144,7 @@ func focus(pos: Vector2, immediate := false) -> void:
 	var low := Time.get_ticks_msec()<pressure_until
 	_terrain_focus(pos)
 	_evict(pos,750 if low else 1650)
+	stream.update(self,pos,immediate)
 	roads.update_focus(pos)
 	if low: roads.evict_far(pos,750)
 	pending.clear()
@@ -197,8 +199,8 @@ func build_chunk(key: Vector2i) -> void:
 	var total: int = count+tile.parking.size()
 	var stop := mini(offset+12,count) if offset<count else mini(offset+3,total)
 	for i in range(offset,stop):
-		if i<count: extrude(data.buildings[int(tile.buildings[i])],false)
-		else: extrude(data.parking[int(tile.parking[i-count])],true)
+		if i<count: extrude(tile.buildings[i] if tile.has("band") else data.buildings[int(tile.buildings[i])],false)
+		else: extrude(tile.parking[i-count] if tile.has("band") else data.parking[int(tile.parking[i-count])],true)
 	finish(structures,"Buildings"+batch,true)
 	finish(details,"Windows"+batch)
 	parking.flush(tile_root)
@@ -253,54 +255,7 @@ func finish(st: SurfaceTool,title: String,solid := false) -> void:
 		tile_root.add_child(body)
 
 func landscape() -> void:
-	var grid: Dictionary = valley.corridor
-	heights = grid.heights
-	step = grid.spacing
-	offset_x = grid.x0
-	offset_z = grid.z0
-	var b: Array = grid.bounds
-	rect = Rect2(b[0],b[1],b[2]-b[0],b[3]-b[1])
-	var xs: Array = grid.xs
-	var zs: Array = grid.zs
-	# Keep collision BVHs small and local to avoid precision loss at Lolo.
-	for z0 in range(0,zs.size()-1,40):
-		for x0 in range(0,xs.size()-1,40):
-			var x1 := mini(x0+40,xs.size()-1)
-			var z1 := mini(z0+40,zs.size()-1)
-			var stride := x1-x0+1
-			var vertices := PackedVector3Array()
-			var colors := PackedColorArray()
-			var normals := PackedVector3Array()
-			var indices := PackedInt32Array()
-			for i in range(z0,z1+1):
-				for j in range(x0,x1+1):
-					var v := Vector3(xs[j],heights[i][j]-.085,zs[i])
-					var k := vertices.size()
-					vertices.append(v)
-					var tint := Color("939357").lerp(Color("45634c"),smoothstep(10,140,v.y))
-					tint = tint.lerp(Color("aca075"),smoothstep(300,970,v.y))
-					colors.append(tint.lerp(Color("eff4fd"),smoothstep(990,1530,v.y)))
-					if i>z0 and j>x0:
-						var right := v-vertices[k-1]
-						var back := v-vertices[k-stride]
-						normals.append(back.cross(right).normalized())
-						indices.append_array(PackedInt32Array([k-stride-1,k-stride,k,k,k-1,k-stride-1]))
-					else: normals.append(Vector3.UP)
-			var arrays := []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = vertices
-			arrays[Mesh.ARRAY_INDEX] = indices
-			arrays[Mesh.ARRAY_COLOR] = colors
-			arrays[Mesh.ARRAY_NORMAL] = normals
-			var terrain := ArrayMesh.new()
-			terrain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			var patch := MeshInstance3D.new()
-			patch.name = "Valley_%d_%d" % [x0,z0]
-			patch.mesh = terrain
-			patch.material_override = ground
-			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(patch)
-			terrain_blocks.append([patch,Rect2(xs[x0],zs[z0],xs[x1]-xs[x0],zs[z1]-zs[z0])])
+	terrain_grid.configure(valley.corridor)
 
 func panel(a: Vector3, b: Vector3, down: float, tone: Color) -> void:
 	quad(details,a,b,b-Vector3.UP*down,a-Vector3.UP*down,tone)
@@ -544,8 +499,9 @@ func frontage(pos: Vector3) -> Vector3:
 					destination = dir
 	return destination.normalized()
 
-func index_roads() -> void:
-	for road in data.roads:
+func index_roads(ways: Array,id := "") -> void:
+	edge_keys[id] = {}
+	for road in ways:
 		if road.tags.highway=="service": continue
 		for i in range(1,road.points.size()):
 			var a := Vector2(road.points[i-1][0],road.points[i-1][1])
@@ -556,7 +512,8 @@ func index_roads() -> void:
 				for z in range(int(lo.y),int(hi.y)+1):
 					var k := Vector2i(x,z)
 					if not road_edges.has(k): road_edges[k]=[]
-					road_edges[k].append([a,b])
+					road_edges[k].append([a,b,id])
+					if id: edge_keys[id][k] = true
 
 func parking_stripes(poly: PackedVector2Array) -> void:
 	var longest := Vector2.ZERO

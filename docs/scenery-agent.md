@@ -2,6 +2,10 @@
 
 Use this procedure for each new scenery region. Read [AGENTS.md](../AGENTS.md) and the [world pipeline](world.md) first. The working examples are [Missoula and Lolo](../tools/pack/CITY.md), [the landmark evidence](geo/local-landmarks.md) and [the runtime](../game/missoula.gd). Preserve offline play, driving behavior and the existing starts. A location is ready for evaluation when it can be recognized from a real driving approach as well as from a close view.
 
+## M3 curation boundary
+
+Check the [region registry](geo/m3-regions.md) before creating overrides. Missoula and Lolo share one set. Elko uses the ten-mile disk. In Seattle only South Lake Union receives curated enhancements. Use the regional generator elsewhere, including the US 93 and interstate extensions. Keep improvements to terrain, roads and general building styles reusable. Store specific corrections as evidence-backed, version-checked overrides. A mixed tile may combine generated features and individual improvements. Demonstrate that the base remains drivable with the enhancement removed. Do not let a curation boundary become a physical wall or a reason to reset the car.
+
 ## 1. Establish a reference sheet
 
 - Name the playable boundary, approach roads, driving directions, representative intersections, characteristic terrain and a handful of recognizable stops. Work from one familiar intersection to the connecting road, then to the wider region. Inspect each phase on the desktop.

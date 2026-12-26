@@ -1,0 +1,14 @@
+[
+  {
+    "op": "override",
+    "source": "game/landmarks.gd",
+    "reason": "Use the existing Wilma Theatre façade and landmark model descriptor.",
+    "id": "osm:way:112540284",
+    "expect": "8be2a462ebebedbb02f6a86308e1993d40307c571f1cc64f1d6f85b8ed727c2d",
+    "attrs": {
+      "style": "curated",
+      "model": "landmarks:112540284",
+      "facade": "#945438"
+    }
+  }
+]

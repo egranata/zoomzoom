@@ -36,6 +36,13 @@ void fragment(){
 	photo=mix(photo,texture(brooks,uv,1.5).rgb,edge(uv));
 	float patch=noise(p*.003)+noise(p*.02)*.4;
 	float moss=noise(p*.17)*.43+noise(p*1.3)*.26+noise(p*14.)*.31;
+	// Outside the orthophoto mosaic, vary grass and sage across the valley
+	// floor. Keep the terrain mesh's alpine rock and snow at high elevations.
+	if (blend<1.) {
+		float meadow=smoothstep(.36,1.03,patch+noise(p*.00087)*.28);
+		vec3 grass=mix(vec3(.245,.193,.082),vec3(.067,.105,.037),meadow);
+		base=mix(grass,base,smoothstep(70.,390.,world.y));
+	}
 	base *= .5+patch*.55;
 	// Use low-frequency land color. Hide baked cars, roof shadows and pavement markings.
 	vec3 neutral = vec3(.16,.153,.126);

@@ -37,7 +37,15 @@ var show_hints := true
 var last_lookup := Vector2(INF,INF)
 var approach := 0
 var preview := false
-const KEYS := {"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
+var blocked_at := Vector2.INF
+var blocked_spawn := false
+var mapped_stop: Transform3D
+var paved_stop: Transform3D
+var has_pavement := false
+var has_stop := false
+var edge_notice_until := 0
+const RETRY_BANNER := "SCENERY UNAVAILABLE     /     Arrow key to retry     /     Esc for main menu"
+const KEYS := {"B":KEY_B,"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
 
 func fail(message: String) -> void:
 	push_error(message)
@@ -74,6 +82,11 @@ func show_menu() -> void:
 		node.queue_free()
 	car = null
 	district = null
+	has_stop = false
+	has_pavement = false
+	edge_notice_until = 0
+	blocked_at = Vector2.INF
+	blocked_spawn = false
 	street_map = null
 	camera = null
 	compact = null
@@ -145,7 +158,7 @@ func launch(args: PackedStringArray):
 			approach = int(args[start+1])-1
 		var named := args.find("--start")
 		if named>=0:
-			var names := ["limits","crossings","coffee"]
+			var names := ["limits","crossings","coffee","south","hamilton","north","polson"]
 			if start>=0 or named+1>=args.size() or args[named+1] not in names:
 				fail("Choose one named start or one approach")
 				return
@@ -156,6 +169,9 @@ func launch(args: PackedStringArray):
 		world.add_child(load("res://track.gd").new())
 	car = load("res://car.gd").new()
 	if district:
+		if approach>=district.start_points.size():
+			push_warning("US 93 catalog unavailable. Using Brooks and Reserve.")
+			approach = 0
 		district.driver = car
 		car.start_transform = district.spawn(approach)
 	preview = approach in [10,11]
@@ -201,6 +217,77 @@ func launch(args: PackedStringArray):
 	hud()
 	running = true
 	view(1.0)
+	if district: guard_scenery(Vector2(car.position.x,car.position.z),true)
+
+# Stay in the current session on a cache miss. The paused world retains its
+# velocity and camera until collision and terrain can be loaded together.
+func guard_scenery(at: Vector2, at_spawn := false) -> bool:
+	if district.available(at): return true
+	blocked_at = at
+	blocked_spawn = at_spawn
+	get_tree().paused = true
+	recovery = 0
+	pressed = ""
+	banner.text = blocked_message()
+	update_hints()
+	return false
+
+func blocked_message() -> String:
+	if has_stop and not blocked_spawn:
+		return "SCENERY UNAVAILABLE     /     Arrow to retry     /     B to go back     /     Esc for menu"
+	return RETRY_BANNER
+
+func local_stop(target: Transform3D) -> bool:
+	var point := Vector2(target.origin.x,target.origin.z)
+	district.focus(point,true)
+	if not district.available(point): return false
+	car.recover_at(target)
+	heading = -target.basis.z
+	turn_signal = 0
+	preview = false
+	recovery = 0
+	last_lookup = Vector2.INF
+	return true
+
+func check_terrain(at: Vector2, back: bool) -> void:
+	if car.reset_pending: return
+	var bounds := Rect2(district.terrain_grid.bounds).grow(-40)
+	if not bounds.has_point(at):
+		# Only the actual end of the collision raster requires a turnaround.
+		var inner := bounds.grow(-18)
+		var p := at.clamp(inner.position,inner.end)
+		var inward := at.direction_to(p)
+		var y: float = district.elevation(p.x,p.y)
+		local_stop(Transform3D(Basis(Vector3.UP,atan2(-inward.x,-inward.y)),Vector3(p.x,y+.55,p.y)))
+		edge_notice_until = ticks+240
+		return
+	if not street_map.inside(at):
+		if back and has_stop: local_stop(mapped_stop)
+		return
+	if not guard_scenery(at): return
+	if car.surface=="air" or car.basis.y.y<.85: return
+	if not has_stop or mapped_stop.origin.distance_to(car.position)>12:
+		mapped_stop = car.transform
+		mapped_stop.origin.y += .08
+		has_stop = true
+		if car.surface=="asphalt":
+			paved_stop = mapped_stop
+			has_pavement = true
+
+func retry_scenery() -> bool:
+	district.focus(blocked_at,true)
+	if not district.available(blocked_at): return false
+	if blocked_spawn:
+		car.start_transform = district.spawn(approach)
+		if not district.available(blocked_at): return false
+		car.recover()
+		heading = -car.start_transform.basis.z
+		turn_signal = 0
+		preview = approach in [10,11]
+	blocked_at = Vector2.INF
+	blocked_spawn = false
+	last_lookup = Vector2.INF
+	return true
 
 func label(layer: CanvasLayer, pos: Vector2, extent: Vector2, size: int, color: String, value: String) -> Label:
 	var l := Label.new()
@@ -291,7 +378,19 @@ func _input(event: InputEvent) -> void:
 		return
 	if not running: return
 	if get_tree().paused:
+		if code==KEY_B and blocked_at.is_finite() and has_stop and not blocked_spawn:
+			# A missing strip can truncate pavement before its first owned cell.
+			var target := mapped_stop
+			if has_pavement and paved_stop.origin.distance_to(car.position)<250:
+				target = paved_stop
+			if local_stop(target):
+				blocked_at = Vector2.INF
+				get_tree().paused = false
+				pressed = ""
+				update_hints()
+			return
 		if not ARROWS.values().has(code): return
+		if blocked_at.is_finite() and not retry_scenery(): return
 		get_tree().paused = false
 		update_hints()
 		pressed = "P"
@@ -323,8 +422,11 @@ func _physics_process(_delta: float) -> void:
 				keys += k
 		pressed = ""
 	# Command files use P as a pause toggle. Live Escape is a menu action.
-	if playback and "P" in keys and not "P" in previous:
+	if playback and not blocked_at.is_finite() and "P" in keys and not "P" in previous:
 		get_tree().paused = not get_tree().paused
+	if district and not get_tree().paused:
+		var at := Vector2(car.position.x,car.position.z)
+		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
 		if "C" in keys and not "C" in previous: overhead = not overhead
 		if "F" in keys and not "F" in previous: car.toggle_cruise()
@@ -349,14 +451,23 @@ func _physics_process(_delta: float) -> void:
 			var p := Vector2(car.position.x,car.position.z)
 			if ticks%8 == 0 or last_lookup.distance_squared_to(p)>100:
 				location.text = street_map.road_label(p,-Vector2(car.basis.z.x,car.basis.z.z).normalized())
-				location_help.text = "Map edge   /   Turn back or hold R" if street_map.near_edge(p) else "M   Map"
+				location_help.text = "Mapped roads end nearby" if street_map.near_edge(p) else "M   Map"
+				if not street_map.inside(p):
+					location_help.text = "Beyond map   /   B to return to mapped area" if has_stop else "Beyond mapped roads"
+				if not Rect2(district.terrain_grid.bounds).grow(-180).has_point(p):
+					location_help.text = "Terrain ends ahead   /   Turn back"
+				if ticks<edge_notice_until: location_help.text = "Terrain limit   /   Turned back nearby"
 				if preview: location_help.text = ("Crossings" if approach==10 else "Hunter Bay Coffee")+"    /    ↑ or W to drive"
 				elif approach==9 and p.distance_to(Vector2(-836,424))<165:
 					location_help.text = "Missoula city limits    /    Northbound US 93"
 				last_lookup = p
-			if not street_map.inside(p): reset = true
-			if reset: car.start_transform = district.spawn(approach)
+			if reset:
+				car.start_transform = district.spawn(approach)
+				var origin: Vector3 = car.start_transform.origin
+				if not guard_scenery(Vector2(origin.x,origin.z),true): return
 		if reset:
+			has_stop = false
+			has_pavement = false
 			preview = approach in [10,11]
 			car.recover()
 			turn_signal = 0
@@ -374,6 +485,7 @@ func _physics_process(_delta: float) -> void:
 	speed.text = str(roundi(mph))
 	status.text = "%s     /     %s     /     %d RPM" % ["R" if car.gear<0 else "D"+str(car.gear),car.surface.to_upper(),car.rpm]
 	banner.text = "PAUSED     /     Arrow key to resume     /     Esc for main menu" if get_tree().paused else ("RESETTING   %d%%" % mini(100,recovery*100/60) if recovery>0 else "")
+	if blocked_at.is_finite(): banner.text = blocked_message()
 	if record:
 		var p: Vector3 = car.position
 		record.store_csv_line([str(ticks),keys,str(p.x),str(p.y),str(p.z),str(mph),str(car.gear),car.surface,"overhead" if overhead else "chase",str(get_tree().paused),JSON.stringify(car.wheel_data),str(cluster.parking),str(cluster.target),str(turn_signal),str(flash)])

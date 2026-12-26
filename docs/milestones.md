@@ -26,17 +26,53 @@ Implement the regional packer, projection round trips, road graph, lane connecto
 
 Verify Brooks and Reserve in the chase camera, extend the same treatment along US 93 through Lolo, then bring in the city and downtown. Check real landmarks, the Clark Fork crossing, signs and road continuity in both directions. See the [playable build and evidence](../reports/M25.md) and [independent review](../reports/review-m25.md). Local recognition and performance feedback guide later refinements.
 
-## M3 · Prove continuous highway generation
+## M3 · Prove continuous scenery generation
 
-Implement the catalog, local HTTP test server, download scheduling, disk cache, background generation, safe tile activation, LODs, rebasing and offline preparation. Build the Elko disk and margins. Include ramps, grade separations, shoulders and desert terrain. Add telemetry and failure injection before tuning.
+The [Montana checkpoint](../reports/M3-drive.md) implements the first two playable extensions. The full milestone remains open.
 
-**Exit** when the [highway drive](validation.md) passes with a cold cache against the test origin and again offline. Show stable memory on repeated passes and graceful behavior for missing data. Record bytes, generation throughput and peak storage. This is the first playable geography prototype.
+Build one road and terrain generator with optional local improvements. Crossing a curated boundary must never trigger a reset, menu, loading screen or change of scale. M2.5 already streams meshes from one packaged district. M3 must also acquire missing geography, generate and cache reusable tiles, and demonstrate travel beyond that district.
 
-## M4 · Expand to the complete launch map
+| Curated set | Generated surroundings | Driving demonstration |
+| --- | --- | --- |
+| Existing Missoula and Lolo | US 93 north toward Polson and south toward Hamilton, plus connecting roads | Leave each end of the existing pack, turn around and re-enter. Check the junction, landmark overrides and lane continuity. |
+| Elko, Nevada | Every location outside the 10 statute mile disk, including highway margins | Drive modern I-80 across both boundaries. Use a ramp, rejoin and return. |
+| South Lake Union, Seattle | The rest of Seattle and the approach from the east | Enter and leave the neighborhood from generated Seattle. Verify dense streets, structures, waterfront and grade separation. |
 
-Process the Missoula polygon and all Elko coverage. Build the scenario picker, map spawn, preview, pack manager, pinning, snapshot updates and resume. Implement regional kits, vegetation exclusions, waterways, lots and fuel station access. Check high-priority gaps manually. Publish test chunks to an authorized distribution origin when available.
+### M3.0 · Define the shared scenery contract
 
-**Exit** when coverage audits pass, both regions support arbitrary road starts, a fresh exported client streams beyond the starter area from the distribution origin and a prepared region works disconnected. If hosting is pending, continue gameplay work and keep the online gate open.
+Freeze the three [curation footprints](geo/m3-regions.md). Separate availability, geographic coordinates, tile ownership and curation eligibility. See the [initial implementation and open gates](../reports/M3-start.md). Generate a canonical baseline everywhere and apply reviewed feature changes by stable ID and expected source version. Preserve existing Missoula work. A single tile may contain both curated and generated features. Test exact boundaries, negative grid indices, overlaps, stale overrides and deterministic regeneration. Demonstrate removal of an enhancement without removing the base road or building.
+
+### M3.1 · Acquire and cache geography
+
+Build a versioned catalog from redistributable public vectors, elevation and land cover. Support local imports and direct public-source preparation with reusable regional downloads. Prefer smaller indexed extracts when available. A local HTTP test origin supplies reproducible chunks and failure cases. Optional prepared mirrors must not require operating a game service. Instrument transfers, queue depth, storage and generation time before tuning. Test verified atomic writes, offline cache hits, corruption repair, low space and pinned data.
+
+### M3.2 · Generate the regional baseline
+
+Build source adapters, real-world road topology, grade-separated decks, intersection geometry, terrain and regional assets. Generate samples without overrides in each region before authoring local details. Compare them with independent map and photo references. Streets, heights and businesses keep evidence and confidence markers. Require stable seams across independently built tiles.
+
+### M3.3 · Stream while driving
+
+Connect background scheduling to the native game. Predict reachable branches and off-road travel, prioritize collision, support multiple levels of detail, cancel stale jobs, rebase coordinates and bound memory. Retain safe pavement until the replacement is ready. Inject lag, outages and abrupt U-turns. Replace the M2.5 edge reset on supported extensions with continuous travel and a recoverable stop for missing coverage.
+
+### M3.4 · Validate Elko at highway speed
+
+Curate the disk around the frozen Elko center. Model interchanges, divided carriageways, shoulders, desert vegetation and surrounding relief. Offer eastbound starts west and just east of town via the menu. Generate margins through complete interchanges, extending as far as the test requires. Complete the [I-80 drive](validation.md) against the cold test origin and after an offline restart.
+
+### M3.5 · Cross all three boundaries
+
+Migrate Missoula and Lolo enhancements without losing custom models. Exercise both US 93 extensions. Author South Lake Union using the [scenery guide](scenery-agent.md), with the rest of Seattle generated. Expose the three working sets only through the startup selector. Verify transitions in both directions. Plan a Missoula–Seattle I-90 trip through Idaho and Washington. Outside the two curated endpoints, generate its geography from source. Record required inputs, continuity checks and partial runs separately from a completed end-to-end drive.
+
+### M3.6 · Prepare trips and prove repeatability
+
+Support route and area preparation with coverage and byte estimates, pinning, budget controls, explicit refresh and rollback. Confirm that the tested route and alternate exits survive a disconnected restart. Compare cold, warm and offline passes, including failure injection. Publish measured limitations and obtain independent review for each increment. Keep each approved increment in its own commit.
+
+**M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
+
+## M4 · Expand coverage and trip management
+
+Expand tested starts and arbitrary road selection across the three sets, add saved trips, map previews and a pack manager, and refine local vegetation, waterways, lots and fuel station access. Improve the public-source importer and optional mirrors. Review unresolved data gaps and high-priority landmarks.
+
+**Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road
 
@@ -48,16 +84,16 @@ Implement directional lanes, turn permissions, signal conflicts, stop logic, fol
 
 Add the rally sedan and coupe, garage comparisons, detailed meshes, engine and surface audio, fuel simulation, stations, damage, towing and repair. Persist settings and trip state. Validate every combination of the three gameplay switches.
 
-**Exit** when all cars meet calibration targets and are distinguishable in blind driving trials. Demonstrate depletion, refueling, disabled player and AI vehicles and recovery in both regions.
+**Exit** when all cars meet calibration targets and are distinguishable in blind driving trials. Demonstrate depletion, refueling, disabled player and AI vehicles and recovery in all three regions.
 
 ## M7 · Drive through changing conditions
 
 Implement time controls, sky, lights, material wetness, rain, visibility, tire response and adaptive AI. Finish regional art, shadows, reflective markings, ambient sound and camera polish. Profile the full stress scene early in this milestone.
 
-**Exit** when both drives pass during daylight, night and a transition into rain. Verify grip changes with measurements, legibility from both views and acceptable frame times.
+**Exit** when all reference drives pass during daylight, night and a transition into rain. Verify grip changes with measurements, legibility from both views and acceptable frame times.
 
 ## M8 · Release candidate
 
 Run the complete validation matrix. Tune streaming and graphics presets on the target machine. Test clean install, offline mode, corrupted cache repair, upgrade and rollback. Review all distribution notices, data offers, attribution and asset provenance. Provide a short player guide, known geographic inaccuracies, actual coverage, storage estimates, build instructions and pack hosting procedure.
 
-**Exit** when a fresh user can launch the packaged native game, choose either region and any car, complete both reference drives, restart offline and recover from an interrupted update. Publish measured limits and remaining cosmetic issues. Missing collision, broken verified approaches, repeatable crashes or missing redistribution rights block release.
+**Exit** when a fresh user can launch the packaged native game, choose any of the three regions and any car, complete the reference drives, restart offline and recover from an interrupted update. Publish measured limits and remaining cosmetic issues. Missing collision, broken verified approaches, repeatable crashes or missing redistribution rights block release.

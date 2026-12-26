@@ -1,6 +1,6 @@
 # Proving the drive works
 
-Treat these as two equally important release tests. A beautiful still image cannot demonstrate either one. Record the source snapshot, build, settings, vehicle, seed and input log alongside each run. Keep a fixed reference pack and review changes to it explicitly.
+Test all three regions with the same driving and safety standards. Record which paths were actually driven. Record the source snapshot, build, settings, vehicle, seed and input log alongside each run. Keep a fixed reference pack and review changes to it explicitly.
 
 ## Missoula, Montana · Brooks Street and South Reserve Street
 
@@ -15,6 +15,19 @@ Treat these as two equally important release tests. A beautiful still image cann
 2. From the western start, drive east for at least 30 km without a loading screen on prepared data. At 75 mph this takes about 15 minutes. Include an exit, a legal return and a detour onto accessible unpaved terrain. Ensure traffic on the opposing carriageway stays separated.
 3. Watch the horizon as well as the pavement. Check that distant relief agrees with the elevation source, terrain does not swallow bridges, and guardrails, paint, shadows and vegetation remain stable across tile boundaries. Log any unintended wheel lift, missing collider or discontinuity.
 4. Repeat offline after restarting. Compare tile digests and landmark positions. Require zero network requests for covered data. Turn back at speed to exercise eviction and reverse travel.
+
+## M3 boundary and offline acceptance
+
+| Run | Required evidence |
+| --- | --- |
+| Missoula / Lolo | Start in the current set. Cross north toward Polson and south beyond Lolo toward Hamilton, each time continuing at least through the next generated junction. Turn back, cross in reverse and verify each curated feature returns exactly once. Log the farthest verified location in each direction. |
+| Elko | Start outside the western disk edge and continue past the eastern edge, extending the 30 km minimum as necessary. Verify the curated disk against independent geodesic samples. Return via an interchange and include an off-road diversion. |
+| Seattle | Select South Lake Union. Drive into generated Seattle, return from a different direction and cross a mixed tile near the neighborhood edge. Inspect street alignment, water, elevated streets, building ownership and recognizable reference features. |
+| Interstate scale test | Plan Missoula to Seattle via I-90. Check cross-state inputs, route graph continuity, projection changes, source gaps and estimated storage. Test representative segments. A hypothetical route or collection of segments does not demonstrate a full drive. |
+
+For each required boundary drive, start with an empty disposable source and derived cache against the test origin, repeat warm, then prepare, pin, restart and drive offline. Count attempted requests as well as downloaded bytes. Require zero offline requests. Log transfer bytes, generated tiles per second, p50/p95/p99 build and activation time, peak disk, resident tiles, RAM and GPU usage. Run at least three out-and-back passes. Compare like-for-like locations after warmup to detect retained resources. Record driver-visible stalls, unexpected resets, rebase distances and seam errors.
+
+Test an unavailable next chunk, truncated response, changed snapshot and exhausted disk. The car must remain on verified collision. Show retry and return-to-menu options, then recover without mixing snapshots. Verify attribution and enhancement removal. Test the direct public-source acquisition path separately from loopback so local test success cannot mask a dependency on a private server.
 
 ## Automated checks and failure tests
 

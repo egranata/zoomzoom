@@ -10,6 +10,12 @@ const STARTS = [
 	["Limits","Missoula city limits","US 93  /  Entering from the south",9,Vector2(352,278),Vector2(130,326)],
 	["Lolo","Lolo","US 93  /  North toward Missoula",5,Vector2(260,662),Vector2(300,598)]
 ]
+const HIGHWAY = [
+	["South","South of Lolo","US 93  /  South to Hamilton",12,Vector2(392,458),Vector2(480,485)],
+	["Hamilton","Hamilton","US 93  /  Entering from the north",13,Vector2(370,646),Vector2(131,596)],
+	["North","West of Missoula","I-90  /  West to US 93 and Polson",14,Vector2(384,368),Vector2(125,310)],
+	["Polson","Polson","US 93  /  Westbound approach",15,Vector2(372,64),Vector2(468,75)]
+]
 const TRACK = [["Circuit","Test circuit","Closed course  /  Main straight",-1,Vector2(295,360),Vector2(345,337)]]
 const MINT := Color("80f1c0")
 const WHITE := Color("f4fafb")
@@ -31,11 +37,14 @@ func _ready():
 	label(page,"D R I V E     /     M O N T A N A",Vector2(40,24),15,MINT)
 	label(page,"Choose a drive",Vector2(38,52),37,WHITE)
 	label(page,"SCENERY",Vector2(40,122),13,Color("89aab4"))
-	for i in 2:
-		var tab := button(page,["Missoula","Track"][i],["Missoula, MT","Test track"][i],Vector2(40+211*i,151),Vector2(202,44))
+	for i in 3:
+		var tab := button(page,["Missoula","Highway","Track"][i],["Missoula, MT","US 93","Test track"][i],Vector2(40+140*i,151),Vector2(133,44))
 		tab.toggle_mode = true
 		tab.pressed.connect(show_area.bind(i))
 		tabs.append(tab)
+	if preload("res://highway_stream.gd").catalog().spawns.is_empty():
+		tabs[1].disabled = true
+		tabs[1].tooltip_text = "US 93 scenery catalog unavailable"
 	label(page,"Esc   Exit",Vector2(368,219),13,Color("89aab4"))
 	label(page,"STARTING POINT",Vector2(40,219),13,Color("89aab4"))
 	page.add_child(choices)
@@ -79,20 +88,29 @@ func button(host: Control, id: String, words: String, at: Vector2, extent: Vecto
 
 func show_area(index: int):
 	if busy: return
-	for i in 2: tabs[i].button_pressed = i==index
+	for i in tabs.size(): tabs[i].button_pressed = i==index
 	for child in choices.get_children():
 		choices.remove_child(child)
 		child.queue_free()
 	var offset := Vector2(500,0)
-	if index==0:
+	if index!=2:
 		var overview := TextureRect.new()
-		overview.texture = preload("res://art/overview.svg")
+		overview.texture = preload("res://art/overview.svg") if index==0 else preload("res://art/highway.svg")
 		overview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		overview.size = Vector2(780,720)
 		overview.position = offset
 		choices.add_child(overview)
-		label(choices,"M I S S O U L A",offset+Vector2(274,166),18,Color("deeeea"))
-		label(choices,"US  93",offset+Vector2(162,470),14,Color("b0c8c9"))
+		if index==0:
+			label(choices,"M I S S O U L A",offset+Vector2(274,166),18,Color("deeeea"))
+			label(choices,"US  93",offset+Vector2(162,470),14,Color("b0c8c9"))
+		else:
+			label(choices,"M I S S O U L A",offset+Vector2(457,397),17,Color("deeeea"))
+			label(choices,"US  93",offset+Vector2(411,148),14,MINT)
+			label(choices,"US  93",offset+Vector2(403,563),14,MINT)
+			label(choices,"10 mi",offset+Vector2(46,632),14,Color("adc4cc"))
+			label(choices,"R O U T E   D I S T A N C E S",Vector2(42,579),13,MINT)
+			label(choices,"Lolo to Hamilton      34 mi",Vector2(42,608),17,WHITE)
+			label(choices,"West of Missoula to Polson      62 mi",Vector2(42,639),17,WHITE)
 		label(choices,"N  ↑",offset+Vector2(715,24),17,WHITE)
 		label(choices,"© OpenStreetMap contributors   ·   openstreetmap.org/copyright",offset+Vector2(246,684),13,Color("98b9bf"))
 	else:
@@ -104,7 +122,7 @@ func show_area(index: int):
 			line.add_point(offset+Vector2(390+95*cos(a),360+95*sin(a)+(144 if i<=32 else -144)))
 		line.closed = true
 		choices.add_child(line)
-	var entries: Array = STARTS if index==0 else TRACK
+	var entries: Array = [STARTS,HIGHWAY,TRACK][index]
 	for i in entries.size():
 		var entry: Array = entries[i]
 		var row := button(choices,entry[0],"",Vector2(40,250+74*i),Vector2(413,66))

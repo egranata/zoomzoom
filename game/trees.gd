@@ -197,7 +197,8 @@ func build(ids: Array, suffix: String, tile: Node3D) -> void:
 	var colors := [[],[]]
 	var faces := PackedVector3Array()
 	for id in ids:
-		var xy: Array = district.data.trees[int(id)]
+		var xy: Array = id if id is Array else district.data.trees[int(id)]
+		if district.stream.blocked_trees.has(Vector2(xy[0],xy[1])): continue
 		var base := Vector3(xy[0],district.elevation(xy[0],xy[1])-.10,xy[1])
 		if Vector2(base.x-3613.4,base.z+4271.83).length()<6: continue
 		if Vector2(base.x-2846.97,base.z+4613.08).length()<2: continue

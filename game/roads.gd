@@ -63,10 +63,14 @@ var members := {}
 func _block(p: Vector2) -> Vector2i:
 	return Vector2i((p/BLOCK).floor())
 
-func _queue_road(r: Dictionary) -> void:
+func _queue_road(r: Dictionary, adding: bool) -> void:
 	var owner := _block(_v(r.points[0]))
-	if not blocks.has(owner): blocks[owner] = []
-	blocks[owner].append(r)
+	if adding:
+		if not blocks.has(owner): blocks[owner] = []
+		blocks[owner].append(r)
+	else:
+		blocks[owner].erase(r)
+		if blocks[owner].is_empty(): blocks.erase(owner)
 	var last := owner
 	for i in range(1,r.points.size()):
 		var a := _v(r.points[i-1])
@@ -76,8 +80,13 @@ func _queue_road(r: Dictionary) -> void:
 			var key := _block(a.lerp(b,float(j)/n))
 			if key == last: continue
 			if key != owner:
-				if not references.has(key): references[key] = {}
-				references[key][owner] = true
+				if adding:
+					if not references.has(key): references[key] = {}
+					references[key][owner] = references[key].get(owner,0)+1
+				else:
+					references[key][owner] -= 1
+					if not references[key][owner]: references[key].erase(owner)
+					if references[key].is_empty(): references.erase(key)
 			last = key
 
 func _attach(node: Node3D) -> void:
@@ -187,6 +196,24 @@ func _process(_delta: float) -> void:
 		var key: Vector2i = loading_key if loading else pending.pop_back()
 		if not active_cells.has(key): _load(key,deadline)
 
+# A positive OSM layer also occurs on small creek crossings. Only lift
+# arterial approaches over a lower road when one actually passes underneath.
+func _over_road(r: Dictionary) -> bool:
+	for i in range(1,r.points.size()):
+		var a := _v(r.points[i-1])
+		var b := _v(r.points[i])
+		var lo := _cell(a.min(b))
+		var hi := _cell(a.max(b))
+		for x in range(lo.x,hi.x+1):
+			for z in range(lo.y,hi.y+1):
+				for edge in grid.get(Vector2i(x,z),[]):
+					if edge[3] == r.id: continue
+					if int(by_id[edge[3]].tags.get("layer",0)) >= int(r.tags.get("layer",0)): continue
+					var p = Geometry2D.segment_intersects_segment(a,b,edge[0],edge[1])
+					if p != null and p.distance_to(_v(r.points[0])) > 1 and p.distance_to(_v(r.points[-1])) > 1:
+						return true
+	return false
+
 func _profile(r: Dictionary) -> void:
 	if not r.tags.has("bridge") or r.tags.bridge=="no": return
 	var a := _v(r.points[0])
@@ -194,7 +221,18 @@ func _profile(r: Dictionary) -> void:
 	var span := a.distance_to(b)
 	if span<20.0: return
 	var freeway: bool = r.tags.highway in ["motorway","motorway_link"]
-	elevated[r.id] = [a,b,span,freeway]
+	var arterial: bool = road_refs.has(r.id) and r.tags.highway in ["trunk","trunk_link","primary","primary_link"] and int(r.tags.get("layer",0))>0 and _over_road(r)
+	freeway = freeway or arterial
+	# Terrain samples in a deep underpass describe the lower road. Carry
+	# the upper grade across the cut instead of tracing a trench on the deck.
+	var crest := -INF
+	if freeway and road_refs.has(r.id):
+		var axis := a.direction_to(b)
+		for sample in range(-40,ceili(span)+41,10):
+			var probe := a+axis*sample
+			var extra := 5.65 if sample>=0 and sample<=span else 1.15
+			crest = maxf(crest,terrain.call(probe.x,probe.y)+extra)
+	elevated[r.id] = [a,b,span,freeway,crest]
 	if not freeway: return
 	# Extend the elevated road onto incident ramps and carriageways, but
 	# never raise an unrelated crossing just because it is close in plan.
@@ -203,13 +241,29 @@ func _profile(r: Dictionary) -> void:
 		var todo := [r.nodes[k]]
 		var seen := {r.id:true}
 		while todo:
-			for link in ends.get(todo.pop_back(),[]):
+			var node: String = todo.pop_back()
+			for link in ends.get(node,[]):
 				if seen.has(link.id): continue
 				seen[link.id] = true
 				var adjacent: Dictionary = by_id[link.id]
-				if not adjacent.tags.highway in ["motorway","motorway_link"]: continue
+				if arterial:
+					if not adjacent.tags.highway in ["trunk","trunk_link","primary","primary_link","motorway_link"]: continue
+				elif not adjacent.tags.highway in ["motorway","motorway_link"]: continue
 				if not approaches_90.has(link.id): approaches_90[link.id] = []
-				approaches_90[link.id].append(endpoint)
+				var path: Array = []
+				# A cloverleaf ramp can return beneath its own departure
+				# bridge. Measure lift along the first 135 m of that ramp.
+				if adjacent.tags.highway.ends_with("_link"):
+					var forward: bool = adjacent.nodes[0] == node
+					var from := _v(adjacent.points[0 if forward else -1])
+					var distance := endpoint.distance_to(from)
+					for i in range(1,adjacent.points.size()):
+						var to := _v(adjacent.points[i if forward else -1-i])
+						path.append([from,to,distance])
+						distance += from.distance_to(to)
+						if distance>=135: break
+						from = to
+				approaches_90[link.id].append([endpoint,crest,path])
 				for side in [0,-1]:
 					if _v(adjacent.points[side]).distance_to(endpoint)<145:
 						todo.append(adjacent.nodes[side])
@@ -218,7 +272,7 @@ func deck_height(p: Vector2, id: String) -> float:
 	var ground: float = terrain.call(p.x,p.y)
 	if elevated.has(id):
 		var profile: Array = elevated[id]
-		if profile[3]: return ground+5.65
+		if profile[3]: return profile[4] if is_finite(profile[4]) else ground+5.65
 		var a: Vector2 = profile[0]
 		var b: Vector2 = profile[1]
 		var t := clampf((p-a).dot(b-a)/a.distance_squared_to(b),0,1)
@@ -229,8 +283,20 @@ func deck_height(p: Vector2, id: String) -> float:
 		return ground+maxf(0.0,chord+lift-ground)*crest*crest
 	if approaches_90.has(id):
 		var raise_by := 0.0
-		for endpoint in approaches_90[id]:
-			raise_by = maxf(raise_by,5.65*(1.0-smoothstep(5,135,p.distance_to(endpoint))))
+		for ramp in approaches_90[id]:
+			var lift := float(ramp[1])-ground if is_finite(ramp[1]) else 5.65
+			var distance := p.distance_to(ramp[0])
+			if distance>=135: continue
+			if ramp[2]:
+				var nearest := float(by_id[id].width)*0.5+4.0
+				distance = INF
+				for edge in ramp[2]:
+					var foot := Geometry2D.get_closest_point_to_segment(p,edge[0],edge[1])
+					var lateral := p.distance_to(foot)
+					if lateral<nearest:
+						nearest = lateral
+						distance = edge[2]+foot.distance_to(edge[0])
+			raise_by = maxf(raise_by,lift*(1.0-smoothstep(5,135,distance)))
 		return ground+raise_by
 	return ground
 
@@ -282,15 +348,18 @@ func _xyz(p: Vector2, lift := 0.0) -> Vector3:
 func _cell(p: Vector2) -> Vector2i:
 	return Vector2i((p / GRID).floor())
 
-func _index(a: Vector2, b: Vector2, radius: float, id: String) -> void:
+func _index(a: Vector2, b: Vector2, radius: float, id: String, adding: bool) -> void:
 	var start := _cell(a.min(b) - Vector2.ONE * (radius + 2.0))
 	var end := _cell(a.max(b) + Vector2.ONE * (radius + 2.0))
 	for x in range(start.x, end.x + 1):
 		for y in range(start.y, end.y + 1):
 			var key := Vector2i(x, y)
-			if not grid.has(key):
-				grid[key] = []
-			grid[key].append([a, b, radius, id])
+			if adding:
+				if not grid.has(key): grid[key] = []
+				grid[key].append([a,b,radius,id])
+			elif grid.has(key):
+				grid[key] = grid[key].filter(func(entry): return entry[3] != id)
+				if grid[key].is_empty(): grid.erase(key)
 
 func _occupied(p: Vector2, id: String, gap := 0.5, lane_paint := false) -> bool:
 	for s in grid.get(_cell(p), []):
@@ -363,12 +432,13 @@ func _finish(st: SurfaceTool, label: String, physical := false, global_batch := 
 		var tri := ConcavePolygonShape3D.new()
 		var faces: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		if st == asphalt:
-			# At 12 km the float32 world grid is about one millimetre. A tiny
-			# coplanar overlap keeps rays from leaking between neighboring faces.
+			# One float32 step near Hamilton is ~8 mm. Grow faces in their
+			# own plane to cover quantized Jolt edges, including lane seams.
+			var overlap := 0.024 if absf(mesh.get_aabb().get_center().z) > 32000 else 0.008
 			for i in range(0,faces.size(),3):
 				var mid := (faces[i]+faces[i+1]+faces[i+2])/3
 				for k in range(i,i+3):
-					faces[k] += (faces[k]-mid)*0.008
+					faces[k] += (faces[k]-mid)*overlap
 		tri.set_faces(faces)
 		tri.backface_collision = true
 		shape.shape = tri
@@ -847,9 +917,13 @@ func _corridor_signs() -> void:
 
 func _pole_offset(base: Vector2, right: Vector2, half: float) -> float:
 	var offset := half + 1.0
-	while _occupied(base+right*offset,"",0.95) and offset < half+5.0:
+	# Test every carriageway, even when both sides share a road name.
+	# Reserve at least the full 1.2 m paved shoulder plus shaft clearance.
+	while offset <= half+16.0:
+		if not _occupied(base+right*offset,"",1.95): return offset
 		offset += 0.25
-	return offset
+	# Do not install a mast when the arm cannot reach a clear site.
+	return INF
 
 func _pole(frame: Node3D, x: float, height: float, width: float) -> void:
 	var center := Vector3(x,height*0.5,0)
@@ -969,8 +1043,9 @@ func _approach(r: Dictionary, is_forward: bool) -> void:
 		var offset := first + width*(i+0.5)
 		_arrow(-f*28.0+right*offset,f,movements[i] if i < movements.size() else "through")
 	# Mount one head per incoming lane on a mast across the junction.
-	var arm := _frame(f*21.0,f)
 	var pole := _pole_offset(f*21.0,right,half)
+	if not is_finite(pole): return
+	var arm := _frame(f*21.0,f)
 	_pole(arm,pole,6.9,0.22)
 	_panel(arm,Vector3((pole+first)*0.5,6.6,0),Vector3(pole-first+0.2,0.20,0.2),STEEL)
 	for i in inbound:
@@ -981,14 +1056,15 @@ func _approach(r: Dictionary, is_forward: bool) -> void:
 	_label(arm,sign+Vector3.BACK*0.14,"S Reserve St" if brooks else "Brooks St",0.012,Color.WHITE)
 	var speed: String = r.tags.get("maxspeed","")
 	if speed.ends_with(" mph"):
-		var post := _frame(-f*68.0+right*_pole_offset(-f*68.0,right,half),f)
-		_limit_sign(post,speed)
+		var site := _pole_offset(-f*68.0,right,half)
+		if is_finite(site): _limit_sign(_frame(-f*68.0+right*site,f),speed)
 	approaches.append({"id":r.id,"brooks":brooks,"stop":stop,"lanes":inbound})
 
 func _neighborhood_signal(junction: Dictionary) -> void:
 	var origin := _v(junction.point)
 	if origin.length() < 1.0: return
 	for id in junction.roads:
+		if not by_id.has(id): continue
 		var r: Dictionary = by_id[id]
 		var i: int = r.nodes.find(junction.id)
 		if i < 0: continue
@@ -1001,8 +1077,9 @@ func _neighborhood_signal(junction: Dictionary) -> void:
 			var right := -f.orthogonal()
 			var half := float(r.width)*0.5
 			var base := origin-f*14.0
-			var post := _frame(base,f)
 			var pole := _pole_offset(base,right,half)
+			if not is_finite(pole): continue
+			var post := _frame(base,f)
 			_pole(post,pole,6.9,0.21)
 			var first: float = half - lanes*float(r.width)/r.lanes
 			_panel(post,Vector3((pole+first)*0.5,6.6,0),Vector3(pole-first+0.2,0.2,0.2),STEEL)
@@ -1010,6 +1087,7 @@ func _neighborhood_signal(junction: Dictionary) -> void:
 			if origin.distance_to(Vector2(3380,-3840))<720:
 				# Cross streets are named by the intersecting OSM way.
 				for other in junction.roads:
+					if not by_id.has(other): continue
 					var street: String = by_id[other].name
 					if street.is_empty() or street==r.name or by_id[other].tags.highway=="service": continue
 					var label := street.replace(" Avenue"," Ave").replace(" Street"," St")
@@ -1037,6 +1115,115 @@ func _turn_pavement(key: Vector2i) -> void:
 				_quad(asphalt,prev,edge,hub.lerp(edge,0.45),hub.lerp(prev,0.45),ROAD)
 			prev = edge
 
+# Packs contain whole ways, repeated across every slice they intersect.
+# Runtime meshes belong to the first-point block, independently of which
+# slice supplied them. Change packs on the main thread before update_focus.
+var chunks := {}
+var road_refs := {}
+var signal_refs := {}
+var base_approaches := {}
+
+func _index_way(r: Dictionary, adding: bool) -> void:
+	if adding: by_id[r.id] = r
+	else: by_id.erase(r.id)
+	for k in [0,-1]:
+		var node: String = r.nodes[k]
+		if adding:
+			var axis := (_v(r.points[k])-_v(r.points[1 if k==0 else -2])).normalized()
+			if not ends.has(node): ends[node] = []
+			ends[node].append({"id":r.id,"name":r.name,"direction":axis,"highway":r.tags.highway in ["trunk","primary"]})
+		elif ends.has(node):
+			ends[node] = ends[node].filter(func(link): return link.id != r.id)
+			if ends[node].is_empty(): ends.erase(node)
+	for i in range(1,r.points.size()):
+		_index(_v(r.points[i-1]),_v(r.points[i]),r.width*0.5,r.id,adding)
+	_queue_road(r,adding)
+
+func _dirty_block(key: Vector2i) -> void:
+	# Flush an interrupted generation pass before mutating its way list.
+	if loading and loading_key == key: _load(key)
+	if active_cells.has(key): _evict(key)
+	pending.erase(key)
+
+func _change_chunk(data: Dictionary, adding: bool) -> void:
+	var changed := {}
+	var junctions := {}
+	for r in data.get("roads",[]):
+		if by_id.has(r.id) and not road_refs.has(r.id): continue
+		var count: int = road_refs.get(r.id,0)
+		if adding:
+			road_refs[r.id] = count+1
+			if count: continue
+		else:
+			if count > 1:
+				road_refs[r.id] = count-1
+				continue
+			road_refs.erase(r.id)
+		changed[r.id] = r if adding else by_id[r.id]
+	for j in data.get("junctions",[]):
+		if not j.signal: continue
+		var key := _block(_v(j.point))
+		var count: int = signal_refs.get(j.id,0)
+		if adding:
+			if not count and signal_blocks.get(key,[]).any(func(other): return other.id==j.id): continue
+			signal_refs[j.id] = count+1
+			if count: continue
+		else:
+			if not count: continue
+			if count > 1:
+				signal_refs[j.id] = count-1
+				continue
+			signal_refs.erase(j.id)
+		junctions[j.id] = j
+		_dirty_block(key)
+	if changed:
+		# Recut shared endpoints and refresh lights depending on these ways.
+		for r in changed.values():
+			_dirty_block(_block(_v(r.points[0])))
+			for side in [0,-1]:
+				for link in ends.get(r.nodes[side],[]):
+					_dirty_block(_block(_v(by_id[link.id].points[0])))
+		for key in signal_blocks:
+			for j in signal_blocks[key]:
+				if j.roads.any(func(id): return changed.has(id)):
+					_dirty_block(key)
+					break
+		for r in changed.values():
+			_index_way(r,adding)
+			if not adding: elevated.erase(r.id)
+		# A ramp or its adjoining bridge may arrive first. Resolve the
+		# complete active graph so release order cannot leave a raised ramp.
+		var old := approaches_90
+		approaches_90 = base_approaches.duplicate(true)
+		for id in road_refs:
+			var previous = elevated.get(id)
+			_profile(by_id[id])
+			if previous != elevated.get(id):
+				_dirty_block(_block(_v(by_id[id].points[0])))
+		for id in old.keys()+approaches_90.keys():
+			if by_id.has(id) and old.get(id) != approaches_90.get(id):
+				_dirty_block(_block(_v(by_id[id].points[0])))
+	for j in junctions.values():
+		var key := _block(_v(j.point))
+		if adding:
+			if not signal_blocks.has(key): signal_blocks[key] = []
+			signal_blocks[key].append(j)
+		else:
+			signal_blocks[key] = signal_blocks[key].filter(func(other): return other.id!=j.id)
+			if signal_blocks[key].is_empty(): signal_blocks.erase(key)
+
+func inject_chunk(id: String, data: Dictionary) -> bool:
+	if chunks.has(id): return false
+	chunks[id] = {"roads":data.get("roads",[]),"junctions":data.get("junctions",[])}
+	_change_chunk(chunks[id],true)
+	return true
+
+func retire_chunk(id: String) -> bool:
+	if not chunks.has(id): return false
+	_change_chunk(chunks[id],false)
+	chunks.erase(id)
+	return true
+
 func build(data: Dictionary, height: Callable) -> void:
 	terrain = height
 	_pavement_materials()
@@ -1045,17 +1232,11 @@ func build(data: Dictionary, height: Callable) -> void:
 	for st in [asphalt,paint,walks]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in data.roads:
-		by_id[r.id] = r
-		for k in [0,-1]:
-			var axis := (_v(r.points[k])-_v(r.points[1 if k==0 else -2])).normalized()
-			if not ends.has(r.nodes[k]): ends[r.nodes[k]] = []
-			ends[r.nodes[k]].append({"id":r.id,"name":r.name,"direction":axis,"highway":r.tags.highway in ["trunk","primary"]})
-		for i in range(1,r.points.size()):
-			_index(_v(r.points[i-1]),_v(r.points[i]),r.width*0.5,r.id)
-		_queue_road(r)
+		_index_way(r,true)
 		if ("Brooks" in r.name or "Reserve" in r.name) and minf(_v(r.points[0]).length(),_v(r.points[-1]).length())<0.5:
 			approaches_map.append(r)
 	for i in range(int(data.get("resident_road_count",0)),data.roads.size()): _profile(data.roads[i])
+	base_approaches = approaches_90.duplicate(true)
 	hubs = {data.origin.id:Vector2.ZERO}
 	for junction in data.junctions:
 		var p := _v(junction.point)

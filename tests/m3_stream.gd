@@ -1,0 +1,30 @@
+extends SceneTree
+
+# Exercise the same worker, verification and retirement code as the drive.
+var stream := preload("res://highway_stream.gd").new()
+var peak := 0
+
+func mount(_id: String, pack: Dictionary):
+	assert(pack.has("tiles") and pack.has("roads") and pack.has("junctions"))
+
+func unmount(_id: String, _pack: Dictionary):
+	pass
+
+func _initialize():
+	var ids: Array = stream.manifest.bands.keys()
+	ids.sort_custom(func(a,b): return int(a)<int(b))
+	var start := Time.get_ticks_msec()
+	var total := 0
+	for id in ids:
+		var p := Vector2(0,(float(id)+.5)*stream.manifest.span)
+		stream.update(self,p,true)
+		if not stream.active.has(id):
+			printerr("Missing strip ",id)
+			stream.close()
+			quit(1)
+			return
+		total+=int(stream.manifest.bands[id].size)
+		peak=maxi(peak,stream.active.size())
+	stream.close()
+	print("Verified ",ids.size()," strips, ",total," bytes, peak ",peak,", elapsed ms ",Time.get_ticks_msec()-start," ",stream.stats)
+	quit(int(ids.is_empty() or peak>5 or stream.stats.failed>0))

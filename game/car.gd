@@ -30,6 +30,7 @@ var cruise_speed := 0.0
 var cruise_force := 0.0
 var manual_power := false
 var reset_pending := false
+var reset_target: Transform3D
 var query := PhysicsRayQueryParameters3D.new()
 
 func _ready() -> void:
@@ -64,6 +65,11 @@ func toggle_cruise() -> void:
 		cruise_active = true
 
 func recover() -> void:
+	recover_at(start_transform)
+
+func recover_at(target: Transform3D) -> void:
+	reset_target = target
+	sleeping = false
 	cancel_cruise()
 	reset_pending = true
 
@@ -92,7 +98,7 @@ func command(w: bool, s: bool, a: bool, d: bool, handbrake: bool) -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if reset_pending:
-		state.transform = start_transform
+		state.transform = reset_target
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 		gear = 1
