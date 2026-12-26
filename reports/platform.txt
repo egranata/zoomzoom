@@ -1,0 +1,17 @@
+Fedora Linux 45 (Cinnamon) x86_64
+CPU(s):                                  24
+Model name:                              AMD Ryzen AI 9 HX PRO 370 w/ Radeon 890M
+c4:00.0 Display controller: Advanced Micro Devices, Inc. [AMD/ATI] Strix [Radeon 880M / 890M] (rev d1)
+gcc-c++-16.2.1-3.fc45.x86_64
+cmake-4.3.0-7.fc45.x86_64
+ninja-build-1.13.2-6.fc45.x86_64
+mesa-vulkan-drivers-26.3.2-2.fc45.x86_64
+mesa-dri-drivers-26.3.2-2.fc45.x86_64
+package SDL2 is not installed
+sdl2-compat-2.32.76-1.fc45.x86_64
+SDL3-3.4.22-1.fc45.x86_64
+godot unavailable
+godot4 unavailable
+gdalinfo unavailable
+osmium unavailable
+X display reachable

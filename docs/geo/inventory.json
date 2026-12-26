@@ -1,0 +1,138 @@
+{
+  "elko": {
+    "attribution": "\u00a9 OpenStreetMap contributors (ODbL), USGS 3DEP via EPQS",
+    "elevation_m": 1562.656738281,
+    "elevation_url": "https://epqs.nationalmap.gov/v1/json?x=-115.7178156&y=40.8795359&wkid=4326&units=Meters&includeDate=true",
+    "files": {
+      "elko.json": {
+        "bytes": 214,
+        "sha256": "06521e3629ff7b673edc3d6552a37fda5fdea5bff2a0c7ec77e739d9b22bbdfb"
+      },
+      "elko.osm": {
+        "bytes": 3494900,
+        "sha256": "1cdbebcc848b07649c7c6b32ba051c0621e41447b3afb0e8dfa863d5b700ff3f"
+      },
+      "nevada-latest.osm.pbf": {
+        "bytes": 124665391,
+        "sha256": "d176cbcc952e71832ebaa73b52229d7dfd119af148c7c51417b55150eb29ee7c"
+      }
+    },
+    "lat": 40.8795359,
+    "lon": -115.7178156,
+    "objects": {
+      "node": 21422,
+      "relation": 15,
+      "way": 864
+    },
+    "osm_node": "728623421",
+    "roads": [
+      {
+        "osm_way": "58792602",
+        "tags": {
+          "NHS": "Interstate",
+          "bicycle": "yes",
+          "foot": "yes",
+          "hgv": "designated",
+          "hgv:national_network": "yes",
+          "highway": "motorway",
+          "horse": "yes",
+          "lanes": "2",
+          "maxspeed": "80 mph",
+          "name": "Dwight D. Eisenhower Highway",
+          "oneway": "yes",
+          "ref": "I 80",
+          "source:hgv:national_network": "https://www.ecfr.gov/current/title-23/chapter-I/subchapter-G/part-658;https://hepgis-usdot.hub.arcgis.com/apps/usdot::national-network-conventional-combination-trucks-map"
+        }
+      }
+    ]
+  },
+  "missoula": {
+    "attribution": "\u00a9 OpenStreetMap contributors (ODbL), USGS 3DEP via EPQS",
+    "elevation_m": 964.254211426,
+    "elevation_url": "https://epqs.nationalmap.gov/v1/json?x=-114.0394796&y=46.8365919&wkid=4326&units=Meters&includeDate=true",
+    "files": {
+      "missoula.json": {
+        "bytes": 232,
+        "sha256": "73f11409815efabb952f667e82bd5f39cdfa8bdbef9c1225f0cc5889810fdb76"
+      },
+      "missoula.osm": {
+        "bytes": 23565014,
+        "sha256": "6b53b01b2aa01a95929c92773650f633711a10d4c6b4aaa36fa414e7d8992bef"
+      },
+      "montana-latest.osm.pbf": {
+        "bytes": 102167297,
+        "sha256": "e4867f9b25f8f7b06c96ec97b9070e25313ca46498a3c57160aa81034ea6caf1"
+      }
+    },
+    "lat": 46.8365919,
+    "lon": -114.0394796,
+    "objects": {
+      "node": 134489,
+      "relation": 127,
+      "way": 22393
+    },
+    "osm_node": "7579296340",
+    "roads": [
+      {
+        "osm_way": "1379416931",
+        "tags": {
+          "expressway": "no",
+          "highway": "trunk",
+          "lanes": "5",
+          "lanes:backward": "2",
+          "lanes:forward": "3",
+          "maxspeed": "35 mph",
+          "name": "Brooks Street",
+          "turn:lanes:forward": "left|left|through|through"
+        }
+      },
+      {
+        "osm_way": "1451428784",
+        "tags": {
+          "hgv": "designated",
+          "hgv:national_network": "yes",
+          "highway": "trunk",
+          "lanes": "6",
+          "lanes:backward": "4",
+          "lanes:forward": "2",
+          "name": "Brooks Street",
+          "ref": "US 12;US 93 Bus",
+          "source:hgv:national_network": "https://hepgis-usdot.hub.arcgis.com/apps/usdot::national-network-conventional-combination-trucks-map/explore",
+          "turn:lanes:backward": "left|through|through|right"
+        }
+      },
+      {
+        "osm_way": "812640086",
+        "tags": {
+          "cycleway:right": "lane",
+          "expressway": "no",
+          "highway": "trunk",
+          "lanes": "6",
+          "lanes:backward": "4",
+          "lanes:forward": "2",
+          "maxspeed": "45 mph",
+          "name": "South Reserve Street",
+          "turn:lanes:backward": "left|through|right|right"
+        }
+      },
+      {
+        "osm_way": "96032045",
+        "tags": {
+          "highway": "secondary",
+          "lanes": "5",
+          "lanes:backward": "4",
+          "lanes:forward": "1",
+          "maxspeed": "25 mph",
+          "name": "South Reserve Street",
+          "tiger:cfcc": "A41",
+          "tiger:county": "Missoula, MT",
+          "tiger:name_base": "Reserve",
+          "tiger:name_direction_prefix": "S",
+          "tiger:name_type": "St",
+          "tiger:reviewed": "no",
+          "turn:lanes:backward": "left|through|through|right"
+        }
+      }
+    ]
+  }
+}

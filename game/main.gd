@@ -1,0 +1,397 @@
+extends Node3D
+
+var car
+var compact
+var camera: Camera3D
+var heading := Vector3.FORWARD
+var overhead := false
+var recovery := 0
+var ticks := 0
+var previous := ""
+var playback: FileAccess
+var record: FileAccess
+var capture := ""
+var speed: Label
+var status: Label
+var banner: Label
+var core: RefCounted
+var running := false
+var brake := false
+var pressed := ""
+var cluster
+var turn_signal := 0
+var flash := false
+var signal_ticks := 0
+var turn_started := false
+const ARROWS := {"W":KEY_UP,"S":KEY_DOWN,"A":KEY_LEFT,"D":KEY_RIGHT}
+var menu
+var recording_args := PackedStringArray()
+var district
+var street_map
+var location: Label
+var location_help: Label
+var last_lookup := Vector2(INF,INF)
+var approach := 0
+var preview := false
+const KEYS := {"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
+
+func fail(message: String) -> void:
+	push_error(message)
+	running = false
+	get_tree().quit(1)
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.has("--smoke"):
+		get_tree().change_scene_to_file.call_deferred("res://smoke.tscn")
+		return
+	if not ClassDB.class_exists("DriveCore"):
+		fail("Missing drive extension")
+		return
+	core = ClassDB.instantiate("DriveCore")
+	# Every interactive trip starts at the launcher. Automated runs may
+	# specify an initial fixture, never a mid-drive relocation.
+	var automated := DisplayServer.get_name()=="headless" or args.has("--replay") or OS.get_cmdline_args().has("--script")
+	if args.has("--menu") or not automated:
+		var output := args.find("--record")
+		if output>=0: recording_args = args.slice(output,output+2)
+		show_menu()
+		return
+	launch(args)
+
+func show_menu() -> void:
+	running = false
+	get_tree().paused = false
+	if record:
+		record.close()
+		record = null
+	for node in get_children():
+		remove_child(node)
+		node.queue_free()
+	car = null
+	district = null
+	street_map = null
+	camera = null
+	compact = null
+	cluster = null
+	overhead = false
+	preview = false
+	pressed = ""
+	previous = ""
+	recovery = 0
+	ticks = 0
+	brake = false
+	turn_signal = 0
+	signal_ticks = 0
+	turn_started = false
+	flash = false
+	last_lookup = Vector2(INF,INF)
+	menu = preload("res://launcher.gd").new()
+	menu.selected.connect(choose,CONNECT_ONE_SHOT)
+	add_child(menu)
+
+func choose(start: int):
+	approach = maxi(0,start)
+	var trip := PackedStringArray(["--track" if start<0 else "--missoula"])
+	trip.append_array(recording_args)
+	recording_args.clear()
+	launch(trip)
+	menu.queue_free()
+	menu = null
+
+func launch(args: PackedStringArray):
+	var paths := {}
+	for flag in ["--replay","--capture","--record"]:
+		var index := args.find(flag)
+		if index < 0: continue
+		if index+1>=args.size() or args[index+1].begins_with("--"):
+			fail("Expected a path for "+flag)
+			return
+		var path := args[index+1].simplify_path()
+		if path in paths.values():
+			fail("Use different input and output files")
+			return
+		paths[flag] = path
+	if paths.has("--replay"):
+		playback = FileAccess.open(paths["--replay"],FileAccess.READ)
+		if not playback or playback.get_length()==0:
+			fail("Cannot read replay")
+			return
+	if paths.has("--capture"):
+		capture = paths["--capture"]
+		if not playback or DisplayServer.get_name()=="headless":
+			fail("Capture requires replay and graphical display")
+			return
+	if paths.has("--record"):
+		record = FileAccess.open(paths["--record"],FileAccess.WRITE)
+		if not record:
+			fail("Cannot write recording")
+			return
+		record.store_csv_line(["tick","keys","x","y","z","mph","gear","surface","camera","paused","wheels","handbrake","cruise_mph","turn","flash"])
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var world := Node3D.new()
+	world.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(world)
+	if args.has("--missoula"):
+		var start := args.find("--approach")
+		if start >= 0:
+			if start+1 >= args.size() or args[start+1] not in ["1","2","3","4","5","6","7","8","9"]:
+				fail("Select approach 1–9")
+				return
+			approach = int(args[start+1])-1
+		var named := args.find("--start")
+		if named>=0:
+			var names := ["limits","crossings","coffee"]
+			if start>=0 or named+1>=args.size() or args[named+1] not in names:
+				fail("Choose one named start or one approach")
+				return
+			approach = 9+names.find(args[named+1])
+		district = load("res://missoula.gd").new()
+		world.add_child(district)
+	else:
+		world.add_child(load("res://track.gd").new())
+	car = load("res://car.gd").new()
+	if district:
+		district.driver = car
+		car.start_transform = district.spawn(approach)
+	preview = approach in [10,11]
+	car.transform = car.start_transform
+	heading = -car.basis.z
+	world.add_child(car)
+	compact = preload("res://compact.gd").new()
+	car.add_child(compact)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-37,-46,0)
+	light.light_color = Color("ffeed4")
+	light.light_energy = 1.08
+	light.shadow_enabled = true
+	light.directional_shadow_max_distance = 108
+	add_child(light)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = Sky.new()
+	var sky := ProceduralSkyMaterial.new()
+	sky.sky_top_color = Color("3671aa")
+	sky.sky_horizon_color = Color("c1dce8")
+	env.sky.sky_material = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("c9dcff")
+	env.ambient_light_energy = .55
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_density = .00065
+	env.fog_light_color = Color("bdd3df")
+	camera = Camera3D.new()
+	camera.environment = env
+	if district:
+		env.fog_density = .00009
+		var panorama := PanoramaSkyMaterial.new()
+		panorama.panorama = load("res://art/clouds.hdr")
+		panorama.energy_multiplier = .55
+		env.sky.sky_material = panorama
+		env.fog_sky_affect = .14
+		env.ambient_light_energy = .43
+	camera.far = 21000 if district else 2500
+	camera.near = .1
+	add_child(camera)
+	hud()
+	running = true
+	view(1.0)
+
+func label(layer: CanvasLayer, pos: Vector2, extent: Vector2, size: int, color: String, value: String) -> Label:
+	var l := Label.new()
+	layer.add_child(l)
+	l.position = pos
+	l.size = extent
+	l.text = value
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_color_override("font_color",Color(color))
+	l.add_theme_font_size_override("font_size",size)
+	return l
+
+func hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	cluster = preload("res://cluster.gd").new()
+	cluster.position = Vector2(956,26)
+	layer.add_child(cluster)
+	if district:
+		var bg := ColorRect.new()
+		bg.name = "LocationPanel"
+		bg.position = Vector2(26,26)
+		bg.size = Vector2(407,67)
+		bg.color = Color("0d192cee")
+		layer.add_child(bg)
+		location = label(layer,Vector2(42,32),Vector2(387,26),17,"ffffff","")
+		location.clip_text = true
+		location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		location_help = label(layer,Vector2(42,59),Vector2(387,26),14,"93e2eb","")
+		var credit := label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
+		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		credit.add_theme_constant_override("outline_size",4)
+		street_map = preload("res://street_map.gd").new()
+		street_map.district = district
+		street_map.car = car
+		street_map.size = Vector2(262,188)
+		street_map.position = Vector2(26,103)
+		street_map.clip_contents = true
+		street_map.visible = false
+		layer.add_child(street_map)
+	var panel := Panel.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("0d192cee")
+	style.set_corner_radius_all(12)
+	panel.add_theme_stylebox_override("panel",style)
+	panel.position = Vector2(26,586)
+	panel.size = Vector2(292,108)
+	layer.add_child(panel)
+	speed = label(layer,Vector2(39,591),Vector2(104,66),51,"ffffff","0")
+	speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label(layer,Vector2(152,613),Vector2(60,30),17,"93e2eb","MPH")
+	status = label(layer,Vector2(51,652),Vector2(252,26),15,"d9e8fc","")
+	var hints := label(layer,Vector2(335,655),Vector2(915,35),16,"ffffff","Arrows / WASD  Drive     Space  Handbrake     Q E  Signals     F  Cruise     C  View     Hold R  Reset     Esc  Pause")
+	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hints.add_theme_constant_override("outline_size",5)
+	banner = label(layer,Vector2(0,77),Vector2(1280,60),28,"ffffff","")
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.add_theme_constant_override("outline_size",7)
+
+func _input(event: InputEvent) -> void:
+	if playback or not event is InputEventKey or not event.pressed or event.echo: return
+	var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
+	if code == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		if menu:
+			get_tree().quit()
+		elif running and get_tree().paused:
+			show_menu()
+		elif running:
+			get_tree().paused = true
+			recovery = 0
+			pressed = "P"
+		return
+	if not running: return
+	if get_tree().paused:
+		if not ARROWS.values().has(code): return
+		get_tree().paused = false
+		pressed = "P"
+	for k in KEYS:
+		if code == KEYS[k] or code == ARROWS.get(k,-1): pressed += k
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and running and not playback:
+		get_tree().paused = true
+		pressed = "P"
+		recovery = 0
+
+func _physics_process(_delta: float) -> void:
+	if not running: return
+	var keys := ""
+	if playback:
+		if playback.get_position() >= playback.get_length():
+			finish()
+			return
+		keys = playback.get_line().strip_edges().to_upper()
+		for k in keys:
+			if not KEYS.has(k):
+				fail("Unknown replay key at tick %s" % ticks)
+				return
+	else:
+		for k in KEYS:
+			if (k!="P" and Input.is_physical_key_pressed(KEYS[k])) or k in pressed or (k in ARROWS and Input.is_physical_key_pressed(ARROWS[k])):
+				keys += k
+		pressed = ""
+	# Command files use P as a pause toggle. Live Escape is a menu action.
+	if playback and "P" in keys and not "P" in previous:
+		get_tree().paused = not get_tree().paused
+	if not get_tree().paused:
+		if "C" in keys and not "C" in previous: overhead = not overhead
+		if "F" in keys and not "F" in previous: car.toggle_cruise()
+		for k in ["Q","E"]:
+			if k in keys and not k in previous:
+				var direction := -1 if k=="Q" else 1
+				turn_signal = 0 if turn_signal == direction else direction
+				signal_ticks = 0
+				turn_started = false
+		if turn_signal:
+			var angle: float = -car.steer * turn_signal
+			if angle > .075 and absf(car.speed_mps) > 1: turn_started = true
+			if turn_started and angle < .015: turn_signal = 0
+		recovery = recovery+1 if "R" in keys else 0
+		var reset := recovery==60
+		if preview and ("W" in keys or "S" in keys or "C" in keys or "A" in keys or "D" in keys):
+			preview = false
+			last_lookup = Vector2(INF,INF)
+		if district:
+			if "M" in keys and not "M" in previous:
+				street_map.visible = not street_map.visible
+			var p := Vector2(car.position.x,car.position.z)
+			if ticks%8 == 0 or last_lookup.distance_squared_to(p)>100:
+				location.text = street_map.road_label(p,-Vector2(car.basis.z.x,car.basis.z.z).normalized())
+				location_help.text = "Map edge   /   Turn back or hold R" if street_map.near_edge(p) else "M   Map"
+				if preview: location_help.text = ("Crossings" if approach==10 else "Hunter Bay Coffee")+"    /    ↑ or W to drive"
+				elif approach==9 and p.distance_to(Vector2(-836,424))<165:
+					location_help.text = "Missoula city limits    /    Northbound US 93"
+				last_lookup = p
+			if not street_map.inside(p): reset = true
+			if reset: car.start_transform = district.spawn(approach)
+		if reset:
+			preview = approach in [10,11]
+			car.recover()
+			turn_signal = 0
+			heading = -car.start_transform.basis.z
+		car.command("W" in keys,"S" in keys,"A" in keys,"D" in keys,"X" in keys)
+		brake = car.brake > 0 or car.parking
+		flash = turn_signal != 0 and signal_ticks % 40 < 20
+		signal_ticks += 1
+		var target := roundi(core.call("mph",car.cruise_speed)) if car.cruise_active else 0
+		cluster.update_state(car.parking,target,turn_signal if flash else 0)
+		compact.signal_lights(turn_signal if flash else 0)
+	previous = keys
+	ticks += 1
+	var mph: float = core.call("mph",absf(car.speed_mps))
+	speed.text = str(roundi(mph))
+	status.text = "%s     /     %s     /     %d RPM" % ["R" if car.gear<0 else "D"+str(car.gear),car.surface.to_upper(),car.rpm]
+	banner.text = "PAUSED     /     Arrow key to resume     /     Esc for main menu" if get_tree().paused else ("RESETTING   %d%%" % mini(100,recovery*100/60) if recovery>0 else "")
+	if record:
+		var p: Vector3 = car.position
+		record.store_csv_line([str(ticks),keys,str(p.x),str(p.y),str(p.z),str(mph),str(car.gear),car.surface,"overhead" if overhead else "chase",str(get_tree().paused),JSON.stringify(car.wheel_data),str(cluster.parking),str(cluster.target),str(turn_signal),str(flash)])
+		if ticks%60==0: record.flush()
+
+func _process(delta: float) -> void:
+	if running and not get_tree().paused: view(delta)
+
+func view(delta: float) -> void:
+	compact.sync(car,delta,brake)
+	var f: Vector3 = -car.basis.z
+	f.y = 0
+	if f.length_squared()>.01:
+		heading = heading.rotated(Vector3.UP,heading.signed_angle_to(f.normalized(),Vector3.UP)*(1-exp(-9*delta))).normalized()
+	var pos: Vector3 = car.position
+	if preview:
+		var coffee := approach==11
+		var spot := Vector2(2816.6,-4618.8) if coffee else Vector2(3613.401,-4271.828)
+		var target := Vector3(spot.x,district.elevation(spot.x,spot.y)+(2.65 if coffee else 1.65),spot.y)
+		camera.fov = 43 if coffee else 39
+		camera.look_at_from_position(target+(Vector3(4.9,.34,12.8) if coffee else Vector3(4.8,.32,6.6)),target)
+		return
+	camera.fov = 58 if overhead else 65
+	var eye := pos - heading*6.9 + Vector3.UP*2.85
+	if overhead:
+		eye = pos + Vector3.UP*23 - heading*5
+	else:
+		var query := PhysicsRayQueryParameters3D.create(pos+Vector3.UP,eye,1,[car.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit: eye = hit.position + hit.normal*.25
+	camera.look_at_from_position(eye,pos+heading*(4 if overhead else 3)+Vector3.UP*.36)
+
+func finish() -> void:
+	running = false
+	if record: record.close()
+	if capture:
+		await RenderingServer.frame_post_draw
+		if get_viewport().get_texture().get_image().save_png(capture)!=OK:
+			fail("Capture failed")
+			return
+	print("Replay ticks=",ticks," position=",car.position," fps=",Engine.get_frames_per_second())
+	get_tree().quit()

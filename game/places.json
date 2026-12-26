@@ -1,0 +1,3016 @@
+{
+  "112267625": {
+    "category": "supermarket",
+    "confidence": "footprint",
+    "height": 9.0,
+    "height_source": "estimate",
+    "name": "Walmart Supercenter",
+    "source": "way/112267625",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "112267626": {
+    "category": "outdoor",
+    "confidence": "footprint",
+    "height": 9.0,
+    "height_source": "estimate",
+    "name": "Cabela's",
+    "source": "way/112267626",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "1149785115": {
+    "category": "dentist",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Meng Dentistry",
+    "source": "node/9667924880",
+    "tenant_nodes": [
+      "9667924880"
+    ],
+    "tenants": [
+      "Meng Dentistry"
+    ],
+    "type": "office"
+  },
+  "1200707814": {
+    "category": "car",
+    "confidence": "inside",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Bitterroot Motors",
+    "source": "node/9225728659",
+    "tenant_nodes": [
+      "9225728659"
+    ],
+    "tenants": [
+      "Bitterroot Motors"
+    ],
+    "type": "auto"
+  },
+  "1225584624": {
+    "category": "restaurant",
+    "confidence": "inside",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Lolo Creek Steakhouse",
+    "source": "node/9225782315",
+    "tenant_nodes": [
+      "9225782315"
+    ],
+    "tenants": [
+      "Lolo Creek Steakhouse"
+    ],
+    "type": "restaurant"
+  },
+  "1225589560": {
+    "category": "car_repair",
+    "confidence": "inside",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Auto Broker Center",
+    "source": "node/11365707782",
+    "tenant_nodes": [
+      "11365707782"
+    ],
+    "tenants": [
+      "Auto Broker Center"
+    ],
+    "type": "auto"
+  },
+  "1225589563": {
+    "category": "storage_rental",
+    "confidence": "inside",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "TAKAS Self Storage Units",
+    "source": "node/11365707786",
+    "tenant_nodes": [
+      "11365707786"
+    ],
+    "tenants": [
+      "TAKAS Self Storage Units"
+    ],
+    "type": "industrial"
+  },
+  "1225589605": {
+    "category": "sports",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Hart's Motorsports",
+    "source": "node/11374867380",
+    "tenant_nodes": [
+      "11374867380"
+    ],
+    "tenants": [
+      "Hart's Motorsports"
+    ],
+    "type": "retail"
+  },
+  "1226018240": {
+    "category": "fuel",
+    "confidence": "inside",
+    "height": 5,
+    "height_source": "estimate",
+    "name": "Exxon",
+    "source": "node/11369524622",
+    "tenant_nodes": [
+      "11369524622"
+    ],
+    "tenants": [
+      "Exxon"
+    ],
+    "type": "fuel"
+  },
+  "1226018241": {
+    "category": "fuel",
+    "confidence": "inside",
+    "height": 5,
+    "height_source": "estimate",
+    "name": "Pilot",
+    "source": "node/11369524623",
+    "tenant_nodes": [
+      "11369524623"
+    ],
+    "tenants": [
+      "Pilot"
+    ],
+    "type": "fuel"
+  },
+  "1226018242": {
+    "category": "fast_food",
+    "confidence": "inside",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "McDonald's",
+    "source": "node/11369524650",
+    "tenant_nodes": [
+      "11369524650"
+    ],
+    "tenants": [
+      "McDonald's"
+    ],
+    "type": "restaurant"
+  },
+  "1226018243": {
+    "category": "casino",
+    "confidence": "inside",
+    "height": 5.5,
+    "height_source": "estimate",
+    "name": "Magic Diamond Casino",
+    "source": "node/11369524651",
+    "tenant_nodes": [
+      "11369524651"
+    ],
+    "tenants": [
+      "Magic Diamond Casino"
+    ],
+    "type": "casino"
+  },
+  "1226018244": {
+    "category": "convenience",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Town Pump",
+    "source": "node/11369524652",
+    "tenant_nodes": [
+      "11369524652"
+    ],
+    "tenants": [
+      "Town Pump"
+    ],
+    "type": "retail"
+  },
+  "1226018246": {
+    "category": "cafe",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Florence Coffee",
+    "source": "way/1226018246",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "1226018270": {
+    "category": "fuel",
+    "confidence": "inside",
+    "height": 5,
+    "height_source": "estimate",
+    "name": "Exxon",
+    "source": "node/11369524766",
+    "tenant_nodes": [
+      "11369524766"
+    ],
+    "tenants": [
+      "Exxon"
+    ],
+    "type": "fuel"
+  },
+  "1226018271": {
+    "category": "fuel",
+    "confidence": "inside",
+    "height": 5,
+    "height_source": "estimate",
+    "name": "Exxon",
+    "source": "node/11369524767",
+    "tenant_nodes": [
+      "11369524767"
+    ],
+    "tenants": [
+      "Exxon"
+    ],
+    "type": "fuel"
+  },
+  "1226018699": {
+    "category": "fast_food",
+    "confidence": "inside",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Quiznos",
+    "source": "node/3749508639",
+    "tenant_nodes": [
+      "3749508639",
+      "11369523535"
+    ],
+    "tenants": [
+      "Quiznos",
+      "Lolo Super Stop"
+    ],
+    "type": "restaurant"
+  },
+  "1226660099": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1226660099",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1226660100": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1226660100",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1226660101": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1226660101",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1226660102": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1226660102",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1226660103": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1226660103",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1226660105": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "The Church of Jesus Christ of Latter-day Saints",
+    "source": "node/13903401209",
+    "tenant_nodes": [
+      "13903401209"
+    ],
+    "tenants": [
+      "The Church of Jesus Christ of Latter-day Saints"
+    ],
+    "type": "civic"
+  },
+  "1226660117": {
+    "category": "yes",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Tucker Transportation",
+    "source": "node/11374887180",
+    "tenant_nodes": [
+      "11374887180"
+    ],
+    "tenants": [
+      "Tucker Transportation"
+    ],
+    "type": "office"
+  },
+  "1226660122": {
+    "category": "butcher",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Lolo Locker",
+    "source": "node/11374887205",
+    "tenant_nodes": [
+      "11374887205"
+    ],
+    "tenants": [
+      "Lolo Locker"
+    ],
+    "type": "retail"
+  },
+  "1289255572": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1289255572",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "1313586355": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586355",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1313586356": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586356",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1313586357": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586357",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1313586358": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586358",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1313586359": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586359",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1313586360": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586360",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1313586361": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1313586361",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1351118678": {
+    "category": "shelter",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1351118678",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "1417428765": {
+    "category": "storage_rental",
+    "confidence": "inside",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Lolo Mini Storage",
+    "source": "node/11374887306",
+    "tenant_nodes": [
+      "11374887306"
+    ],
+    "tenants": [
+      "Lolo Mini Storage"
+    ],
+    "type": "industrial"
+  },
+  "1417428785": {
+    "category": "storage_rental",
+    "confidence": "inside",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Mountain Storage Solutions",
+    "source": "node/13903400375",
+    "tenant_nodes": [
+      "13903400375"
+    ],
+    "tenants": [
+      "Mountain Storage Solutions"
+    ],
+    "type": "industrial"
+  },
+  "1426117744": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117744",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117745": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117745",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117746": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117746",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117747": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117747",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117748": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117748",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117749": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117749",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117750": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117750",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117751": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117751",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117752": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117752",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117753": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117753",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117754": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117754",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117755": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117755",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117756": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117756",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117757": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117757",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117758": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117758",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117759": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117759",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117760": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117760",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1426117761": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1426117761",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "1465207399": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/1465207399",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "1525942719": {
+    "category": "animal_breeding",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Lazy K Ranch",
+    "source": "node/8410381776",
+    "tenant_nodes": [
+      "8410381776"
+    ],
+    "tenants": [
+      "Lazy K Ranch"
+    ],
+    "type": "retail"
+  },
+  "1529520119": {
+    "category": "fitness_centre",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "PEAK Racquet Club",
+    "source": "node/9225728595",
+    "tenant_nodes": [
+      "9225728595"
+    ],
+    "tenants": [
+      "PEAK Racquet Club"
+    ],
+    "type": "retail"
+  },
+  "371377334": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Lolo Community Church",
+    "source": "node/7924865064",
+    "tenant_nodes": [
+      "7924865064"
+    ],
+    "tenants": [
+      "Lolo Community Church"
+    ],
+    "type": "civic"
+  },
+  "371377336": {
+    "category": "post_office",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "United States Postal Service",
+    "source": "way/371377336",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "371377341": {
+    "category": "fast_food",
+    "confidence": "inside",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "DQ Grill & Chill",
+    "source": "node/3749507386",
+    "tenant_nodes": [
+      "3749507386"
+    ],
+    "tenants": [
+      "DQ Grill & Chill"
+    ],
+    "type": "restaurant"
+  },
+  "371377342": {
+    "category": "hotel",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "Days Inn",
+    "source": "way/371377342",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  },
+  "371379729": {
+    "category": "community_centre",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Lolo Community Center",
+    "source": "way/371379729",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "467066004": {
+    "category": "houseware",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Bed Bath & Beyond",
+    "source": "node/4302975487",
+    "tenant_nodes": [
+      "4302975487",
+      "4617482994",
+      "7581579662"
+    ],
+    "tenants": [
+      "Bed Bath & Beyond",
+      "Bob Ward's",
+      "World Market"
+    ],
+    "type": "retail"
+  },
+  "467066021": {
+    "category": "yes",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Missoula County Records Center",
+    "source": "way/467066021",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "467066022": {
+    "category": "erotic",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Adam & Eve",
+    "source": "node/7581507078",
+    "tenant_nodes": [
+      "7581507078"
+    ],
+    "tenants": [
+      "Adam & Eve"
+    ],
+    "type": "retail"
+  },
+  "467066026": {
+    "category": "paint",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Garden City Paints & Glass",
+    "source": "node/7581507001",
+    "tenant_nodes": [
+      "7581507001",
+      "7581507002",
+      "7581507003"
+    ],
+    "tenants": [
+      "Garden City Paints & Glass",
+      "Metro by T-Mobile",
+      "Montana Nail Salon"
+    ],
+    "type": "retail"
+  },
+  "467098250": {
+    "category": "supermarket",
+    "confidence": "inside",
+    "height": 9.0,
+    "height_source": "estimate",
+    "name": "Yoke's Fresh Market",
+    "source": "node/4630434746",
+    "tenant_nodes": [
+      "4630434746"
+    ],
+    "tenants": [
+      "Yoke's Fresh Market"
+    ],
+    "type": "retail"
+  },
+  "489097748": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Lithia Ford of Missoula",
+    "source": "way/489097748",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "538398076": {
+    "category": "pet",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Petco",
+    "source": "node/7579411935",
+    "tenant_nodes": [
+      "7579411935",
+      "7579411936"
+    ],
+    "tenants": [
+      "Petco",
+      "Boot Barn"
+    ],
+    "type": "retail"
+  },
+  "538398077": {
+    "category": "department_store",
+    "confidence": "footprint",
+    "height": 9.0,
+    "height_source": "estimate",
+    "name": "Kohl's",
+    "source": "way/538398077",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "538398079": {
+    "category": "cafe",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "City Brew",
+    "source": "way/538398079",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "538398081": {
+    "category": "casino",
+    "confidence": "footprint",
+    "height": 5.5,
+    "height_source": "estimate",
+    "name": "Lucky Diamond Casino",
+    "source": "way/538398081",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "casino"
+  },
+  "538398082": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "MacKenzie River Pizza Company",
+    "source": "way/538398082",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "538401965": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Five on Black",
+    "source": "way/538401965",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "538401967": {
+    "category": "hairdresser",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Sport Clips",
+    "source": "way/538401967",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "538401968": {
+    "category": "mobile_phone",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Verizon",
+    "source": "way/538401968",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "736339504": {
+    "category": "house",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "osm",
+    "name": "Yellow House",
+    "source": "way/736339504",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "750627685": {
+    "category": "bank",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Farmers State Bank",
+    "source": "way/750627685",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "750627691": {
+    "category": "car_repair",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Peak Automotive Service",
+    "source": "way/750627691",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "750627692": {
+    "category": "convenience",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Town Pump",
+    "source": "way/750627692",
+    "tenant_nodes": [
+      "7018460898"
+    ],
+    "tenants": [
+      "Lucky Lil's Casino"
+    ],
+    "type": "retail"
+  },
+  "750627696": {
+    "category": "pub",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Lolo Peak Brewery & Grill",
+    "source": "way/750627696",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "750627699": {
+    "category": "glaziery",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Lolo Glass",
+    "source": "way/750627699",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "750627702": {
+    "category": "fast_food",
+    "confidence": "inside",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Subway",
+    "source": "node/7018460960",
+    "tenant_nodes": [
+      "7018460960",
+      "7018460961"
+    ],
+    "tenants": [
+      "Subway",
+      "Pizza Hut"
+    ],
+    "type": "restaurant"
+  },
+  "750627703": {
+    "category": "chemist",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Lolo Drug",
+    "source": "node/13903400117",
+    "tenant_nodes": [
+      "13903400117"
+    ],
+    "tenants": [
+      "Lolo Drug"
+    ],
+    "type": "retail"
+  },
+  "750627704": {
+    "category": "commercial",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Glacier Building",
+    "source": "way/750627704",
+    "tenant_nodes": [
+      "7018460974"
+    ],
+    "tenants": [
+      "Lolo Wash & Dry"
+    ],
+    "type": "retail"
+  },
+  "750627705": {
+    "category": "supermarket",
+    "confidence": "inside",
+    "height": 9.0,
+    "height_source": "estimate",
+    "name": "Harvest Foods",
+    "source": "node/7018460979",
+    "tenant_nodes": [
+      "7018460979",
+      "7018460980",
+      "7018460981",
+      "7018460982",
+      "13905958996"
+    ],
+    "tenants": [
+      "Harvest Foods",
+      "TrailWest Bank",
+      "Lolo Liquor and Wine",
+      "Hunter Bay",
+      "Lolo Hardware"
+    ],
+    "type": "retail"
+  },
+  "750627706": {
+    "category": "storage_rental",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/750627706",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "750627707": {
+    "category": "storage_rental",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/750627707",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "750627708": {
+    "category": "storage_rental",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/750627708",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "750627722": {
+    "category": "clinic",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Lolo First Care",
+    "source": "way/750627722",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "750627723": {
+    "category": "cannabis",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Bliss Cannabis",
+    "source": "node/13905958993",
+    "tenant_nodes": [
+      "13905958993"
+    ],
+    "tenants": [
+      "Bliss Cannabis"
+    ],
+    "type": "retail"
+  },
+  "750627724": {
+    "category": "beauty",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Soleil Tanning & Nail Spa",
+    "source": "node/13905958994",
+    "tenant_nodes": [
+      "13905958994"
+    ],
+    "tenants": [
+      "Soleil Tanning & Nail Spa"
+    ],
+    "type": "retail"
+  },
+  "750627725": {
+    "category": "hairdresser",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Primecuts Barber Shop",
+    "source": "way/750627725",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "750627726": {
+    "category": "dentist",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Lolo Dental Clinic",
+    "source": "node/13905958995",
+    "tenant_nodes": [
+      "13905958995"
+    ],
+    "tenants": [
+      "Lolo Dental Clinic"
+    ],
+    "type": "office"
+  },
+  "750627742": {
+    "category": "school",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/750627742",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "750627747": {
+    "category": "car_repair",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Havoline Xpress Lube",
+    "source": "way/750627747",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "750627749": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Cornerstone Church",
+    "source": "node/13903400323",
+    "tenant_nodes": [
+      "13903400323"
+    ],
+    "tenants": [
+      "Cornerstone Church"
+    ],
+    "type": "civic"
+  },
+  "750627750": {
+    "category": "beauty",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "June's Beauty Salon",
+    "source": "way/750627750",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "750627751": {
+    "category": "car_repair",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "The Nuthouse Auto Care Clinic",
+    "source": "way/750627751",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "750627752": {
+    "category": "pub",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "KT's Hayloft Saloon",
+    "source": "way/750627752",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "750627756": {
+    "category": "museum",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Holt Heritage Museum",
+    "source": "way/750627756",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "750627757": {
+    "category": "country_store",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Tractor Supply Company",
+    "source": "way/750627757",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "750627762": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Spirit of Christ Catholic Church",
+    "source": "node/13903400325",
+    "tenant_nodes": [
+      "13903400325"
+    ],
+    "tenants": [
+      "Spirit of Christ Catholic Church"
+    ],
+    "type": "civic"
+  },
+  "758606856": {
+    "category": "car_parts",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Hayloft Equipment",
+    "source": "way/758606856",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "758606864": {
+    "category": "beauty",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Just Teasin'",
+    "source": "way/758606864",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "758606866": {
+    "category": "second_hand",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "D & J's Secondhand Store",
+    "source": "way/758606866",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810617572": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810617572",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "810617573": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810617573",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "810632690": {
+    "category": "yes",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632690",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810632691": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632691",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632692": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632692",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632693": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632693",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632694": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632694",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632695": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632695",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632696": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632696",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632697": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632697",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632698": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632698",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632699": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632699",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632700": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632700",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632701": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632701",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632702": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810632702",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810632734": {
+    "category": "casino",
+    "confidence": "footprint",
+    "height": 5.5,
+    "height_source": "estimate",
+    "name": "Silver Slipper Sports Bar & Casino",
+    "source": "way/810632734",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "casino"
+  },
+  "810632745": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Applebee's",
+    "source": "way/810632745",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810645115": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Lithia Toyota of Missoula",
+    "source": "way/810645115",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810645141": {
+    "category": "motel",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "Super 8",
+    "source": "way/810645141",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  },
+  "810645142": {
+    "category": "motel",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "Super 8 by Wyndham Missoula/Brooks Street",
+    "source": "way/810645142",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  },
+  "810645143": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Pizza Hut",
+    "source": "way/810645143",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810645148": {
+    "category": "veterinary",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Missoula Vet Clinic",
+    "source": "way/810645148",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810645152": {
+    "category": "swimming_pool",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Spas of Montana",
+    "source": "way/810645152",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810645153": {
+    "category": "hvac",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Anderson's Air and Heating",
+    "source": "way/810645153",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810645158": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Montana Motor Mall",
+    "source": "way/810645158",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810645159": {
+    "category": "games",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Big Sky Billiard Supply & Darts",
+    "source": "way/810645159",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810645162": {
+    "category": "tyres",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Big Sky Tire & Service",
+    "source": "way/810645162",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810645163": {
+    "category": "tyres",
+    "confidence": "inside",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Tire-Rama",
+    "source": "node/7579397529",
+    "tenant_nodes": [
+      "7579397529",
+      "7579397530"
+    ],
+    "tenants": [
+      "Tire-Rama",
+      "Ferguson Plumbing Supply"
+    ],
+    "type": "auto"
+  },
+  "810645169": {
+    "category": "car_wash",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Happy Days Carwash",
+    "source": "way/810645169",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810645179": {
+    "category": "motel",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "The FairBridge Inn & Suites",
+    "source": "way/810645179",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  },
+  "810645183": {
+    "category": "casino",
+    "confidence": "footprint",
+    "height": 5.5,
+    "height_source": "estimate",
+    "name": "Montana Lil's Casino",
+    "source": "way/810645183",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "casino"
+  },
+  "810645185": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "The Notorious PIG BBQ",
+    "source": "way/810645185",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810645195": {
+    "category": "car_parts",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "AutoZone",
+    "source": "way/810645195",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810645202": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Montana Motor Mall",
+    "source": "way/810645202",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810646932": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Noodles & Company",
+    "source": "way/810646932",
+    "tenant_nodes": [
+      "11986519973"
+    ],
+    "tenants": [
+      "Jimmy John's"
+    ],
+    "type": "restaurant"
+  },
+  "810646955": {
+    "category": "convenience",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Jay's Mart",
+    "source": "way/810646955",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810646958": {
+    "category": "clothes",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Men's Wearhouse",
+    "source": "way/810646958",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810646959": {
+    "category": "fitness_centre",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Orangetheory Fitness",
+    "source": "node/7579412062",
+    "tenant_nodes": [
+      "7579412062",
+      "7579412063"
+    ],
+    "tenants": [
+      "Orangetheory Fitness",
+      "Providence ExpressCare"
+    ],
+    "type": "retail"
+  },
+  "810646961": {
+    "category": "employment_agency",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Express Employment Professionals",
+    "source": "way/810646961",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810646962": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Fiesta En Jalisco",
+    "source": "way/810646962",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810648488": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Zootown Church",
+    "source": "node/7579427545",
+    "tenant_nodes": [
+      "7579427545"
+    ],
+    "tenants": [
+      "Zootown Church"
+    ],
+    "type": "civic"
+  },
+  "810648489": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Paradise Falls",
+    "source": "way/810648489",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810648490": {
+    "category": "hotel",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "Sleep Inn",
+    "source": "way/810648490",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  },
+  "810648497": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Denny Menholt University Honda",
+    "source": "way/810648497",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810650839": {
+    "category": "car_parts",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "O'Reilly Auto Parts",
+    "source": "way/810650839",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810650844": {
+    "category": "bank",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Clearwater Credit Union",
+    "source": "way/810650844",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810650845": {
+    "category": "bank",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Stockman Bank",
+    "source": "way/810650845",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810650858": {
+    "category": "restaurant",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Jakers Bar & Grill",
+    "source": "way/810650858",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810650864": {
+    "category": "mobile_phone",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Snap Communications",
+    "source": "way/810650864",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810654821": {
+    "category": "car_wash",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Metro Express Carwash",
+    "source": "way/810654821",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810654829": {
+    "category": "place_of_worship",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Atonement Lutheran Church",
+    "source": "way/810654829",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "810654835": {
+    "category": "bank",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "First Interstate Bank",
+    "source": "way/810654835",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810654843": {
+    "category": "copyshop",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Custom Screen Printing",
+    "source": "way/810654843",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810894638": {
+    "category": "furniture",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Aaron's",
+    "source": "way/810894638",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810897581": {
+    "category": "cafe",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "The Loose Caboose",
+    "source": "way/810897581",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810897586": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "All American Auto Sales",
+    "source": "way/810897586",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810897589": {
+    "category": "estate_agent",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "RE/MAX",
+    "source": "node/7581490016",
+    "tenant_nodes": [
+      "7581490016",
+      "7581490017"
+    ],
+    "tenants": [
+      "RE/MAX",
+      "State Farm"
+    ],
+    "type": "office"
+  },
+  "810897590": {
+    "category": "hairdresser",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Burton's Classic Hair Co.,",
+    "source": "node/7581490018",
+    "tenant_nodes": [
+      "7581490018"
+    ],
+    "tenants": [
+      "Burton's Classic Hair Co.,"
+    ],
+    "type": "retail"
+  },
+  "810897594": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810897594",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "810897596": {
+    "category": "place_of_worship",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "United Pentecostal Church",
+    "source": "way/810897596",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "810899967": {
+    "category": "motel",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "Brooks Street Motor Inn",
+    "source": "way/810899967",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  },
+  "810899973": {
+    "category": "brewery",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Great Burn Brewing",
+    "source": "way/810899973",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810899977": {
+    "category": "fast_food",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Taco Bell",
+    "source": "way/810899977",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810899982": {
+    "category": "car_repair",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Jolly",
+    "source": "way/810899982",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "810899987": {
+    "category": "copyshop",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Missoula Copy Center",
+    "source": "way/810899987",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810899991": {
+    "category": "garden_centre",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Outside In Garden & Greenhouse",
+    "source": "way/810899991",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810899992": {
+    "category": "apartment",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "Midtown Flats",
+    "source": "way/810899992",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "810899995": {
+    "category": "convenience",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Zip Trip",
+    "source": "way/810899995",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "810899997": {
+    "category": "bank",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "First Montana Bank",
+    "source": "way/810899997",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810900009": {
+    "category": "fast_food",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "McDonald's",
+    "source": "way/810900009",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "810900023": {
+    "category": "insurance",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "State Farm",
+    "source": "way/810900023",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "810900034": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/810900034",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "810904309": {
+    "category": "childcare",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Missoula Early Learning Center",
+    "source": "way/810904309",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "810904313": {
+    "category": "plumber",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Culligan Water Conditioning",
+    "source": "way/810904313",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "810904314": {
+    "category": "stripclub",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Fox Club Cabaret",
+    "source": "way/810904314",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355067": {
+    "category": "retail",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/814355067",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355070": {
+    "category": "window_blind",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Kerr's Custom Draperies",
+    "source": "way/814355070",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355078": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/814355078",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "814355079": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/814355079",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "814355080": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/814355080",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "814355093": {
+    "category": "car_repair",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Bob Gugisberg Auto Repair",
+    "source": "way/814355093",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "814355094": {
+    "category": "retail",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/814355094",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355095": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Five Valley Auto Sales",
+    "source": "way/814355095",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "814355104": {
+    "category": "lighting",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Western Montana Lighting",
+    "source": "way/814355104",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355105": {
+    "category": "childcare",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Kyndra's Corner",
+    "source": "node/7607060777",
+    "tenant_nodes": [
+      "7607060777"
+    ],
+    "tenants": [
+      "Kyndra's Corner"
+    ],
+    "type": "civic"
+  },
+  "814355111": {
+    "category": "paint",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Sherwin-Williams",
+    "source": "way/814355111",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355114": {
+    "category": "hvac",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Graybeal Heating & Air Conditioning",
+    "source": "way/814355114",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "814355122": {
+    "category": "fast_food",
+    "confidence": "footprint",
+    "height": 4.8,
+    "height_source": "estimate",
+    "name": "Subway",
+    "source": "way/814355122",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "restaurant"
+  },
+  "814355127": {
+    "category": "pawnbroker",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "First National Pawn",
+    "source": "way/814355127",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "814355128": {
+    "category": "electrician",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Petes Electric",
+    "source": "way/814355128",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "814355133": {
+    "category": "retail",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "The Larchmont Building",
+    "source": "way/814355133",
+    "tenant_nodes": [
+      "7607060858",
+      "7607060859",
+      "13365859001"
+    ],
+    "tenants": [
+      "Missoula Oral Surgery",
+      "Do Crew Salon"
+    ],
+    "type": "retail"
+  },
+  "814355137": {
+    "category": "car",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Eide Motors",
+    "source": "way/814355137",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "816348552": {
+    "category": "car_repair",
+    "confidence": "footprint",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Pro-Align",
+    "source": "way/816348552",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "auto"
+  },
+  "816348565": {
+    "category": "electronics",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Professional Sight and Sound",
+    "source": "way/816348565",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "816386917": {
+    "category": "mobile_phone",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "AT&T",
+    "source": "node/10696056457",
+    "tenant_nodes": [
+      "10696056457"
+    ],
+    "tenants": [
+      "AT&T"
+    ],
+    "type": "retail"
+  },
+  "816684320": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/816684320",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "816684321": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/816684321",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "816684322": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/816684322",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "816684323": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/816684323",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "816684326": {
+    "category": "birthing_centre",
+    "confidence": "footprint",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "The Birth Center",
+    "source": "way/816684326",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "office"
+  },
+  "816684340": {
+    "category": "apartments",
+    "confidence": "footprint",
+    "height": 9.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/816684340",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "residential"
+  },
+  "818615282": {
+    "category": "school",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/818615282",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "818615283": {
+    "category": "school",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/818615283",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "818615287": {
+    "category": "school",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/818615287",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "civic"
+  },
+  "839709597": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Living Savior Lutheran Church",
+    "source": "node/357978808",
+    "tenant_nodes": [
+      "357978808"
+    ],
+    "tenants": [
+      "Living Savior Lutheran Church"
+    ],
+    "type": "civic"
+  },
+  "843295902": {
+    "category": "caravan",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Western States Trailer and Auto Sales",
+    "source": "node/9225728585",
+    "tenant_nodes": [
+      "9225728585"
+    ],
+    "tenants": [
+      "Western States Trailer and Auto Sales"
+    ],
+    "type": "retail"
+  },
+  "843295911": {
+    "category": "car",
+    "confidence": "inside",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Hometown Motors RV and Consignment",
+    "source": "node/9225728598",
+    "tenant_nodes": [
+      "9225728598"
+    ],
+    "tenants": [
+      "Hometown Motors RV and Consignment"
+    ],
+    "type": "auto"
+  },
+  "843295919": {
+    "category": "floorer",
+    "confidence": "inside",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Superior Hardwoods of Montana",
+    "source": "node/9225728599",
+    "tenant_nodes": [
+      "9225728599"
+    ],
+    "tenants": [
+      "Superior Hardwoods of Montana"
+    ],
+    "type": "industrial"
+  },
+  "843295924": {
+    "category": "fitness_centre",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "PEAK Health and Wellness Center",
+    "source": "node/9225728589",
+    "tenant_nodes": [
+      "9225728589"
+    ],
+    "tenants": [
+      "PEAK Health and Wellness Center"
+    ],
+    "type": "retail"
+  },
+  "843295927": {
+    "category": "furniture",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Madison Creek Furnishings",
+    "source": "node/9225728586",
+    "tenant_nodes": [
+      "9225728586",
+      "9225728587",
+      "9225728588"
+    ],
+    "tenants": [
+      "Madison Creek Furnishings",
+      "Lorens Carpet One Floor & Home",
+      "Fred's Appliance"
+    ],
+    "type": "retail"
+  },
+  "843295934": {
+    "category": "place_of_worship",
+    "confidence": "footprint",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Elevate Church",
+    "source": "way/843295934",
+    "tenant_nodes": [
+      "9225728597"
+    ],
+    "tenants": [
+      "Missoula Christian Preschool"
+    ],
+    "type": "civic"
+  },
+  "843295935": {
+    "category": "wholesale",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Norco Products",
+    "source": "node/9225728594",
+    "tenant_nodes": [
+      "9225728594"
+    ],
+    "tenants": [
+      "Norco Products"
+    ],
+    "type": "retail"
+  },
+  "843295938": {
+    "category": "social_facility",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Watson Children's Shelter",
+    "source": "node/9225728596",
+    "tenant_nodes": [
+      "9225728596"
+    ],
+    "tenants": [
+      "Watson Children's Shelter"
+    ],
+    "type": "retail"
+  },
+  "843295945": {
+    "category": "veterinary",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Blue Mountain Veterinary",
+    "source": "node/14278413637",
+    "tenant_nodes": [
+      "14278413637"
+    ],
+    "tenants": [
+      "Blue Mountain Veterinary"
+    ],
+    "type": "office"
+  },
+  "843295950": {
+    "category": "car_repair",
+    "confidence": "inside",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Transolution Auto Care Center",
+    "source": "node/9225728584",
+    "tenant_nodes": [
+      "9225728584"
+    ],
+    "tenants": [
+      "Transolution Auto Care Center"
+    ],
+    "type": "auto"
+  },
+  "843295962": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843295962",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843295963": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843295963",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296445": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843296445",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296446": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843296446",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296447": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843296447",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296448": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843296448",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296449": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843296449",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296450": {
+    "category": "warehouse",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "",
+    "source": "way/843296450",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "843296460": {
+    "category": "weapons",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Axmen Firearms",
+    "source": "node/9225728601",
+    "tenant_nodes": [
+      "9225728601"
+    ],
+    "tenants": [
+      "Axmen Firearms"
+    ],
+    "type": "retail"
+  },
+  "843296461": {
+    "category": "hardware",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Missoula Power Equipment",
+    "source": "node/9225728602",
+    "tenant_nodes": [
+      "9225728602"
+    ],
+    "tenants": [
+      "Missoula Power Equipment"
+    ],
+    "type": "retail"
+  },
+  "849406914": {
+    "category": "place_of_worship",
+    "confidence": "inside",
+    "height": 8,
+    "height_source": "estimate",
+    "name": "Set Free Christian Fellowship",
+    "source": "node/13903400324",
+    "tenant_nodes": [
+      "13903400324"
+    ],
+    "tenants": [
+      "Set Free Christian Fellowship"
+    ],
+    "type": "civic"
+  },
+  "849407002": {
+    "category": "clothes",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Crazy Horse Consignment",
+    "source": "node/11374848626",
+    "tenant_nodes": [
+      "11374848626"
+    ],
+    "tenants": [
+      "Crazy Horse Consignment"
+    ],
+    "type": "retail"
+  },
+  "849413042": {
+    "category": "pest_control",
+    "confidence": "inside",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Guardian Pest Solutions",
+    "source": "node/5789059508",
+    "tenant_nodes": [
+      "5789059508"
+    ],
+    "tenants": [
+      "Guardian Pest Solutions"
+    ],
+    "type": "industrial"
+  },
+  "849417647": {
+    "category": "car",
+    "confidence": "inside",
+    "height": 6.5,
+    "height_source": "estimate",
+    "name": "Mountain View Sales",
+    "source": "node/11369524688",
+    "tenant_nodes": [
+      "11369524688"
+    ],
+    "tenants": [
+      "Mountain View Sales"
+    ],
+    "type": "auto"
+  },
+  "849417764": {
+    "category": "distillery",
+    "confidence": "footprint",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Lolo Creek Distillery",
+    "source": "way/849417764",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "industrial"
+  },
+  "849417770": {
+    "category": "caravan",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Sport Land Trailer Sales, Service & Rentals",
+    "source": "node/11374831123",
+    "tenant_nodes": [
+      "11374831123"
+    ],
+    "tenants": [
+      "Sport Land Trailer Sales, Service & Rentals"
+    ],
+    "type": "retail"
+  },
+  "985209516": {
+    "category": "animal_shelter",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Humane Society of Western Montana",
+    "source": "node/9225728662",
+    "tenant_nodes": [
+      "9225728662"
+    ],
+    "tenants": [
+      "Humane Society of Western Montana"
+    ],
+    "type": "retail"
+  },
+  "985209517": {
+    "category": "veterinary",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Animal Blessings Pet Hospital",
+    "source": "node/9225728661",
+    "tenant_nodes": [
+      "9225728661"
+    ],
+    "tenants": [
+      "Animal Blessings Pet Hospital"
+    ],
+    "type": "office"
+  },
+  "985209518": {
+    "category": "motorcycle",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Five Valley Honda Yamaha",
+    "source": "node/9225728660",
+    "tenant_nodes": [
+      "9225728660"
+    ],
+    "tenants": [
+      "Five Valley Honda Yamaha"
+    ],
+    "type": "retail"
+  },
+  "985209519": {
+    "category": "yes",
+    "confidence": "inside",
+    "height": 6.8,
+    "height_source": "estimate",
+    "name": "Jackson Contractor Group",
+    "source": "node/9225728658",
+    "tenant_nodes": [
+      "9225728658"
+    ],
+    "tenants": [
+      "Jackson Contractor Group"
+    ],
+    "type": "office"
+  },
+  "999316926": {
+    "category": "social_centre",
+    "confidence": "footprint",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Sons of Norway - Normanden Lodge No. 4-424",
+    "source": "way/999316926",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "retail"
+  },
+  "999316947": {
+    "category": "garden_centre",
+    "confidence": "inside",
+    "height": 5.8,
+    "height_source": "estimate",
+    "name": "Clean Green-Lawn Tree",
+    "source": "node/9225728663",
+    "tenant_nodes": [
+      "9225728663"
+    ],
+    "tenants": [
+      "Clean Green-Lawn Tree"
+    ],
+    "type": "retail"
+  },
+  "999321133": {
+    "category": "window_construction",
+    "confidence": "inside",
+    "height": 7.5,
+    "height_source": "estimate",
+    "name": "Blind Spot",
+    "source": "node/9225756267",
+    "tenant_nodes": [
+      "9225756267"
+    ],
+    "tenants": [
+      "Blind Spot"
+    ],
+    "type": "industrial"
+  },
+  "999324887": {
+    "category": "guest_house",
+    "confidence": "footprint",
+    "height": 10.5,
+    "height_source": "estimate",
+    "name": "Blue Mountain Bed and Breakfast",
+    "source": "way/999324887",
+    "tenant_nodes": [],
+    "tenants": [],
+    "type": "hotel"
+  }
+}

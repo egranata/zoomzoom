@@ -1,0 +1,8 @@
+{
+  "1379416931": {
+    "version": "2",
+    "expect": {"lanes": "5", "lanes:forward": "3", "turn:lanes:forward": "left|left|through|through"},
+    "set": {"lanes": "6", "lanes:forward": "4"},
+    "reason": "Prefer four explicit inbound movement slots consistent with upstream way 1379416930. Right turn uses slip way 361929225. Inferred pending field verification."
+  }
+}

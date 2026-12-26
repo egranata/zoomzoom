@@ -1,0 +1,42 @@
+{
+  "elko": {
+    "boundary": {
+      "geodesic_radius_m": 16093.44
+    },
+    "center": {
+      "lat": 40.83269,
+      "lon": -115.7630942,
+      "osm_node": "150960267",
+      "version": "44"
+    },
+    "snapshot": "2026-12-24T21:21:14Z"
+  },
+  "missoula": {
+    "boundary": {
+      "bbox": [
+        -114.127291,
+        46.791537,
+        -113.910418,
+        46.949955
+      ],
+      "crs": "EPSG:4269",
+      "geoid": "3050200",
+      "geometry": "MultiPolygon",
+      "land_m2": 90734333,
+      "points": 4349,
+      "source": {
+        "bytes": 2262510,
+        "sha256": "2a39433bd9e5a81a683e39ae9bbb914c9ce63c50a92855ddeee8c0ae02b63f74"
+      },
+      "url": "https://www2.census.gov/geo/tiger/TIGER2025/PLACE/tl_2025_30_place.zip",
+      "water_m2": 491344
+    },
+    "center": {
+      "lat": 46.8701049,
+      "lon": -113.995267,
+      "osm_node": "90644937",
+      "version": "45"
+    },
+    "snapshot": "2026-12-24T21:21:14Z"
+  }
+}

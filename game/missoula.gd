@@ -1,0 +1,606 @@
+extends Node3D
+
+const Landmarks = preload("res://landmarks.gd")
+var driver: Node3D
+var forest := preload("res://trees.gd").new()
+var unbuilt := {}
+var catalog := {}
+var resident := {}
+var tile_root: Node3D
+var pressure_until := 0
+var next_check := 0
+var terrain_blocks := []
+var terrain_bodies := {}
+const NEW_STARTS = {
+	"limits":[Vector2(-965.237,491.348),Vector2(.90691032,-.42132371),"812646226"],
+	"crossings":[Vector2(3592.664,-4223.136),Vector2(.40912,-.91248),"1223093354"],
+	"coffee":[Vector2(2818,-4608.04),Vector2(-.99998,-.00626),"5774779"]
+}
+var pending := []
+var tile_offsets := {}
+var last_focus := Vector2(INF,INF)
+var data: Dictionary
+var roads: Node3D
+var valley: Dictionary
+var places: Dictionary
+var parking := preload("res://parking.gd").new()
+var road_edges := {}
+var facade := ShaderMaterial.new()
+var ground := ShaderMaterial.new()
+var grade: Vector2
+var heights: Array
+var step: float
+var offset_x: int
+var offset_z: int
+var rect: Rect2
+var structures := SurfaceTool.new()
+var details := SurfaceTool.new()
+var start_points := [Vector2(-165.395,90.628),Vector2(159.209,-85.336),Vector2(-5.598,-168.696),Vector2(2.84,183.214)]
+var directions := [Vector2(.89016,-.45566),Vector2(-.8849,.46575),Vector2(.02285,.99974),Vector2(.00699,-.99998)]
+const NAMES := ["Brooks NE", "Brooks SW", "Reserve S", "Reserve N"]
+
+func elevation(x: float,z: float) -> float:
+	if maxf(absf(x),absf(z)) <= 740.0 or heights.is_empty():
+		return grade.dot(Vector2(x,z))
+	var u := (clampf(x,rect.position.x,rect.end.x)-rect.position.x)/step
+	var v := (clampf(z,rect.position.y,rect.end.y)-rect.position.y)/step
+	var i := int(u)+offset_x
+	var j := int(v)+offset_z
+	u -= floorf(u)
+	v -= floorf(v)
+	# Use the same NW-SE diagonal as landscape(). Bilinear interpolation
+	# would put the pavement inside some steep terrain triangles.
+	var nw: float = heights[j][i]
+	var se: float = heights[j+1][i+1]
+	if u > v:
+		return nw*(1-u) + heights[j][i+1]*(u-v) + se*v
+	return nw*(1-v) + heights[j+1][i]*(v-u) + se*u
+
+func spawn(index: int) -> Transform3D:
+	var p: Vector2 = start_points[index]
+	var d: Vector2 = directions[index]
+	focus(p,true)
+	var y := elevation(p.x,p.y)
+	if index>=4:
+		var road: String = data.spawns[index-4].road if index<9 else NEW_STARTS.values()[index-9][2]
+		y = roads.deck_height(p,road)
+	return Transform3D(Basis(Vector3.UP,atan2(-d.x,-d.y)),Vector3(p.x,y+.55,p.y))
+
+func _ready() -> void:
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://city.json"))
+	for extra in data.spawns:
+		start_points.append(Vector2(extra.point[0],extra.point[1]))
+		directions.append(Vector2(extra.direction[0],extra.direction[1]))
+	for start in NEW_STARTS.values():
+		start_points.append(start[0])
+		directions.append(start[1])
+	valley = JSON.parse_string(FileAccess.get_file_as_string("res://valley.json"))
+	grade = Vector2(valley.grade[0],valley.grade[1])
+	places = JSON.parse_string(FileAccess.get_file_as_string("res://city_places.json"))
+	facade.shader = load("res://facade.gdshader")
+	ground.shader = load("res://valley.gdshader")
+	for area in ["brooks","south","lolo","downtown","region"]:
+		if not ResourceLoader.exists("res://art/"+area+".jpg"): continue
+		ground.set_shader_parameter(area,load("res://art/"+area+".jpg"))
+	index_roads()
+	add_child(parking)
+	landscape()
+	roads = load("res://roads.gd").new()
+	add_child(roads)
+	roads.build(data,elevation)
+	add_child(forest)
+	for tile in data.tiles:
+		unbuilt[Vector2i(tile.x,tile.z)] = tile
+	catalog = unbuilt.duplicate()
+
+func _evict(pos: Vector2, radius: float) -> void:
+	for key in resident.keys():
+		if tile_center(key).distance_to(pos)<=radius: continue
+		var node: Node3D = resident[key]
+		remove_child(node)
+		node.queue_free()
+		resident.erase(key)
+		tile_offsets.erase(key)
+		unbuilt[key] = catalog[key]
+
+func trim_memory() -> void:
+	if not last_focus.is_finite(): return
+	pressure_until = Time.get_ticks_msec()+15000
+	_evict(last_focus,750)
+	roads.evict_far(last_focus,750)
+	pending = pending.filter(func(k): return tile_center(k).distance_to(last_focus)<=750)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_OS_MEMORY_WARNING and is_node_ready(): trim_memory()
+
+func _terrain_focus(pos: Vector2) -> void:
+	for block in terrain_blocks:
+		var mesh: MeshInstance3D = block[0]
+		var box: Rect2 = block[1]
+		var distance := pos.distance_to(pos.clamp(box.position,box.end))
+		if distance>1100 and terrain_bodies.has(mesh):
+			var old: StaticBody3D = terrain_bodies[mesh]
+			mesh.remove_child(old)
+			old.queue_free()
+			terrain_bodies.erase(mesh)
+		elif distance<580 and not terrain_bodies.has(mesh):
+			var body := StaticBody3D.new()
+			body.set_meta("surface","dirt")
+			var shape := CollisionShape3D.new()
+			var surface := mesh.mesh.create_trimesh_shape()
+			surface.backface_collision = true
+			shape.shape = surface
+			body.add_child(shape)
+			mesh.add_child(body)
+			terrain_bodies[mesh] = body
+
+func tile_center(key: Vector2i) -> Vector2:
+	return (Vector2(key)+Vector2(.5,.5))*float(data.tile_size)
+
+func focus(pos: Vector2, immediate := false) -> void:
+	if not immediate and last_focus.distance_squared_to(pos)<4225: return
+	last_focus = pos
+	var low := Time.get_ticks_msec()<pressure_until
+	_terrain_focus(pos)
+	_evict(pos,750 if low else 1650)
+	roads.update_focus(pos)
+	if low: roads.evict_far(pos,750)
+	pending.clear()
+	var center := Vector2i((pos/float(data.tile_size)).floor())
+	for x in range(center.x-5,center.x+6):
+		for z in range(center.y-5,center.y+6):
+			var k := Vector2i(x,z)
+			if not unbuilt.has(k): continue
+			var distance := tile_center(k).distance_to(pos)
+			if distance< (405 if immediate else 315): build_tile(k)
+			elif distance<(750 if low else 1180): pending.append(k)
+	pending.sort_custom(func(a,b): return tile_center(a).distance_squared_to(pos)>tile_center(b).distance_squared_to(pos))
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(driver) or not driver.is_inside_tree(): return
+	focus(Vector2(driver.position.x,driver.position.z))
+	var now := Time.get_ticks_msec()
+	if now>=next_check:
+		next_check = now+2500
+		var available: int = OS.get_memory_info().get("available",-1)
+		if available>0 and available<805306368: trim_memory()
+		elif pressure_until>0 and now>=pressure_until:
+			pressure_until = 0
+			last_focus = Vector2(INF,INF)
+	var deadline := Time.get_ticks_usec()+2000
+	while pending and Time.get_ticks_usec()<deadline:
+		var key: Vector2i = pending.back()
+		build_chunk(key)
+		if not unbuilt.has(key): pending.pop_back()
+
+func build_tile(key: Vector2i) -> void:
+	while unbuilt.has(key): build_chunk(key)
+
+# Slice dense blocks in fixed order. Reprioritizing or teleporting never
+# discards committed geometry or leaves a partially filled SurfaceTool.
+func build_chunk(key: Vector2i) -> void:
+	if not resident.has(key):
+		var node := Node3D.new()
+		node.name = "Tile_%d_%d" % [key.x,key.y]
+		resident[key] = node
+		add_child(node)
+	tile_root = resident[key]
+	var tile: Dictionary = unbuilt[key]
+	var offset: int = tile_offsets.get(key,0)
+	var suffix := "_%d_%d" % [tile.x,tile.z]
+	var batch := suffix if not offset else suffix+"_"+str(offset)
+	structures = SurfaceTool.new()
+	details = SurfaceTool.new()
+	structures.begin(Mesh.PRIMITIVE_TRIANGLES)
+	details.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count: int = tile.buildings.size()
+	var total: int = count+tile.parking.size()
+	var stop := mini(offset+12,count) if offset<count else mini(offset+3,total)
+	for i in range(offset,stop):
+		if i<count: extrude(data.buildings[int(tile.buildings[i])],false)
+		else: extrude(data.parking[int(tile.parking[i-count])],true)
+	finish(structures,"Buildings"+batch,true)
+	finish(details,"Windows"+batch)
+	parking.flush(tile_root)
+	if stop<total:
+		tile_offsets[key] = stop
+		return
+	tile_offsets.erase(key)
+	unbuilt.erase(key)
+	if tile.trees: forest.build(tile.trees,suffix,tile_root)
+	if key==Vector2i(-4,1): city_sign()
+	if key==Vector2i(11,-19) or key==Vector2i(14,-18):
+		var local = load("res://local_landmarks.gd").new()
+		tile_root.add_child(local)
+		local.build(self,"coffee" if key.x==11 else "crossings")
+	tile_root = null
+
+func tri(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,tint: Color) -> void:
+	st.set_color(tint)
+	st.add_vertex(a)
+	st.add_vertex(b)
+	st.add_vertex(c)
+
+func quad(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color) -> void:
+	tri(st,a,b,c,tint)
+	tri(st,c,d,a,tint)
+
+func finish(st: SurfaceTool,title: String,solid := false) -> void:
+	var arrays := st.commit_to_arrays()
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX]==null: return
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = .92
+	st.generate_normals()
+	var mesh := MeshInstance3D.new()
+	mesh.name = title
+	mesh.mesh = st.commit()
+	mesh.visibility_range_end = 950 if title.begins_with("Windows") else 1550
+	mesh.visibility_range_end_margin = 80
+	mesh.material_override = mat
+	if title.begins_with("Buildings"): mesh.material_override = facade
+	tile_root.add_child(mesh)
+	if solid:
+		var body := StaticBody3D.new()
+		body.name = title+"Collision"
+		var shape := CollisionShape3D.new()
+		var surface: ConcavePolygonShape3D = mesh.mesh.create_trimesh_shape()
+		surface.backface_collision = true
+		shape.shape = surface
+		body.add_child(shape)
+		tile_root.add_child(body)
+
+func landscape() -> void:
+	var grid: Dictionary = valley.corridor
+	heights = grid.heights
+	step = grid.spacing
+	offset_x = grid.x0
+	offset_z = grid.z0
+	var b: Array = grid.bounds
+	rect = Rect2(b[0],b[1],b[2]-b[0],b[3]-b[1])
+	var xs: Array = grid.xs
+	var zs: Array = grid.zs
+	# Keep collision BVHs small and local to avoid precision loss at Lolo.
+	for z0 in range(0,zs.size()-1,40):
+		for x0 in range(0,xs.size()-1,40):
+			var x1 := mini(x0+40,xs.size()-1)
+			var z1 := mini(z0+40,zs.size()-1)
+			var stride := x1-x0+1
+			var vertices := PackedVector3Array()
+			var colors := PackedColorArray()
+			var normals := PackedVector3Array()
+			var indices := PackedInt32Array()
+			for i in range(z0,z1+1):
+				for j in range(x0,x1+1):
+					var v := Vector3(xs[j],heights[i][j]-.085,zs[i])
+					var k := vertices.size()
+					vertices.append(v)
+					var tint := Color("939357").lerp(Color("45634c"),smoothstep(10,140,v.y))
+					tint = tint.lerp(Color("aca075"),smoothstep(300,970,v.y))
+					colors.append(tint.lerp(Color("eff4fd"),smoothstep(990,1530,v.y)))
+					if i>z0 and j>x0:
+						var right := v-vertices[k-1]
+						var back := v-vertices[k-stride]
+						normals.append(back.cross(right).normalized())
+						indices.append_array(PackedInt32Array([k-stride-1,k-stride,k,k,k-1,k-stride-1]))
+					else: normals.append(Vector3.UP)
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			arrays[Mesh.ARRAY_INDEX] = indices
+			arrays[Mesh.ARRAY_COLOR] = colors
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			var terrain := ArrayMesh.new()
+			terrain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			var patch := MeshInstance3D.new()
+			patch.name = "Valley_%d_%d" % [x0,z0]
+			patch.mesh = terrain
+			patch.material_override = ground
+			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(patch)
+			terrain_blocks.append([patch,Rect2(xs[x0],zs[z0],xs[x1]-xs[x0],zs[z1]-zs[z0])])
+
+func panel(a: Vector3, b: Vector3, down: float, tone: Color) -> void:
+	quad(details,a,b,b-Vector3.UP*down,a-Vector3.UP*down,tone)
+
+func lettering(words: String, pos: Vector3, normal: Vector3, span: float, size: float, tone: Color) -> void:
+	var sign := Label3D.new()
+	sign.text = words.to_upper()
+	sign.font_size = 64
+	sign.outline_size = 3
+	sign.pixel_size = minf(size/64.,span/(maxi(1,words.length())*51.))
+	sign.modulate = tone
+	sign.position = pos
+	sign.basis = Basis.looking_at(-normal)
+	sign.visibility_range_end = 175
+	tile_root.add_child(sign)
+
+func canopy(top: PackedVector3Array,center: Vector3,brand: String) -> void:
+	var length := 0.0
+	var long_axis := Vector3.ZERO
+	var red := Color("b92220")
+	for i in top.size():
+		var a := top[i-1]
+		var b := top[i]
+		var span := a.distance_to(b)
+		if span>length:
+			long_axis = a.direction_to(b)
+			length = span
+		var outward := center.direction_to((a+b)*.5)
+		var normal := a.direction_to(b).cross(Vector3.UP)
+		if normal.dot(outward)<0: normal = -normal
+		panel(a,b,.94,Color("fff7df"))
+		panel(a+normal*.01,b+normal*.01,.17,red)
+		panel(a+normal*.01-Vector3.UP*.86,b+normal*.01-Vector3.UP*.86,.12,red)
+		lettering(brand,(a+b)*.5+normal*.055-Vector3.UP*.52,normal,span*.8,.63,red)
+		tri(details,a-Vector3.UP*.94,b-Vector3.UP*.94,center-Vector3.UP*.94,Color("d7ccae"))
+	var count := maxi(2,int(length/7.2))
+	for i in count:
+		var point := center+long_axis*length*((i+.5)/count-.5)
+		var base := elevation(point.x,point.z)
+		var h := point.y-base
+		for spec in [[Vector3(.41,h,.41),h*.5,Color("cccccb")],[Vector3(1.45,.92,.68),.45,red],[Vector3(1.35,1.,.67),1.4,Color("323b42")],[Vector3(1.5,.16,.72),2.,Color.WHITE]]:
+			var block := MeshInstance3D.new()
+			var shape := BoxMesh.new()
+			shape.size = spec[0]
+			block.mesh = shape
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = spec[2]
+			block.material_override = mat
+			block.position = Vector3(point.x,base+spec[1],point.z)
+			block.rotation.y = atan2(-long_axis.z,long_axis.x)
+			block.visibility_range_end = 240
+			tile_root.add_child(block)
+		var island := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(1.45,2.1,.7)
+		col.shape = box
+		island.position = Vector3(point.x,base+1.,point.z)
+		island.rotation.y = atan2(-long_axis.z,long_axis.x)
+		island.add_child(col)
+		tile_root.add_child(island)
+
+func extrude(item: Dictionary,lot: bool) -> void:
+	if not lot and item.id=="822785942": return
+	var footprint := PackedVector2Array()
+	var top := PackedVector3Array()
+	var roof := -INF
+	var center := Vector3.ZERO
+	for point in item.points:
+		var p := Vector2(point[0],point[1])
+		footprint.append(p)
+		center += Vector3(p.x,0,p.y)
+		roof = maxf(roof,elevation(p.x,p.y))
+	center /= footprint.size()
+	var ids := Geometry2D.triangulate_polygon(footprint)
+	if ids.is_empty(): return
+	var place: Dictionary = {} if lot else places.get(item.id,{})
+	var kind: String = place.get("type","")
+	var business: String = place.get("name","")
+	var seed_id := absi(hash(item.id))
+	var home: bool = not lot and (kind=="residential" or item.tags.get("building","") in ["house","apartments","residential","detached"])
+	var h := float(place.get("height",item.get("height",0)))
+	var accent := Color(["803126","263e37","233853","873d22","42302a"][seed_id%5])
+	var paint := Color(["bdb8a6","99664e","c6b698","dfd4ba","885845","b8afa0"][seed_id%6])
+	var cap := Color("737579") if lot else paint.darkened(.47)
+	var pitched: bool = home or kind in ["restaurant","casino"]
+	match item.id:
+		"750627752":
+			paint = Color("875333")
+			cap = Color("61483c")
+			accent = Color("472f23")
+			pitched = true
+		"750627757":
+			accent = Color("a02420")
+			paint = Color("c9c2b2")
+		"1226018244":
+			accent = Color("962123")
+			paint = Color("d1be96")
+		"1226018243":
+			accent = Color("302538")
+			paint = Color("ad7f66")
+		"810645183":
+			paint = Color("b87a5b")
+			accent = Color("82301b")
+			cap = Color("b25230")
+		"538398081":
+			paint = Color("9f5841")
+			accent = Color("193c48")
+			cap = Color("2a5963")
+		"810645179":
+			h = 10.2
+			paint = Color("e0c497")
+			pitched = true
+			cap = Color("664338")
+		"538398079":
+			accent = Color("4c2d20")
+			paint = Color("bc996c")
+			pitched = true
+		"810645195":
+			paint = Color("eeebe2")
+			accent = Color("cd3f21")
+	# The historic commercial blocks use narrower sash windows above shops.
+	var core := Vector2(center.x-3460,center.z+3960).rotated(-.39)
+	var historic: bool = absf(core.x)<285 and absf(core.y)<320 and not home and not lot and h>=5.2 and kind!="industrial"
+	if historic:
+		if place.get("height_source","estimate")=="estimate" and h<=6.5:
+			h = [8.4,8.8,11.8,12.4,15.6][seed_id%5]
+		paint = Color(["904735","a05540","c7ae88","8c5d46","b77251","d1b99a"][seed_id%6])
+		accent = Color(["2e4338","612a22","343840","183837"][seed_id%4])
+		pitched = false
+	if item.id in Landmarks.STYLES:
+		var style: Array = Landmarks.STYLES[item.id]
+		business = style[0]
+		h = style[1]
+		paint = Color(style[2])
+		accent = Color(style[3])
+		pitched = item.id=="671009338"
+	roof += h
+	center.y = roof
+	for p in footprint:
+		top.append(Vector3(p.x,elevation(p.x,p.y)-.047 if lot else roof,p.y))
+	if not lot and item.id=="824379739":
+		Landmarks.new(self,details).pavilion(top,center)
+		return
+	if not lot and item.id in Landmarks.STYLES:
+		Landmarks.new(self,details).decorate(item.id,top,center,h)
+	structures.set_uv2(Vector2.ZERO)
+	structures.set_uv(Vector2.ZERO)
+	for j in range(0,ids.size(),3):
+		tri(structures,top[ids[j]],top[ids[j+1]],top[ids[j+2]],cap)
+	if lot:
+		parking_stripes(footprint)
+		return
+	if item.id in ["1226018240","1226018241","1226018270","1226018271"]:
+		canopy(top,center,business)
+		return
+	var clockwise := Geometry2D.is_polygon_clockwise(footprint)
+	var sign_width := 0.0
+	var sign_normal := Vector3.ZERO
+	var sign_location := Vector3.ZERO
+	var score := 0.0
+	var front := Vector3.ZERO
+	if business:
+		front = frontage(center)
+	var blank: bool = kind in ["industrial","canopy"] or item.tags.get("building","") in ["garage","shed","garages"]
+	for i in top.size():
+		var a := top[i-1]
+		var b := top[i]
+		var u := (b-a).normalized()
+		var up := Vector3.UP
+		var length := a.distance_to(b)
+		if length < .01: continue
+		var normal := u.cross(up)
+		var middle := (a+b)*.5
+		if not clockwise: normal = -normal
+		if item.id=="810645183" and normal.z>.7 and length>12:
+			lettering("Montana Lil's Casino",middle+normal*.22-up*1.05,normal,length*.86,1.1,Color("fff1bd"))
+		var weight := minf(length,30.)*(1.0+normal.dot(front))
+		if historic and length>3:
+			weight = 15.0+normal.dot(front)*10.+minf(length,12.)*.22
+		if weight>score:
+			score = weight
+			sign_width = length
+			sign_location = middle
+			sign_normal = normal
+		var columns := maxf(1,roundf(length/(3.2 if home or historic else 4.5)))
+		var bottom := minf(roof-h-2,minf(elevation(a.x,a.z),elevation(b.x,b.z))-1)
+		var fall := roof-bottom
+		structures.set_color(paint)
+		structures.set_uv2(Vector2(h,3 if blank or length<1.5 else (1 if home else (4 if historic else 2))))
+		for uv in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(1,1),Vector2(0,1),Vector2(0,0)]:
+			structures.set_uv(Vector2(uv.x*columns,h-uv.y*fall))
+			structures.add_vertex(a.lerp(b,uv.x)-up*uv.y*fall)
+		if pitched and h<14:
+			var peak := center
+			peak.y = roof+(1.9 if home else 2.35)
+			tri(details,a,b,peak,cap)
+		if historic and length>2:
+			for drop in [.25,h-4.0]:
+				var step_down: Vector3 = up*drop
+				var outer := normal*.31
+				quad(details,a-step_down,b-step_down,b+outer-step_down,a+outer-step_down,Color("d6be9c"))
+				panel(a+outer-step_down,b+outer-step_down,.27,Color("c5ad89"))
+		if business and length>3:
+			var face := normal*.075
+			panel(a+face,b+face,.38,accent)
+			if h<10:
+				panel(a+face-up*.43,b+face-up*.43,1.29,accent)
+			panel(a+face-up*(h-.54),b+face-up*(h-.54),.55,paint.darkened(.52))
+	if sign_width<3 or business.is_empty(): return
+	var side := sign_normal.cross(Vector3.UP)
+	var base := sign_location-Vector3.UP*h
+	var band := sign_location+sign_normal*.15-Vector3.UP*(h-3.38 if historic and h>7 else 1.04)
+	if h>=10 or historic:
+		var trim := side*minf(sign_width*.5,12)
+		panel(band-trim+Vector3.UP*.89,band+trim+Vector3.UP*.89,1.75,accent)
+	lettering(business,band+sign_normal*.06,sign_normal,sign_width*.93,1.20,Color("fff1c5"))
+	# Separate street-level glass doors, lintel and projecting awning.
+	var door := base + sign_normal*.18 + Vector3.UP*2.7
+	panel(door-side*1.42,door+side*1.42,2.77,Color("242c30"))
+	for direction in [-1.,1.]:
+		var edge: Vector3 = door+side*direction*1.24+sign_normal*.03-Vector3.UP*.2
+		panel(edge,door+side*direction*.065+sign_normal*.03-Vector3.UP*.2,2.27,Color("53727c"))
+	var over := door+Vector3.UP*.55
+	var lip := over+sign_normal*1.42-Vector3.UP*.38
+	var extent := side*minf(3.4,sign_width*.49)
+	quad(details,over-extent,over+extent,lip+extent,lip-extent,accent)
+	panel(lip-extent,lip+extent,.23,accent)
+
+func frontage(pos: Vector3) -> Vector3:
+	var best := INF
+	var destination := Vector3.ZERO
+	var key := Vector2i(floori(pos.x/100),floori(pos.z/100))
+	for x in range(key.x-1,key.x+2):
+		for z in range(key.y-1,key.y+2):
+			for edge in road_edges.get(Vector2i(x,z),[]):
+				var near := Geometry2D.get_closest_point_to_segment(Vector2(pos.x,pos.z),edge[0],edge[1])
+				var dir := Vector3(near.x-pos.x,0,near.y-pos.z)
+				if dir.length_squared()<best:
+					best = dir.length_squared()
+					destination = dir
+	return destination.normalized()
+
+func index_roads() -> void:
+	for road in data.roads:
+		if road.tags.highway=="service": continue
+		for i in range(1,road.points.size()):
+			var a := Vector2(road.points[i-1][0],road.points[i-1][1])
+			var b := Vector2(road.points[i][0],road.points[i][1])
+			var lo := (a.min(b)/100).floor()
+			var hi := (a.max(b)/100).floor()
+			for x in range(int(lo.x),int(hi.x)+1):
+				for z in range(int(lo.y),int(hi.y)+1):
+					var k := Vector2i(x,z)
+					if not road_edges.has(k): road_edges[k]=[]
+					road_edges[k].append([a,b])
+
+func parking_stripes(poly: PackedVector2Array) -> void:
+	var longest := Vector2.ZERO
+	var a := Vector2.ZERO
+	for i in poly.size():
+		var side := poly[i]-poly[i-1]
+		if side.length_squared()>longest.length_squared():
+			longest = side
+			a = poly[i-1]
+	var n := longest.normalized().orthogonal()
+	if not Geometry2D.is_point_in_polygon(a+longest*.5+n,poly): n = -n
+	var w := longest.normalized()*.055
+	for j in range(1,int(longest.length()/2.9)):
+		var p := a+longest.normalized()*2.9*j+n
+		var q := p+n*5.2
+		if not Geometry2D.is_point_in_polygon(p,poly) or not Geometry2D.is_point_in_polygon(q,poly): continue
+		parking.park(p+n*2.6+longest.normalized()*1.45,n,poly)
+		var mark := PackedVector3Array()
+		for v in [p-w,p+w,q+w,q-w]:
+			mark.append(Vector3(v.x,elevation(v.x,v.y)-.031,v.y))
+		quad(details,mark[0],mark[1],mark[2],mark[3],Color("d7d8c8"))
+
+
+# TIGER crossing just south of Miller Creek. The sign design is illustrative.
+func city_sign():
+	var sign := Node3D.new()
+	tile_root.add_child(sign)
+	sign.position = Vector3(-830.94,elevation(-830.94,435.03),435.03)
+	sign.rotation.y = atan2(-.9069,.4213)
+	for i in 4:
+		var box := BoxMesh.new()
+		var part := MeshInstance3D.new()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("17503e") if i==3 else Color("e3e7da")
+		box.size = [Vector3(.11,3.5,.11),Vector3(.11,3.5,.11),Vector3(4.8,1.85,.12),Vector3(4.68,1.73,.13)][i]
+		part.position = [Vector3(-1.6,1.5,0),Vector3(1.6,1.5,0),Vector3(0,3,.16),Vector3(0,3,.17)][i]
+		part.mesh = box
+		part.material_override = mat
+		sign.add_child(part)
+	for i in 2:
+		var title := Label3D.new()
+		title.text = ["MISSOULA","CITY LIMIT"][i]
+		title.font_size = 72
+		title.pixel_size = [.011,.006][i]
+		title.position = Vector3(0,3.27-i*.7,.25)
+		title.outline_size = 0
+		sign.add_child(title)

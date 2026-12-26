@@ -1,0 +1,1084 @@
+extends Node3D
+
+# Road cross-sections use the same right-hand lane order as the packer.
+# Each surface batch shares UVs in world metres, including across junctions.
+const ROAD := Color("55585d")
+const IVORY := Color("f4f2df")
+const YELLOW := Color("f8bf3c")
+const WALK := Color("c2bdb3")
+const STEEL := Color("696e72")
+const BLACK := Color("252933")
+const LIGHTS := ["red", "yellow", "green"]
+const LENS := [Color("ff2724"), Color("ffb30a"), Color("0aff85")]
+const STEP := 2.4
+const GRID := 24.0
+var elapsed := 0.0
+var terrain: Callable
+var asphalt := SurfaceTool.new()
+var paint := SurfaceTool.new()
+var walks := SurfaceTool.new()
+var grid := {}
+var bulbs := {}
+var current := {}
+var approaches := []
+var by_id := {}
+var ends := {}
+var pavement: Array[ShaderMaterial] = []
+var fixtures := SurfaceTool.new()
+var light_sites := PackedVector2Array()
+var lane_uv := Vector2(-1,-1)
+var walk_uv := Vector2.ZERO
+var shoulder_uv := Vector2.ZERO
+var sign_sites: Array[Vector2] = []
+var batch := 0
+
+# A way has one stable owner, with a reference in each cell along its path.
+# This keeps roads crossing cell boundaries continuous without duplicate bodies.
+const BLOCK := 260.0
+const PREFETCH := 1360.0
+const KEEP := 1820.0
+var blocks := {}
+var references := {}
+var signal_blocks := {}
+var sign_blocks := {}
+var hubs := {}
+var turns := {}
+var merges := {}
+var approaches_map := []
+var pending: Array[Vector2i] = []
+var loaded := {}
+var active_cells := {}
+var evictions := 0
+var active_road := ""
+var elevated := {}
+var approaches_90 := {}
+var barriers := PackedVector3Array()
+var loading := false
+var loading_key := Vector2i.ZERO
+var way_cursor := 0
+var signal_cursor := 0
+var last_focus := Vector2(INF,INF)
+var members := {}
+
+func _block(p: Vector2) -> Vector2i:
+	return Vector2i((p/BLOCK).floor())
+
+func _queue_road(r: Dictionary) -> void:
+	var owner := _block(_v(r.points[0]))
+	if not blocks.has(owner): blocks[owner] = []
+	blocks[owner].append(r)
+	var last := owner
+	for i in range(1,r.points.size()):
+		var a := _v(r.points[i-1])
+		var b := _v(r.points[i])
+		var n := maxi(1,ceili(a.distance_to(b)/(BLOCK*0.5)))
+		for j in range(1,n+1):
+			var key := _block(a.lerp(b,float(j)/n))
+			if key == last: continue
+			if key != owner:
+				if not references.has(key): references[key] = {}
+				references[key][owner] = true
+			last = key
+
+func _attach(node: Node3D) -> void:
+	members.nodes.append(node)
+	add_child(node)
+
+func _begin(key: Vector2i) -> void:
+	loading = true
+	loading_key = key
+	way_cursor = 0
+	signal_cursor = 0
+	members = {"nodes":[],"lights":[],"lamps":[]}
+
+func _load(key: Vector2i, deadline := 0) -> void:
+	if not loading: _begin(key)
+	assert(key == loading_key)
+	var ways: Array = blocks.get(key,[])
+	while way_cursor < ways.size():
+		var r: Dictionary = ways[way_cursor]
+		if not _road(r,deadline): return
+		way_cursor += 1
+		if deadline and Time.get_ticks_usec() >= deadline: return
+	var junctions: Array = signal_blocks.get(key,[])
+	while signal_cursor < junctions.size():
+		_neighborhood_signal(junctions[signal_cursor])
+		signal_cursor += 1
+		if deadline and Time.get_ticks_usec() >= deadline: return
+	if key == Vector2i.ZERO:
+		for r in approaches_map: _approach(r,_v(r.points[-1]).length()<0.5)
+	if key == _block(Vector2(-4.3,-196.47)): _bitterroot_crossing()
+	for item in sign_blocks.get(key,[]):
+		if item.size()==3: _limit_sign(_frame(item[0],item[1]),item[2])
+		else: _render_sign(item[0],item[1],item[2],item[3])
+	_turn_pavement(key)
+	_finish_fixtures()
+	_finish_batch()
+	if members.lamps:
+		current.clear()
+		_refresh()
+	for r in ways: loaded[r.id] = key
+	active_cells[key] = members
+	members = {}
+	loading = false
+
+func _evict(key: Vector2i) -> void:
+	var cell: Dictionary = active_cells[key]
+	for r in blocks.get(key,[]): loaded.erase(r.id)
+	for p in cell.lights:
+		var index := light_sites.find(p)
+		if index >= 0: light_sites.remove_at(index)
+	for pair in cell.lamps: bulbs[pair[0]].erase(pair[1])
+	for node in cell.nodes:
+		remove_child(node)
+		node.queue_free()
+	if key == Vector2i.ZERO: approaches.clear()
+	active_cells.erase(key)
+	evictions += 1
+
+func _distances(pos: Vector2, radius: float) -> Dictionary:
+	var distances := {}
+	var center := _block(pos)
+	var cells := ceili(radius/BLOCK)
+	for x in range(center.x-cells,center.x+cells+1):
+		for z in range(center.y-cells,center.y+cells+1):
+			var key := Vector2i(x,z)
+			var distance := (Vector2(key)*BLOCK+Vector2.ONE*BLOCK*0.5).distance_to(pos)
+			if distance > radius: continue
+			if blocks.has(key) or signal_blocks.has(key) or sign_blocks.has(key) or merges.has(key) or turns.has(key):
+				distances[key] = minf(distance,distances.get(key,INF))
+			for owner in references.get(key,{}):
+				distances[owner] = minf(distance,distances.get(owner,INF))
+	return distances
+
+func _trim(distances: Dictionary) -> void:
+	for key in active_cells.keys():
+		if not distances.has(key): _evict(key)
+
+func evict_far(pos: Vector2, radius: float) -> void:
+	# Avoid dropping collision directly beneath the vehicle under pressure.
+	var keep := _distances(pos,maxf(440,radius))
+	if loading and not keep.has(loading_key): _load(loading_key)
+	_trim(keep)
+	for i in range(pending.size()-1,-1,-1):
+		if not keep.has(pending[i]): pending.remove_at(i)
+
+func update_focus(pos: Vector2) -> void:
+	var teleport := last_focus.distance_squared_to(pos)>140.0*140.0
+	last_focus = pos
+	pending.clear()
+	var distances := _distances(pos,KEEP)
+	if loading and (teleport or not distances.has(loading_key)): _load(loading_key)
+	_trim(distances)
+	var urgent := 545.0 if teleport else 330.0
+	for key in distances:
+		if active_cells.has(key): continue
+		if distances[key] < urgent:
+			if loading: _load(loading_key)
+			if not active_cells.has(key): _load(key)
+		elif distances[key] < PREFETCH and not (loading and loading_key == key):
+			pending.append(key)
+	pending.sort_custom(func(a,b): return distances[a]>distances[b])
+
+func _process(_delta: float) -> void:
+	if not loading and pending.is_empty(): return
+	var deadline := Time.get_ticks_usec()+1450
+	while (loading or pending) and Time.get_ticks_usec() < deadline:
+		var key: Vector2i = loading_key if loading else pending.pop_back()
+		if not active_cells.has(key): _load(key,deadline)
+
+func _profile(r: Dictionary) -> void:
+	if not r.tags.has("bridge") or r.tags.bridge=="no": return
+	var a := _v(r.points[0])
+	var b := _v(r.points[-1])
+	var span := a.distance_to(b)
+	if span<20.0: return
+	var freeway: bool = r.tags.highway in ["motorway","motorway_link"]
+	elevated[r.id] = [a,b,span,freeway]
+	if not freeway: return
+	# Extend the elevated road onto incident ramps and carriageways, but
+	# never raise an unrelated crossing just because it is close in plan.
+	for k in [0,-1]:
+		var endpoint := _v(r.points[k])
+		var todo := [r.nodes[k]]
+		var seen := {r.id:true}
+		while todo:
+			for link in ends.get(todo.pop_back(),[]):
+				if seen.has(link.id): continue
+				seen[link.id] = true
+				var adjacent: Dictionary = by_id[link.id]
+				if not adjacent.tags.highway in ["motorway","motorway_link"]: continue
+				if not approaches_90.has(link.id): approaches_90[link.id] = []
+				approaches_90[link.id].append(endpoint)
+				for side in [0,-1]:
+					if _v(adjacent.points[side]).distance_to(endpoint)<145:
+						todo.append(adjacent.nodes[side])
+
+func deck_height(p: Vector2, id: String) -> float:
+	var ground: float = terrain.call(p.x,p.y)
+	if elevated.has(id):
+		var profile: Array = elevated[id]
+		if profile[3]: return ground+5.65
+		var a: Vector2 = profile[0]
+		var b: Vector2 = profile[1]
+		var t := clampf((p-a).dot(b-a)/a.distance_squared_to(b),0,1)
+		# Keep both abutments flush and blend towards a level central deck.
+		var chord := lerpf(terrain.call(a.x,a.y),terrain.call(b.x,b.y),t)
+		var lift := minf(4.0,profile[2]*0.013)
+		var crest := sin(PI*t)
+		return ground+maxf(0.0,chord+lift-ground)*crest*crest
+	if approaches_90.has(id):
+		var raise_by := 0.0
+		for endpoint in approaches_90[id]:
+			raise_by = maxf(raise_by,5.65*(1.0-smoothstep(5,135,p.distance_to(endpoint))))
+		return ground+raise_by
+	return ground
+
+func _railing(a: Vector2,b: Vector2,n: Vector2,m: Vector2,w: float,has_walk: bool,station: float) -> void:
+	var width := w+(1.68 if has_walk else 0.0)
+	var p := _xyz(a+n*width)
+	var q := _xyz(b+m*width)
+	var up := Vector3.UP
+	var steel := Color("394f50")
+	var slab := Color("a69d90")
+	_face(p-up*0.7,q-up*0.7,q+up*0.24,p+up*0.24,slab)
+	barriers.append_array(PackedVector3Array([p,q,q+up*1.22,q+up*1.22,p+up*1.22,p]))
+	_shaft(p+up*1.22,q+up*1.22,0.067,0.067,steel)
+	_shaft(p+up*0.49,q+up*0.49,0.042,0.042,steel)
+	_shaft(p,p+up*1.22,0.065,0.065,steel)
+	if has_walk:
+		for index in range(1,6):
+			var s := p.lerp(q,index/6.0)
+			_face(s+up*.30,s+up*1.22,s+up*1.22+q.direction_to(p)*.029,s+up*.30+q.direction_to(p)*.029,steel)
+		if floori(station/32)!=floori((station+p.distance_to(q))/32):
+			_shaft(p,p+up*4.9,0.105,0.065,steel)
+			_shaft(p+up*4.9,p+up*5.35,0.17,0.24,Color("fff2bc"))
+			_shaft(p+up*5.35,p+up*5.55,0.32,0.04,steel)
+
+func signal_state(seconds: float, brooks: bool) -> String:
+	# Approximate fixed phases. Two seconds all-red between conflicting greens.
+	var t := fposmod(seconds + (0.0 if brooks else 25.0), 50.0)
+	return "green" if t < 20.0 else ("yellow" if t < 23.0 else "red")
+
+func _physics_process(delta: float) -> void:
+	elapsed += delta
+	_refresh()
+
+func _refresh() -> void:
+	for group in bulbs:
+		var state := signal_state(elapsed, group)
+		if current.get(group) == state:
+			continue
+		current[group] = state
+		for lamp in bulbs[group]:
+			lamp.visible = lamp.name == state
+
+func _v(p: Array) -> Vector2:
+	return Vector2(p[0], p[1])
+
+func _xyz(p: Vector2, lift := 0.0) -> Vector3:
+	return Vector3(p.x, deck_height(p,active_road) + lift, p.y)
+
+func _cell(p: Vector2) -> Vector2i:
+	return Vector2i((p / GRID).floor())
+
+func _index(a: Vector2, b: Vector2, radius: float, id: String) -> void:
+	var start := _cell(a.min(b) - Vector2.ONE * (radius + 2.0))
+	var end := _cell(a.max(b) + Vector2.ONE * (radius + 2.0))
+	for x in range(start.x, end.x + 1):
+		for y in range(start.y, end.y + 1):
+			var key := Vector2i(x, y)
+			if not grid.has(key):
+				grid[key] = []
+			grid[key].append([a, b, radius, id])
+
+func _occupied(p: Vector2, id: String, gap := 0.5, lane_paint := false) -> bool:
+	for s in grid.get(_cell(p), []):
+		if s[3] == id: continue
+		if lane_paint and by_id[s[3]].tags.highway in ["service","trunk_link","primary_link","secondary_link"]:
+			continue
+		if not id.is_empty() and not by_id[id].name.is_empty() and by_id[id].name == by_id[s[3]].name:
+			continue
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])) < s[2] + gap:
+			return true
+	return false
+
+func _pavement_materials() -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = 4733
+	noise.frequency = 0.13
+	noise.fractal_octaves = 5
+	var image := noise.get_seamless_image(512,512)
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	for i in 3:
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://pavement.gdshader")
+		mat.set_shader_parameter("aggregate",texture)
+		mat.set_shader_parameter("layer",i)
+		pavement.append(mat)
+
+func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
+	var height := 0.0
+	if st == paint:
+		height = 0.026
+	elif st == walks:
+		height = 0.085
+	st.set_color(color)
+	var corner := 0
+	for p in [a,b,c,c,d,a]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(p)
+		if st == asphalt:
+			st.set_uv2(Vector2(lane_uv.x if corner in [0,1,5] else lane_uv.y,shoulder_uv.x if corner in [0,4,5] else shoulder_uv.y))
+		elif st == walks:
+			st.set_uv2(Vector2(0 if corner in [0,1,5] else 1,walk_uv.x if corner in [0,4,5] else walk_uv.y))
+		corner += 1
+		st.add_vertex(_xyz(p,height))
+
+func _stripe(a: Vector2, b: Vector2, width: float, c := IVORY) -> void:
+	var side := (b-a).normalized().orthogonal() * width * 0.5
+	_quad(paint, a+side, b+side, b-side, a-side, c)
+
+func _finish(st: SurfaceTool, label: String, physical := false, global_batch := false) -> void:
+	var arrays := st.commit_to_arrays()
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null: return
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var node := MeshInstance3D.new()
+	node.name = label if batch==0 else "%s_%d" % [label,batch]
+	# Culling is measured from the AABB center, including long rural OSM ways.
+	var radius := mesh.get_aabb().size.length()*0.5
+	node.visibility_range_end = maxf(radius+380.0,1200.0 if st == paint else 3500.0)
+	node.visibility_range_end_margin = 60
+	if global_batch: node.visibility_range_end = 0
+	node.mesh = mesh
+	node.material_override = pavement[0 if st==asphalt else (1 if st==paint else 2)]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_attach(node)
+	if physical:
+		var body := StaticBody3D.new()
+		body.set_meta("surface", "asphalt")
+		var shape := CollisionShape3D.new()
+		var tri := ConcavePolygonShape3D.new()
+		var faces: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if st == asphalt:
+			# At 12 km the float32 world grid is about one millimetre. A tiny
+			# coplanar overlap keeps rays from leaking between neighboring faces.
+			for i in range(0,faces.size(),3):
+				var mid := (faces[i]+faces[i+1]+faces[i+2])/3
+				for k in range(i,i+3):
+					faces[k] += (faces[k]-mid)*0.008
+		tri.set_faces(faces)
+		tri.backface_collision = true
+		shape.shape = tri
+		body.add_child(shape)
+		_attach(body)
+
+func _finish_batch() -> void:
+	_finish(asphalt,"Roads",true)
+	_finish(walks,"Sidewalks",true)
+	_finish(paint,"LanePaint")
+	batch += 1
+	for st in [asphalt,walks,paint]:
+		st.clear()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+# A motorway way may span kilometres. Resume at the next cross section,
+# retaining dash phase and the exact miter coordinates at each junction.
+var section := 1
+var interval := 0
+var phase_metres := 0.0
+var cached_points := PackedVector2Array()
+var cached_offsets := PackedVector2Array()
+
+func _road(r: Dictionary, deadline := 0) -> bool:
+	var freeway: bool = r.tags.highway in ["motorway","motorway_link"]
+	var bridge := elevated.has(r.id)
+	active_road = r.id if bridge or approaches_90.has(r.id) else ""
+	var downtown := _v(r.points[0]).distance_to(Vector2(3380,-3840))<720
+	var half := float(r.width) / 2.0
+	var lanes := int(r.lanes)
+	var sidewalk: bool = r.tags.highway in ["trunk","primary","secondary","tertiary","residential"] and r.tags.get("sidewalk") != "no"
+	var divided: bool = r.tags.highway in ["trunk","primary","motorway"] and lanes >= 2 and (int(r.backward)==0 or int(r.forward)==0)
+	var major := lanes >= 3 or divided
+	var highway: bool = r.tags.highway in ["trunk","primary"]
+	var has_shoulder: bool = divided or freeway or (highway and r.tags.get("shoulder")=="yes")
+	var corridor: bool = freeway or highway and ("US 93" in r.tags.get("ref","") or "US 12" in r.tags.get("ref",""))
+	if bridge and not freeway: sidewalk = true
+	var dash := phase_metres
+	var points := cached_points
+	var offsets := cached_offsets
+	if points.is_empty():
+		for point in r.points:
+			var p := _v(point)
+			if points.is_empty() or points[-1].distance_to(p) > 0.01:
+				points.append(p)
+		for i in points.size():
+			var incoming := (points[i] - points[maxi(i-1,0)]).normalized()
+			var outgoing := (points[mini(i+1,points.size()-1)] - points[i]).normalized()
+			# Use the same cut at shared OSM way endpoints, including changes
+			# in lane count. Otherwise even a small bend leaves triangular gaps.
+			if i == 0 or i == points.size()-1:
+				var at_start := i == 0
+				var node: String = r.nodes[0 if at_start else -1]
+				var tangent := outgoing if at_start else incoming
+				for other in ends.get(node,[]):
+					if other.id == r.id or other.name != r.name and not (other.highway and highway): continue
+					var axis: Vector2 = other.direction
+					if absf(axis.dot(tangent)) < .94: continue
+					if axis.dot(tangent)<0: axis = -axis
+					if at_start: incoming = axis
+					else: outgoing = axis
+					break
+			var mid := (incoming + outgoing).normalized()
+			offsets.append(-mid.orthogonal() / maxf(0.7,mid.dot(incoming if i else outgoing)))
+	for i in range(section,points.size()):
+		var start := points[i-1]
+		var end := points[i]
+		var length := start.distance_to(end)
+		var count := ceili(length / STEP)
+		for j in range(interval if i==section else 0,count):
+			if deadline and Time.get_ticks_usec()>=deadline:
+				section = i
+				interval = j
+				phase_metres = dash
+				cached_points = points
+				cached_offsets = offsets
+				active_road = ""
+				return false
+			var t := float(j)/count
+			var u := float(j+1)/count
+			var a := start.lerp(end,t)
+			var b := start.lerp(end,u)
+			var n := offsets[i-1].lerp(offsets[i],t)
+			var m := offsets[i-1].lerp(offsets[i],u)
+			# North Higgins splits into two one-way approaches by the depot.
+			# Match the five-lane seam, then converge to the mapped loop
+			# width at the first Alder junction instead of leaving a dirt wedge.
+			var depot: bool = r.id=="1246763545" and i==1
+			if depot:
+				var seam := offsets[0]*5.
+				n = seam.lerp(offsets[1],t)
+				m = seam.lerp(offsets[1],u)
+			# Beartracks has a center buffer, with one through lane each way
+			# continuing onto narrower two-lane approaches. Taper the buffer.
+			var taper_a := 1.0
+			var taper_b := 1.0
+			if r.get("buffer",false):
+				taper_a = smoothstep(0,38,minf(a.distance_to(points[0]),a.distance_to(points[-1])))
+				taper_b = smoothstep(0,38,minf(b.distance_to(points[0]),b.distance_to(points[-1])))
+				n *= (2.0+taper_a)/3.0
+				m *= (2.0+taper_b)/3.0
+			# Jolt quantizes triangle coordinates. Overlap split way ends
+			# by a centimeter to keep wheel rays on asphalt at width changes.
+			var pad := (end-start).normalized()*.025
+			var lo := a-pad if i==1 and j==0 else a
+			var hi := b+pad if i==points.size()-1 and j==count-1 else b
+			var center := (a+b)*0.5
+			# Narrow strips limit interpolation error on changes of grade.
+			var parts := ceili(half*2.0/3.5) if center.length()>700 else 1
+			if depot: parts = 5
+			for strip in parts:
+				var left := half*(2.0*strip/parts-1.0)
+				var right := half*(2.0*(strip+1)/parts-1.0)
+				if major and center.length() > 21.0:
+					lane_uv = Vector2((left+half)*lanes/(2*half),(right+half)*lanes/(2*half))
+				_quad(asphalt,lo+n*left,hi+m*left,hi+m*right,lo+n*right,ROAD)
+			lane_uv = Vector2(-1,-1)
+			var central := center.length()
+			if bridge:
+				var reach := half+(1.75 if sidewalk else (1.2 if has_shoulder else 0.0))
+				_face(_xyz(a-n*reach,-0.64),_xyz(a+n*reach,-0.64),_xyz(b+m*reach,-0.64),_xyz(b-m*reach,-0.64),Color("818580"))
+				if not freeway and floori(dash/38.0)!=floori((dash+length/count)/38.0) and not _occupied(a,r.id,2.0):
+					var foot := Vector3(a.x,terrain.call(a.x,a.y),a.y)
+					var pier := _xyz(a,-0.55)
+					if pier.y>foot.y+0.35:
+						_shaft(foot,pier,0.92,0.98,Color("998d80"))
+						var axis := Vector3(n.x,0,n.y)
+						_shaft(pier-axis*half,pier+axis*half,0.50,0.50,Color("999486"))
+			# Use recorded shoulders where tagged. Divided sections use a
+			# conservative inferred shoulder where the lane map is incomplete.
+			if has_shoulder and central > 850.0:
+				lane_uv = Vector2(-2,-3)
+				shoulder_uv = Vector2(dash,dash+length/count)
+				for side in [-1.0,1.0]:
+					var w: float = side*half
+					var shoulder: float = side*(half+1.2)
+					_quad(asphalt,lo+n*w,hi+m*w,hi+m*shoulder,lo+n*shoulder,ROAD)
+				lane_uv = Vector2(-1,-1)
+				shoulder_uv = Vector2.ZERO
+				if dash > 0.0 and floori(dash/48)!=floori((dash+length/count)/48):
+					for k in [1,-1]:
+						var post: Vector2 = center+n*(half+1.92)*k
+						if not _occupied(post,"",1.7):
+							_delineator(post,(b-a).normalized(),divided and k<0)
+			var cross := not freeway and not bridge and (central < 21.0 or _occupied(center,r.id,0.5,true))
+			if not cross and (major or corridor or r.tags.highway in ["secondary","primary","tertiary"]):
+				for line in range(1,lanes):
+					var offset := (float(line)/lanes*2-1)*half
+					var yellow: bool = int(r.backward)>0 and int(r.forward)>0 and line in [int(r.backward),lanes-int(r.forward)]
+					if yellow:
+						if line == 2 and maxf(taper_a,taper_b) < 0.05: continue
+						for k in [-0.13,0.13]:
+							_stripe(a+n*(offset*taper_a+k),b+m*(offset*taper_b+k),0.115,YELLOW)
+					elif fposmod(dash,9.0)<3.5 or central < 54.0:
+						_stripe(a+n*offset,b+m*offset,0.14)
+			if center.length()>20.0:
+				for sign_value in [-1,1]:
+					var outside: Vector2 = center + (n+m)*0.5*sign_value*(half+0.55)
+					if not bridge and not freeway and _occupied(outside,r.id): continue
+					var side_a: Vector2 = n*sign_value
+					var side_b: Vector2 = m*sign_value
+					if (major or corridor or r.tags.highway.ends_with("_link")) and not cross:
+						_stripe(a+side_a*(half-0.23),b+side_b*(half-0.23),0.13,YELLOW if divided and sign_value < 0 else IVORY)
+					if bridge:
+						_railing(a,b,side_a,side_b,half+(1.2 if has_shoulder and not sidewalk else 0.0),sidewalk,dash)
+					if sidewalk and central > 27.0 and center.distance_to(Vector2(-3259,8869)) > 26 and (bridge or downtown or not highway or central<800 or r.tags.has("sidewalk") and r.tags.sidewalk != "no"):
+						if depot:
+							var curb_a := a+side_a*half
+							var curb_b := b+side_b*half
+							_curb(curb_a,curb_b,side_a.normalized(),side_b.normalized(),0,dash,length/count)
+							walk_uv = Vector2(dash,dash+length/count)
+							_quad(walks,curb_a,curb_b,curb_b+side_b.normalized()*1.75,curb_a+side_a.normalized()*1.75,WALK)
+							continue
+						if central < 450.0 or downtown and not bridge:
+							_curb(a,b,side_a,side_b,half,dash,length/count)
+							var shift := 0.0 if sign_value > 0 else 20.0
+							if major and central>43.0 and floori((dash+shift)/40.0)!=floori((dash+shift+length/count)/40.0):
+								_streetlight(center+side_a*(half+1.45),side_a)
+						walk_uv = Vector2(dash,dash+length/count)
+						_quad(walks,a+side_a*half,b+side_b*half,b+side_b*(half+1.75),a+side_a*(half+1.75),WALK)
+			dash += length/count
+	active_road = ""
+	section = 1
+	interval = 0
+	phase_metres = 0
+	cached_points = PackedVector2Array()
+	cached_offsets = PackedVector2Array()
+	return true
+
+# Small detail meshes share a single vertex-colored batch. Collidable streetlight
+# shafts use simple cylinders, leaving the original road/sidewalk cuts intact.
+func _face(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color) -> void:
+	fixtures.set_color(tint)
+	var normal := (d-a).cross(b-a).normalized()
+	for p in [a,b,c,c,d,a]:
+		fixtures.set_normal(normal)
+		fixtures.add_vertex(p)
+
+func _shaft(a: Vector3,b: Vector3,w: float,end_w: float,color: Color) -> void:
+	var axis := a.direction_to(b)
+	var radial := axis.cross(Vector3.UP if absf(axis.y)<0.92 else Vector3.BACK).normalized()
+	for j in 8:
+		var r := radial.rotated(axis,TAU*j/8)
+		var s := radial.rotated(axis,TAU*(j+1)/8)
+		_face(a+r*w,b+r*end_w,b+s*end_w,a+s*w,color)
+
+func _streetlight(site: Vector2,outside: Vector2) -> void:
+	for other in light_sites:
+		if site.distance_squared_to(other)<32.0*32.0: return
+	if _occupied(site,"",0.84): return
+	light_sites.append(site)
+	members.lights.append(site)
+	var base := _xyz(site)
+	var inward := -Vector3(outside.x,0,outside.y).normalized()
+	var up := Vector3.UP
+	var crown := base + up*9.7
+	_shaft(base,base+up*0.26,0.29,0.26,Color("8b8781"))
+	_shaft(base+up*0.26,base+up*0.58,0.235,0.18,Color("464d50"))
+	_shaft(base+up*0.58,crown,0.15,0.072,Color("808586"))
+	var elbow := crown+inward*0.93+up*0.71
+	var tip := crown+inward*2.65+up*0.84
+	_shaft(crown,elbow,0.077,0.07,STEEL)
+	_shaft(elbow,tip,0.07,0.062,STEEL)
+	_shaft(crown-up*0.93,elbow,0.034,0.034,STEEL)
+	_shaft(tip,tip+inward*0.79,0.16,0.22,Color("595f64"))
+	var edge := inward.cross(up)*0.16
+	var lens := tip+inward*0.43-up*0.20
+	var reach := inward*0.35
+	_face(lens-edge-reach,lens+edge-reach,lens+edge+reach,lens-edge+reach,Color("dfdfce"))
+	var body := StaticBody3D.new()
+	body.name = "Streetlight"
+	var collision := CollisionShape3D.new()
+	var shaft := CylinderShape3D.new()
+	shaft.height = 9.7
+	shaft.radius = 0.15
+	collision.shape = shaft
+	body.add_child(collision)
+	body.position = base+up*4.85
+	_attach(body)
+
+func _curb(a: Vector2,b: Vector2,n: Vector2,m: Vector2,offset: float,start: float,length: float) -> void:
+	var inner_a := _xyz(a+n*offset,0.084)
+	var inner_b := _xyz(b+m*offset,0.084)
+	var bottom := Vector3.DOWN*0.175
+	_face(inner_a,inner_b,inner_b+bottom,inner_a+bottom,Color("787675"))
+	var outer_a := _xyz(a+n*(offset+1.75),0.084)
+	var outer_b := _xyz(b+m*(offset+1.75),0.084)
+	_face(outer_b,outer_a,outer_a+bottom,outer_b+bottom,Color("777572"))
+	var lip_a := _xyz(a+n*(offset-0.11),0.004)
+	var lip_b := _xyz(b+m*(offset-0.11),0.004)
+	_face(inner_a,inner_b,lip_b,lip_a,Color("a59f97"))
+	if floori(start/37.0)!=floori((start+length)/37.0) and length>1.1:
+		var center := (lip_a+lip_b)*0.5+Vector3.UP*0.006
+		var right := Vector3(n.x,0,n.y)*0.11
+		var along := lip_a.direction_to(lip_b)
+		_face(center-along*0.46-right,center+along*0.46-right,center+along*0.46,center-along*0.46,BLACK)
+		for i in 10:
+			var p := center+along*(i*0.09-0.41)+Vector3.UP*0.005
+			_face(p-right,p+along*0.026-right,p+along*0.026,p,STEEL)
+
+# OSM 810897580 spans Reserve diagonally. DJ&A lists a 190 ft steel arch
+# and 707 ft including approaches. Elevation, finish and rail details inferred.
+# https://www.djanda.com/project/south-reserve-pedestrian-crossing/
+func _bitterroot_crossing() -> void:
+	var center := Vector2(-4.3,-196.47)
+	var east := Vector2(54.4,-29.64).normalized()
+	var right := -east.orthogonal()
+	var across := Vector3(right.x,0,right.y)
+	var up := Vector3.UP
+	var girder := Color("734b38")
+	var steel := Color("774735")
+	var rail := Color("4a4140")
+	var slab := Color("bcb5a4")
+	var deck := PackedVector3Array()
+	var deck_faces := PackedVector3Array()
+	for i in range(-54,55):
+		var station := i * 2.0
+		var rise := 7.45 * (1.0-smoothstep(31,108,absf(station)))
+		var p := _xyz(center+east*station, rise+0.05)
+		deck.append(p)
+		if i == -54: continue
+		var q := deck[-2]
+		var edge := across*2.05
+		_face(q-edge,p-edge,p+edge,q+edge,slab)
+		deck_faces.append_array(PackedVector3Array([q-edge,p-edge,p+edge,p+edge,q+edge,q-edge]))
+		_face(q-edge-up*0.32,q+edge-up*0.32,p+edge-up*0.32,p-edge-up*0.32,STEEL)
+		for k in [-1.0,1.0]:
+			var outer: Vector3 = edge*k
+			var a := q+outer
+			var b := p+outer
+			_face(a,b,b-up*0.47,a-up*0.47,girder)
+			_face(a-up*0.035,b-up*0.035,b+up*0.1,a+up*0.1,slab)
+			_shaft(a,a+up*1.4,0.046,0.046,rail)
+			_shaft(a+up*1.4,b+up*1.4,0.065,0.065,rail)
+			for h in [0.44,0.94]:
+				var shift: Vector3 = up*h
+				_shaft(a+shift,b+shift,0.022,0.022,rail)
+		if i%2 == 0 and abs(i)<17:
+			_shaft(p-edge-up*0.49,p+edge-up*0.49,0.17,0.17,girder)
+	var bridge := StaticBody3D.new()
+	bridge.name = "BitterrootTrailBridge"
+	var collision := CollisionShape3D.new()
+	var surface := ConcavePolygonShape3D.new()
+	surface.set_faces(deck_faces)
+	surface.backface_collision = true
+	collision.shape = surface
+	bridge.add_child(collision)
+	_attach(bridge)
+	# A pair of tied arches and closely spaced hangers.
+	for k in [-1.0,1.0]:
+		var last := Vector3.ZERO
+		for i in 41:
+			var u := float(i)/40
+			var base: Vector3 = _xyz(center+east*(u*58-29),7.40) + across*k*2.38
+			var top: Vector3 = base+up*(u*(1-u)*49.6-7.15)
+			if i:
+				_shaft(last,top,0.35,0.35,steel)
+			if i%2 == 0 and i>0 and i<40:
+				_shaft(base,top,0.092,0.092,rail)
+				_shaft(base,base-across*k*0.48,0.13,0.13,girder)
+				if i>=12 and i<=28:
+					var near := base+up*3.65
+					var far: Vector3 = near-across*k*4.76
+					_shaft(near,top,0.115,0.115,steel)
+					if k>0:
+						_shaft(near,far,0.105,0.105,steel)
+					if i>12:
+						var back := Vector3(east.x,0,east.y)*2.90
+						_shaft(near,far-back,0.055,0.055,steel)
+						_shaft(base,near-back,0.082,0.082,girder)
+						if k>0:
+							_face(near,far,far-back,near-back,Color("b4ac99"))
+			last = top
+	for station in [-69,-49,-29,29,49,69]:
+		var site: Vector2 = center+east*station
+		var height := 7.45 * (1.0-smoothstep(31,108,absf(station)))
+		if _occupied(site,"",1.1): continue
+		var p := _xyz(site)
+		_shaft(p-up*0.2,p+up*(height-0.42),0.77,0.77,slab)
+		_shaft(p+up*(height-0.78)-across*2.42,p+up*(height-0.78)+across*2.42,0.45,0.45,slab)
+		var pier := StaticBody3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = 0.77
+		shape.height = height
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		pier.position = p+up*height*0.5
+		pier.name = "TrailPier"
+		pier.add_child(col)
+		_attach(pier)
+
+func _finish_fixtures() -> void:
+	if not barriers.is_empty():
+		var wall := StaticBody3D.new()
+		wall.name = "Guardrails_%d" % batch
+		var collision := CollisionShape3D.new()
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(barriers)
+		shape.backface_collision = true
+		barriers.clear()
+		collision.shape = shape
+		wall.add_child(collision)
+		_attach(wall)
+	var arrays := fixtures.commit_to_arrays()
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null: return
+	var visual := MeshInstance3D.new()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.79
+	visual.name = "CurbAndLighting_%d" % batch
+	visual.mesh = mesh
+	visual.material_override = mat
+	visual.visibility_range_end = maxf(1400,mesh.get_aabb().size.length()*0.5+240)
+	_attach(visual)
+	fixtures.clear()
+	fixtures.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+func _delineator(at: Vector2, forward: Vector2, amber: bool) -> void:
+	var base := _xyz(at,-0.12)
+	var up := Vector3.UP
+	var side := Vector3(-forward.y,0,forward.x)*0.057
+	_face(base-side,base+side,base+side+up,base-side+up,Color("e4e1cf"))
+	_face(base-side+up,base+side+up,base+side+up*1.23,base-side+up*1.23,BLACK)
+	var mid := base+up*1.13
+	_shaft(mid-up*0.055,mid+up*0.055,0.043,0.043,YELLOW if amber else IVORY)
+
+func _direction_sign(id: String, distance: float, reverse: bool, lines: Array) -> void:
+	if not by_id.has(id): return
+	var road: Dictionary = by_id[id]
+	var path := Curve2D.new()
+	var pts: Array = road.points.duplicate()
+	if reverse: pts.reverse()
+	for p in pts: path.add_point(_v(p))
+	for trial in range(0,90,3):
+		var station := distance+trial if distance>0 else path.get_baked_length()+distance-trial
+		if station<3.0 or station>path.get_baked_length()-3: continue
+		var forward := path.sample_baked(station-2).direction_to(path.sample_baked(station+2))
+		var right := -forward.orthogonal()
+		var site := path.sample_baked(station)+right*(float(road.width)*0.5+5.5)
+		if _occupied(site,"",3.25): continue
+		var key := _block(site)
+		if not sign_blocks.has(key): sign_blocks[key] = []
+		sign_blocks[key].append([site,forward,id,lines])
+		sign_sites.append(site)
+		return
+
+func _render_sign(site: Vector2,forward: Vector2,id: String,lines: Array) -> void:
+	var frame := _frame(site,forward)
+	frame.name = "Direction_"+id
+	for x in [-1.58,1.58]:
+		_pole(frame,x,3.3,0.14)
+	_panel(frame,Vector3(0,3,0),Vector3(5.80,2.14,0.14),STEEL)
+	_panel(frame,Vector3(0,3,0.08),Vector3(5.75,2.10,0.03),IVORY)
+	_panel(frame,Vector3(0,3,0.11),Vector3(5.63,1.98,0.04),Color("0b5c40"))
+	for i in 2:
+		var y := 3.46-0.92*i
+		_label(frame,Vector3(0.33,y,0.15),lines[i][0],0.0084,Color.WHITE)
+		var arrow := Node3D.new()
+		frame.add_child(arrow)
+		arrow.position = Vector3(-2.2,y,0.16)
+		arrow.rotation.z = float(lines[i][1])*PI/2
+		_panel(arrow,Vector3.ZERO,Vector3(0.1,0.55,0.025),IVORY)
+		for k in [-1,1]:
+			_panel(arrow,Vector3(k*0.10,0.18,0),Vector3(0.1,0.32,0.03),IVORY)
+			arrow.get_child(-1).rotation.z = k*PI/4
+
+func _limit_sign(post: Node3D, speed: String) -> void:
+	_pole(post,0,2.4,0.12)
+	_panel(post,Vector3(0,2.25,0),Vector3(1.0,1.38,0.09),BLACK)
+	_panel(post,Vector3(0,2.25,0.05),Vector3(0.94,1.32,0.03),IVORY)
+	_label(post,Vector3(0,2.59,0.08),"SPEED\nLIMIT",0.0036,BLACK)
+	_label(post,Vector3(0,1.98,0.08),speed.trim_suffix(" mph"),0.009,BLACK)
+
+func _posted_limits() -> void:
+	# Place a sign only on roads where the tag changes from a known speed.
+	for r in by_id.values():
+		var speed: String = r.tags.get("maxspeed","")
+		if not "US 93" in r.tags.get("ref","") or not speed.ends_with(" mph"): continue
+		if r.tags.has("maxspeed:conditional"): continue
+		for direction in [0,-1]:
+			if direction == -1 and not r.backward: continue
+			var different := false
+			for link in ends.get(r.nodes[direction],[]):
+				if link.id == r.id: continue
+				var t: Dictionary = by_id[link.id].tags
+				if "US 93" in t.get("ref","") and t.has("maxspeed") and t.maxspeed != speed:
+					different = true
+			if not different: continue
+			var path := Curve2D.new()
+			for i in r.points.size():
+				path.add_point(_v(r.points[i if direction==0 else -1-i]))
+			for dist in [18.0,27.0,36.0,45.0]:
+				if dist+2 > path.get_baked_length(): break
+				var forward := path.sample_baked(dist-2).direction_to(path.sample_baked(dist+2))
+				var site: Vector2 = path.sample_baked(dist) - forward.orthogonal()*(float(r.width)*0.5+2.8)
+				if _occupied(site,"",2.6): continue
+				if sign_sites.any(func(p): return p.distance_squared_to(site)<24*24): continue
+				var key := _block(site)
+				if not sign_blocks.has(key): sign_blocks[key] = []
+				sign_blocks[key].append([site,forward,speed])
+				sign_sites.append(site)
+				break
+
+func _corridor_signs() -> void:
+	# Direction and route numbers follow OSM connections. Sign layouts and
+	# offsets are simulated. Positive arrow angles turn to the driver's left.
+	_direction_sign("495921975",-50,false,[["US 93 SOUTH",0],["US 12 WEST",-1]])
+	_direction_sign("1293559305",-46,true,[["US 93 NORTH",0],["US 12 WEST",1]])
+	_direction_sign("1379168772",-100,false,[["US 93 NORTH",1],["US 93 SOUTH",-1]])
+	_direction_sign("1379416928",180,false,[["LOLO",0],["US 12 / 93",0]])
+	_direction_sign("1293559298",-210,true,[["MISSOULA",0],["US 93 NORTH",0]])
+
+func _pole_offset(base: Vector2, right: Vector2, half: float) -> float:
+	var offset := half + 1.0
+	while _occupied(base+right*offset,"",0.95) and offset < half+5.0:
+		offset += 0.25
+	return offset
+
+func _pole(frame: Node3D, x: float, height: float, width: float) -> void:
+	var center := Vector3(x,height*0.5,0)
+	var size := Vector3(width,height,width)
+	_panel(frame,center,size,STEEL)
+	var post := StaticBody3D.new()
+	post.name = "Pole"
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	post.position = center
+	post.add_child(collision)
+	frame.add_child(post)
+
+func _panel(parent: Node3D, p: Vector3, size: Vector3, color: Color) -> void:
+	var box := BoxMesh.new()
+	box.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.85
+	box.material = mat
+	var panel := MeshInstance3D.new()
+	panel.mesh = box
+	panel.position = p
+	parent.add_child(panel)
+
+func _label(parent: Node3D, p: Vector3, words: String, pixel: float, tint: Color) -> void:
+	var label := Label3D.new()
+	label.text = words
+	label.font_size = 64
+	label.pixel_size = pixel
+	label.modulate = tint
+	label.outline_size = 0
+	label.double_sided = false
+	label.position = p
+	parent.add_child(label)
+
+func _frame(p: Vector2, forward: Vector2) -> Node3D:
+	var frame := Node3D.new()
+	frame.position = _xyz(p)
+	frame.basis = Basis.looking_at(Vector3(forward.x,0,forward.y))
+	_attach(frame)
+	return frame
+
+func _head(frame: Node3D, x: float, group: bool) -> void:
+	var assembly := Node3D.new()
+	frame.add_child(assembly)
+	assembly.position = Vector3(x,5.95,0.08)
+	_panel(assembly, Vector3.ZERO, Vector3(0.78,1.77,0.30), Color("e0af4a"))
+	_panel(assembly, Vector3(0,0,0.14), Vector3(0.68,1.69,0.08), BLACK)
+	for index in 3:
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.245
+		mesh.bottom_radius = 0.245
+		mesh.height = 0.06
+		var lamp := MeshInstance3D.new()
+		lamp.name = LIGHTS[index]
+		lamp.mesh = mesh
+		lamp.rotation.x = PI/2
+		lamp.position = Vector3(0,0.54*(1-index),0.21)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = LENS[index]
+		mat.emission_enabled = true
+		mat.emission = LENS[index]
+		mat.emission_energy_multiplier = 3.0
+		mesh.material = mat
+		if frame.position.length() < 100.0:
+			var dark := CylinderMesh.new()
+			dark.top_radius = 0.249
+			dark.bottom_radius = 0.249
+			dark.height = 0.032
+			var socket := MeshInstance3D.new()
+			socket.mesh = dark
+			socket.rotation.x = PI/2
+			socket.position = lamp.position - Vector3.BACK*0.016
+			var lens := StandardMaterial3D.new()
+			lens.albedo_color = Color("101619")
+			socket.material_override = lens
+			assembly.add_child(socket)
+			_panel(assembly,lamp.position+Vector3(0,0.25,0.11),Vector3(0.5,0.024,0.28),BLACK)
+		assembly.add_child(lamp)
+		bulbs[group].append(lamp)
+		members.lamps.append([group,lamp])
+
+func _arrow(p: Vector2, f: Vector2, turn: String) -> void:
+	var r := -f.orthogonal()
+	var d := f
+	if turn.contains("left"):
+		d = -r
+	elif turn.contains("right"):
+		d = r
+	var shoulder := p+f*0.65
+	_stripe(p-f*1.75,shoulder,0.32)
+	var tip := shoulder+d*1.20
+	_stripe(shoulder,tip,0.32)
+	var edge := d.orthogonal()*0.56
+	_quad(paint,tip-d*0.88+edge,tip+d*0.07,tip-d*0.88-edge,tip-d*0.66,IVORY)
+
+func _approach(r: Dictionary, is_forward: bool) -> void:
+	var outer := _v(r.points[0] if is_forward else r.points[-1])
+	var f := -outer.normalized()
+	var right := -f.orthogonal()
+	var brooks: bool = "Brooks" in r.name
+	var half := float(r.width)*0.5
+	var width := float(r.width)/float(r.lanes)
+	var inbound := int(r.forward if is_forward else r.backward)
+	var first := half-inbound*width
+	var movements: PackedStringArray = r.tags.get("turn:lanes:forward" if is_forward else "turn:lanes:backward","").split("|")
+	# Crosswalk and stop bar are inferred, spaced beyond the oblique intersection.
+	for i in range(floori(half*2.0)):
+		var center := -f*18.4 + right*(i+0.5-half)
+		_stripe(center-f*1.18,center+f*1.18,0.50)
+	var stop := -f*20.6
+	_stripe(stop+right*(first+0.24),stop+right*(half-0.35),0.43)
+	for i in inbound:
+		var offset := first + width*(i+0.5)
+		_arrow(-f*28.0+right*offset,f,movements[i] if i < movements.size() else "through")
+	# Mount one head per incoming lane on a mast across the junction.
+	var arm := _frame(f*21.0,f)
+	var pole := _pole_offset(f*21.0,right,half)
+	_pole(arm,pole,6.9,0.22)
+	_panel(arm,Vector3((pole+first)*0.5,6.6,0),Vector3(pole-first+0.2,0.20,0.2),STEEL)
+	for i in inbound:
+		_head(arm,first+width*(i+0.5),brooks)
+	var sign := Vector3((first+half)*0.5,7.25,0)
+	_panel(arm,sign,Vector3(6.0,1.12,0.16),STEEL)
+	_panel(arm,sign+Vector3.BACK*0.09,Vector3(5.90,1.02,0.05),Color("126448"))
+	_label(arm,sign+Vector3.BACK*0.14,"S Reserve St" if brooks else "Brooks St",0.012,Color.WHITE)
+	var speed: String = r.tags.get("maxspeed","")
+	if speed.ends_with(" mph"):
+		var post := _frame(-f*68.0+right*_pole_offset(-f*68.0,right,half),f)
+		_limit_sign(post,speed)
+	approaches.append({"id":r.id,"brooks":brooks,"stop":stop,"lanes":inbound})
+
+func _neighborhood_signal(junction: Dictionary) -> void:
+	var origin := _v(junction.point)
+	if origin.length() < 1.0: return
+	for id in junction.roads:
+		var r: Dictionary = by_id[id]
+		var i: int = r.nodes.find(junction.id)
+		if i < 0: continue
+		for step in [-1,1]:
+			var neighbor: int = i + step
+			if neighbor < 0 or neighbor >= r.points.size(): continue
+			var lanes := int(r.forward if step < 0 else r.backward)
+			if lanes <= 0: continue
+			var f := (origin - _v(r.points[neighbor])).normalized()
+			var right := -f.orthogonal()
+			var half := float(r.width)*0.5
+			var base := origin-f*14.0
+			var post := _frame(base,f)
+			var pole := _pole_offset(base,right,half)
+			_pole(post,pole,6.9,0.21)
+			var first: float = half - lanes*float(r.width)/r.lanes
+			_panel(post,Vector3((pole+first)*0.5,6.6,0),Vector3(pole-first+0.2,0.2,0.2),STEEL)
+			_head(post,(half+first)*0.5,absf(f.x) > absf(f.y))
+			if origin.distance_to(Vector2(3380,-3840))<720:
+				# Cross streets are named by the intersecting OSM way.
+				for other in junction.roads:
+					var street: String = by_id[other].name
+					if street.is_empty() or street==r.name or by_id[other].tags.highway=="service": continue
+					var label := street.replace(" Avenue"," Ave").replace(" Street"," St")
+					var sign := Vector3(pole-2.3,7.08,0)
+					_panel(post,sign,Vector3(4.6,0.90,0.13),Color("0b5440"))
+					_label(post,sign+Vector3.BACK*.09,label,minf(.009,.12/label.length()),Color.WHITE)
+					break
+				for stripe in range(floori(half*2)):
+					var at := base+f*1.5+right*(stripe+0.5-half)
+					_stripe(at-f,at+f,.38)
+			var stop := base-f*2.0
+			_stripe(stop+right*(first+0.25),stop+right*(half-0.35),0.43)
+
+func _turn_pavement(key: Vector2i) -> void:
+	for center in merges.get(key,[]):
+		_quad(asphalt,center+Vector2(-4,-4),center+Vector2(4,-4),center+Vector2(4,4),center+Vector2(-4,4),ROAD)
+	for c in turns.get(key,[]):
+		var hub: Vector2 = hubs[c.junction]
+		var prev := Vector2.ZERO
+		for i in c.points.size():
+			var p := _v(c.points[i])
+			var tangent := _v(c.points[mini(i+1,c.points.size()-1)]) - _v(c.points[maxi(i-1,0)])
+			var edge := p-tangent.normalized().orthogonal()*1.85
+			if i > 0:
+				_quad(asphalt,prev,edge,hub.lerp(edge,0.45),hub.lerp(prev,0.45),ROAD)
+			prev = edge
+
+func build(data: Dictionary, height: Callable) -> void:
+	terrain = height
+	_pavement_materials()
+	fixtures.begin(Mesh.PRIMITIVE_TRIANGLES)
+	bulbs = {true:[],false:[]}
+	for st in [asphalt,paint,walks]:
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in data.roads:
+		by_id[r.id] = r
+		for k in [0,-1]:
+			var axis := (_v(r.points[k])-_v(r.points[1 if k==0 else -2])).normalized()
+			if not ends.has(r.nodes[k]): ends[r.nodes[k]] = []
+			ends[r.nodes[k]].append({"id":r.id,"name":r.name,"direction":axis,"highway":r.tags.highway in ["trunk","primary"]})
+		for i in range(1,r.points.size()):
+			_index(_v(r.points[i-1]),_v(r.points[i]),r.width*0.5,r.id)
+		_queue_road(r)
+		if ("Brooks" in r.name or "Reserve" in r.name) and minf(_v(r.points[0]).length(),_v(r.points[-1]).length())<0.5:
+			approaches_map.append(r)
+	for i in range(int(data.get("resident_road_count",0)),data.roads.size()): _profile(data.roads[i])
+	hubs = {data.origin.id:Vector2.ZERO}
+	for junction in data.junctions:
+		var p := _v(junction.point)
+		var key := _block(p)
+		if junction.id == "44806155": hubs[junction.id] = p
+		if junction.signal:
+			if not signal_blocks.has(key): signal_blocks[key] = []
+			signal_blocks[key].append(junction)
+		var branches := 0
+		for link in ends.get(junction.id,[]):
+			if link.highway: branches += 1
+		if branches == 3:
+			if not merges.has(key): merges[key] = []
+			merges[key].append(p)
+	for c in data.connectors:
+		if hubs.has(c.junction) and c.turn == "right":
+			var key := _block(hubs[c.junction])
+			if not turns.has(key): turns[key] = []
+			turns[key].append(c)
+	_corridor_signs()
+	_posted_limits()
+	if data.has("rivers"):
+		var river := preload("res://river.gd").new()
+		river.name = "RiverNetwork"
+		add_child(river)
+		river.build(data.rivers,terrain,pavement[0].get_shader_parameter("aggregate"))
