@@ -120,6 +120,8 @@ Expand tested starts and arbitrary road selection across the three sets, add sav
 
 **M4.4 · [Generated scenery and station access](../reports/generated-scenery.md)**. Place regional vegetation, follow water boundaries and channels, and add drivable parking bays and fuel forecourts using public map data. Preserve road routing and offline trip pins. See [independent review](../reports/review-m44.md).
 
+**M4.5 · [Offline street selection](../reports/street-starts.md)**. Start or set GPS using a named road in any installed region. Exercise street launches, bridge decks and remote starts after a disconnected restart. Verify the [coverage inventory](../reports/coverage-inventory.md) against the compiled tiles. Track connectivity gaps and fuel access separately. See [independent review](../reports/review-m45.md).
+
 **Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road

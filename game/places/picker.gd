@@ -2,6 +2,7 @@ extends Control
 
 signal edited
 signal chosen(place:Dictionary)
+const Streets = preload("res://places/streets.gd")
 const Geo = preload("res://places/geo.gd")
 static var last_request := -2000
 var ui
@@ -35,7 +36,7 @@ func setup(host,action:String,enabled:bool):
 		add_child(box)
 		box.pressed.connect(clear_result)
 	by_address.button_pressed = true
-	edit(address,"Address","Street, city or landmark",0,43,537)
+	edit(address,"Address","Street and city, address or landmark",0,43,537)
 	edit(latitude,"Latitude","Latitude",0,151,260)
 	edit(longitude,"Longitude","Longitude",277,151,260)
 	online.name = "Online"
@@ -171,14 +172,25 @@ func submit(saving:=false):
 	var seen := {}
 	for p in state.saved+state.recent+Geo.places():
 		var name_lower:String = p.label.to_lower()
-		if not source in name_lower: continue
+		if not (" "+source) in (" "+name_lower): continue
 		var coord := "%.7f/%.7f"%[p.lat,p.lon]
 		if seen.has(coord): continue
 		seen[coord] = true
 		if name_lower==source or name_lower.get_slice(",",0)==source: exact.append(p)
 		elif local.size()<12: local.append(p)
-	if local or exact:
-		present(exact if exact else local,saving)
+	# Preserve named drives and exact addresses. Keep ambiguous street
+	# names selectable even after one of the choices becomes a recent.
+	if not exact and Streets.too_broad(source):
+		notice.text = "Include the street name, for example 5th Ave, Seattle."
+		return
+	var streets := Streets.lookup(source,exact.is_empty())
+	var choices := exact.duplicate()
+	var labels := {}
+	for p in exact: labels[p.label.to_lower()] = true
+	for p in streets:
+		if not labels.has(p.label.to_lower()): choices.append(p)
+	if choices or local:
+		present(choices if choices else local,saving)
 		return
 	var key := source.sha256_text()
 	var cached = state.search.get(key,[])

@@ -22,6 +22,8 @@ To rebuild after pulling changes, run `tools/bootstrap.sh`, then `tools/export.s
 
 Choose **Address or place** or **Coordinates**. Type a location and select **Drive there**. Search checks local names, recent places and previous results. Enable online lookup for other addresses. Choose among matching results before driving. The game selects nearby pavement and prefers installed coverage.
 
+The launcher and GPS can [find streets offline](reports/street-starts.md). Try **5th Ave, Seattle**, **Brooks St, Missoula** or **East Idaho St, Elko**. A street search picks one spot along the road in the named region, which can include nearby towns. For a specific block, use coordinates or look up a full address.
+
 Use **Your places** to browse suggestions, recent locations and saved places. Select once to preview, double-click to drive, or use **Save** to bookmark a location. **Settings** controls the offline cache, transfer allowance, detail and online preference.
 
 ![Location search and suggested drives](reports/scenery/start-menu.png)
