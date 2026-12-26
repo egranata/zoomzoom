@@ -36,6 +36,8 @@ Use **Your places** to browse suggestions, recent locations and saved places. Se
 
 For a drive outside the prepared maps, try coordinates **43.615, −116.2023** in Boise. Enable online downloads and select **Drive there**. The first tile can take several seconds. The providers receive the approximate area. **F2** cycles automatic, low and high detail. Repeat with the same coordinates and aerial setting and downloads off to drive from the cache.
 
+When driving out of installed coverage, nearby scenery loads automatically with the same download setting. If the next stretch is unavailable, the game pauses. Use an arrow to retry, B to return to the last safe position when available, or Esc for the menu.
+
 New areas require Python 3.9 or later and Pillow installed for the system Python. On Fedora use `sudo dnf install python3-pillow`. Keep `source.py` beside the exported executable. Prepared drives work without this optional reader. See [runtime scenery](reports/M37.md) for coverage, costs, screenshots and known gaps.
 
 For a pinned drive, open **Offline maps**, select a region, choose a route or area and check the storage and transfer estimates. Select **Prepare and pin**. After restarting, open **Offline maps** in the same region and choose **Drive offline**. It uses the pinned start even if you preview another trip. Missoula and US 93 share a pin. See [offline trips and measured coverage](reports/M36.md) for limits and rollback.

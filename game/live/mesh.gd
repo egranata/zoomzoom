@@ -2,6 +2,9 @@ extends RefCounted
 
 # Tile-local positions keep mesh precision independent of the chart origin.
 # Decorative layers share the same terrain and never contribute to collision.
+var chart
+var tile_origin := Vector2.ZERO
+var extent := Vector2.ONE
 var span: float
 var heights: Array
 var layers := {}
@@ -13,8 +16,12 @@ var wall_top := 0.
 var wall_origin := Vector3.ZERO
 const GRID := 64
 
-func height(p: Vector2) -> float:
-	var uv := (p*GRID/span).clamp(Vector2.ZERO,Vector2.ONE*GRID)
+func height(p:Vector2) -> float:
+	var value := sample(p)
+	return chart.height(p+tile_origin,value) if chart else value
+
+func sample(p: Vector2) -> float:
+	var uv := (p*GRID/(extent if chart else Vector2.ONE*span)).clamp(Vector2.ZERO,Vector2.ONE*GRID)
 	var i := mini(63,int(uv.x))
 	var j := mini(63,int(uv.y))
 	var k := i+j*65
@@ -52,7 +59,7 @@ func strip(layer:String,a:Vector2,b:Vector2,r:Vector2,h:float,color:Color):
 	quad(layer,xyz(a+r,h),xyz(b+r,h),xyz(b-r,h),xyz(a-r,h),color)
 
 func point(p:Array) -> Vector2:
-	return Vector2(p[0],p[1])*span
+	return Vector2(p[0],p[1])*extent
 
 func road(seg:Array,base:Vector2):
 	var a := point(seg[0])
@@ -195,6 +202,8 @@ func land(record:Array):
 func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 	limit = floori(memory/450.)
 	span = width
+	tile_origin = base
+	extent = chart.base(Vector2i(scene.x+1,scene.y+1))-base if chart else Vector2.ONE*span
 	heights = scene.heights
 	for key in ["ground","asphalt","walls","detail","paint","furniture"]:
 		var s := SurfaceTool.new()
@@ -204,15 +213,20 @@ func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 		counts[key] = 0
 	for y in GRID:
 		for x in GRID:
-			var p := Vector2(x,y)*span/GRID
-			var d := Vector2.RIGHT*span/GRID
-			var e := Vector2.DOWN*span/GRID
+			var p := Vector2(x,y)*extent/GRID
+			var d := Vector2.RIGHT*extent/GRID
+			var e := Vector2.DOWN*extent/GRID
+			if chart and chart.bounds.encloses(Rect2(p+base,d+e)): continue
 			quad("ground",xyz(p+d),xyz(p+d+e),xyz(p+e),xyz(p),Color("a19e82"))
-	for row in scene.roads: road(row,base)
-	for row in scene.cover: land(row)
+	for row in scene.roads:
+		if chart:
+			for piece in chart.outside(row,base+point(row[0]),base+point(row[1])): road(piece,base)
+		else: road(row,base)
+	for row in scene.cover:
+		if not chart or not chart.installed(base+point(row[1][0])): land(row)
 	for row in scene.buildings:
 		if (counts.walls+counts.detail+counts.paint+counts.asphalt)*450>memory: return {"error":"Increase scenery memory"}
-		building(row)
+		if not chart or not chart.installed(base+point(row[0][0])): building(row)
 	if triangles>=limit: return {"error":"Increase scenery memory"}
 	var result := {}
 	var cost := 0

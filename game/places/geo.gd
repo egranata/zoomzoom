@@ -109,3 +109,18 @@ static func nearby(roads:Array,at:Vector2,max_range:=240.) -> Dictionary:
 			if road.get("forward",1)==0: d = -d
 			hit = {"point":q,"direction":d,"road":road.id}
 	return hit
+
+static func host(p:Dictionary) -> int:
+	var region_id := match_region(p)
+	if region_id!=300: return region_id
+	# A coordinate start outside installed cells can still reach them.
+	# Select a common frame for the whole drive, including its first tile.
+	for id in [200,100,0]:
+		var center:Vector2 = {200:Vector2(-122.336,47.623),100:Vector2(-115.763,40.833),0:Vector2(-114.039,46.837)}[id]
+		if center.distance_to(Vector2(p.lon,p.lat))>2.2: continue
+		var map := region(id)
+		if not map.origin: continue
+		var q := project(map.origin,p)
+		for key in map.cells:
+			if (Vector2(key)*250.).distance_squared_to(q)<50500.*50500.: return id
+	return 300

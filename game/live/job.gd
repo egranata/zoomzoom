@@ -104,6 +104,7 @@ func run(key:Vector2i,settings:Dictionary,base:Vector2) -> Dictionary:
 	if stopped(): return {"error":"Cancelled"}
 	var acquired := Time.get_ticks_msec()
 	var builder = preload("res://live/mesh.gd").new()
+	builder.chart = settings.get("chart")
 	var tile:Dictionary = builder.build(scene,settings.span,base,settings.memory)
 	if tile.has("error"): return tile
 	builder.layers.clear()

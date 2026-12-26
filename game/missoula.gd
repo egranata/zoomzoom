@@ -6,6 +6,7 @@ var elko := false
 var sagebrush
 
 var seattle := false
+var extension
 var enhanced := not OS.get_cmdline_user_args().has("--no-enhancements")
 const LOCAL_MODELS = {Vector2i(11,-19): "coffee", Vector2i(14,-18): "crossings"}
 
@@ -18,7 +19,19 @@ signal roads_added(id: String, ways: Array)
 signal roads_removed(id: String)
 
 func available(p: Vector2) -> bool:
+	if extension and not extension.available(p): return false
 	return stream.available(p)
+
+func extend(place:Dictionary,options:Dictionary,outside:bool):
+	var geo = preload("res://places/geo.gd")
+	var chart = preload("res://places/chart.gd").new(200 if seattle else (100 if stream.grid else 0),terrain_grid)
+	var opts := options.duplicate()
+	opts.merge(place)
+	extension = preload("res://live/district.gd").new(opts)
+	extension.attach(chart,geo.project(data.origin,place),outside)
+	extension.roads_added.connect(func(id,ways): roads_added.emit("live"+id,ways))
+	extension.roads_removed.connect(func(id): roads_removed.emit("live"+id))
+	add_child(extension)
 
 func _exit_tree():
 	stream.close()
@@ -81,6 +94,7 @@ var directions := [Vector2(.89016,-.45566),Vector2(-.8849,.46575),Vector2(.02285
 const NAMES := ["Brooks NE", "Brooks SW", "Reserve S", "Reserve N"]
 
 func elevation(x: float,z: float) -> float:
+	if extension and not Rect2(terrain_grid.bounds).has_point(Vector2(x,z)): return extension.elevation(x,z)
 	if not stream.grid and (maxf(absf(x),absf(z)) <= 740.0 or terrain_grid.city.is_empty()):
 		return grade.dot(Vector2(x,z))
 	return terrain_grid.at(x,z)
@@ -97,6 +111,9 @@ func locate(place:Dictionary) -> bool:
 	return not custom_start.is_empty()
 
 func spawn(index: int) -> Transform3D:
+	if extension and extension.external_start:
+		if extension.ready_to_drive: focus(Vector2(extension.start.origin.x,extension.start.origin.z),true)
+		return extension.start
 	if custom_start:
 		var at:Vector2 = custom_start.point
 		var axis:Vector2 = custom_start.direction

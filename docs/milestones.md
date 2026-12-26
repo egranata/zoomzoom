@@ -94,7 +94,7 @@ Use one location format for typed addresses, coordinates, suggested drives, rece
 
 ### M3.9 · Cross coverage boundaries
 
-Predict and prepare missing surroundings while driving. Join generated roads and terrain to installed coverage, preserve vehicle state in both directions and repeat disconnected. Guard the car when the next area cannot be loaded.
+Predict and prepare missing surroundings while driving. Join generated roads and terrain to installed coverage, preserve vehicle state in both directions and repeat disconnected. Guard the car when the next area cannot be loaded. [Results](../reports/M39.md).
 
 ### M3.10 · Navigate to a second location
 

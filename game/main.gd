@@ -195,21 +195,27 @@ func launch(args: PackedStringArray):
 		world.add_child(district)
 	else:
 		world.add_child(load("res://track.gd").new())
-	if district and not live and menu and menu.location and not menu.location.has("start"):
-		if not district.locate(menu.location):
+	if district and not live and menu and menu.location and not menu.offline_start:
+		var place:Dictionary = menu.location
+		var exterior := preload("res://places/geo.gd").match_region(place)==300
+		if not exterior and not place.has("start") and not district.locate(place):
+			# Sparse coverage with no nearby installed road. Try the raw tile.
 			world.remove_child(district)
 			district.queue_free()
 			var opts := travel.duplicate()
-			opts.merge(menu.location)
+			opts.merge(place)
 			live = true
 			district = preload("res://live/district.gd").new(opts)
 			world.add_child(district)
+		else:
+			if "--prepared-only" not in OS.get_cmdline_user_args(): district.extend(place,travel,exterior)
 	car = load("res://car.gd").new()
 	if district:
 		if approach>=district.start_points.size():
 			push_warning("US 93 catalog unavailable. Using Brooks and Reserve.")
 			approach = 0
 		district.driver = car
+		if not live and district.extension: district.extension.driver = car
 		car.start_transform = district.spawn(approach)
 	preview = approach in [10,11]
 	car.transform = car.start_transform
@@ -258,6 +264,10 @@ func launch(args: PackedStringArray):
 
 # Stay in the current session on a cache miss. The paused world retains its
 # velocity and camera until collision and terrain can be loaded together.
+func generator():
+	if not district: return null
+	return district if live else district.extension
+
 func guard_scenery(at: Vector2, at_spawn := false) -> bool:
 	if district.available(at): return true
 	blocked_at = at
@@ -290,6 +300,7 @@ func local_stop(target: Transform3D) -> bool:
 func check_terrain(at: Vector2, back: bool) -> void:
 	if car.reset_pending: return
 	var bounds := Rect2(district.terrain_grid.bounds).grow(-40)
+	if generator() and not live: bounds = bounds.grow(50000.)
 	if not bounds.has_point(at):
 		# Only the actual end of the collision raster requires a turnaround.
 		var inner := bounds.grow(-18)
@@ -299,7 +310,7 @@ func check_terrain(at: Vector2, back: bool) -> void:
 		local_stop(Transform3D(Basis(Vector3.UP,atan2(-inward.x,-inward.y)),Vector3(p.x,y+.55,p.y)))
 		edge_notice_until = ticks+240
 		return
-	if not street_map.inside(at):
+	if not street_map.inside(at) and not generator():
 		if back and has_stop: local_stop(mapped_stop)
 		return
 	if not guard_scenery(at): return
@@ -326,6 +337,7 @@ func check_terrain(at: Vector2, back: bool) -> void:
 			has_pavement = true
 
 func retry_scenery() -> bool:
+	if generator() and not live: generator().focus(blocked_at,true)
 	district.focus(blocked_at,true)
 	if not district.available(blocked_at): return false
 	if blocked_spawn:
@@ -371,7 +383,7 @@ func hud() -> void:
 		location_help = label(layer,Vector2(42,59),Vector2(387,26),14,"93e2eb","")
 		credit = label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
 		if district.stream.grid: credit.text = "© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP"
-		if live: credit.text = "OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors  ·  Mapzen elevation  ·  USDA NAIP"
+		if generator(): credit.text = "OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors  ·  Mapzen elevation  ·  USDA NAIP"
 		if district.seattle: credit.text += "  ·  US Census Bureau"
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		credit.add_theme_constant_override("outline_size",4)
@@ -414,8 +426,8 @@ func update_hints() -> void:
 func _input(event: InputEvent) -> void:
 	if playback or not event is InputEventKey or not event.pressed or event.echo: return
 	var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
-	if code == KEY_F2 and live and running:
-		district.set_quality((district.quality+1)%3)
+	if code == KEY_F2 and running and generator():
+		generator().set_quality((generator().quality+1)%3)
 		return
 	if code == KEY_F1 and running:
 		show_hints = not show_hints
@@ -524,12 +536,12 @@ func _physics_process(_delta: float) -> void:
 			if ticks%8 == 0 or last_lookup.distance_squared_to(p)>100:
 				location.text = street_map.road_label(p,-Vector2(car.basis.z.x,car.basis.z.z).normalized())
 				location_help.text = "Mapped roads end nearby" if street_map.near_edge(p) else "M   Map"
-				if live:
-					var detail:String = ["Auto","Low","High"][district.quality]
-					location_help.text = "M  Map    /    F2  %s    /    %s    /    %.1f MiB"%[detail,district.picture,district.transferred/1048576.]
-				if not street_map.inside(p):
+				if generator() and (live or not generator().chart.installed(p)):
+					var detail:String = ["Auto","Low","High"][generator().quality]
+					location_help.text = "M  Map    /    F2  %s    /    %s    /    %.1f MiB"%[detail,generator().picture,generator().transferred/1048576.]
+				if not street_map.inside(p) and not generator():
 					location_help.text = "Beyond map   /   B to return to mapped area" if has_stop else "Beyond mapped roads"
-				if not Rect2(district.terrain_grid.bounds).grow(-180).has_point(p):
+				if not generator() and not Rect2(district.terrain_grid.bounds).grow(-180).has_point(p):
 					location_help.text = "Terrain ends ahead   /   Turn back"
 				if ticks<edge_notice_until: location_help.text = "Terrain limit   /   Turned back nearby"
 				if preview: location_help.text = ("Crossings" if approach==10 else "Hunter Bay Coffee")+"    /    ↑ or W to drive"
@@ -569,14 +581,15 @@ func _physics_process(_delta: float) -> void:
 		if ticks%60==0: record.flush()
 
 func _process(delta: float) -> void:
-	if live and running and blocked_at.is_finite():
-		if blocked_spawn and district.ready_to_drive:
-			blocked_at = Vector2(district.start.origin.x,district.start.origin.z)
+	if running and generator() and blocked_at.is_finite():
+		var gen = generator()
+		if blocked_spawn and gen.ready_to_drive and (live or gen.external_start):
+			blocked_at = Vector2(gen.start.origin.x,gen.start.origin.z)
 			if retry_scenery():
 				get_tree().paused = false
 				update_hints()
-		elif district.failure:
-			banner.text = str(district.failure).left(56)+"   /   Arrow to retry   /   Esc for menu"
+		elif gen.failure:
+			banner.text = str(gen.failure).left(56)+"   /   Arrow to retry   /   Esc for menu"
 		elif not blocked_spawn and district.available(blocked_at):
 			banner.text = "Ready   /   Arrow to continue   /   Esc for menu"
 		else:

@@ -101,7 +101,7 @@ func start_place(p:Dictionary):
 	location = p
 	options.online = picker.online.button_pressed and not Geo.offline()
 	Geo.remember(p,"recent")
-	var id := Geo.match_region(p)
+	var id := Geo.host(p)
 	if id==300:
 		world = options.duplicate()
 		world.merge(p)

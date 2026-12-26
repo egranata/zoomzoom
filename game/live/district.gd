@@ -5,6 +5,8 @@ signal roads_removed(id:String)
 const N := 16384.
 const MIB := 1048576
 var seattle := false
+var chart
+var external_start := false
 var data := {"roads":[],"coverage":{"cells":[]},"origin":{},"tile_size":250}
 var stream := {"grid":true,"required":{},"active":{}}
 var terrain_grid := {"bounds":Rect2(-50000,-50000,100000,100000)}
@@ -54,10 +56,22 @@ func _init(options:Dictionary):
 	cache = preload("res://highway_stream.gd").new()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
+func attach(frame,point:Vector2,outside:bool):
+	chart = frame
+	settings.chart = frame
+	wanted = point
+	home = chart.cell(point)
+	span = chart.base(home+Vector2i.RIGHT).x-chart.base(home).x
+	settings.span = span
+	ready_to_drive = not outside
+	external_start = outside
+
 func base(key:Vector2i) -> Vector2:
+	if chart: return chart.base(key)
 	return Vector2(key-home)*span
 
 func cell(p:Vector2) -> Vector2i:
+	if chart: return chart.cell(p)
 	return home+Vector2i((p/span).floor())
 
 func spawn(_index:int) -> Transform3D:
@@ -72,6 +86,7 @@ func available(p:Vector2) -> bool:
 	if not ready_to_drive: return false
 	# Stop with the entire vehicle on the resident side, including corners.
 	for v in [Vector2(-7,-7),Vector2(7,-7),Vector2(-7,7),Vector2(7,7)]:
+		if chart and chart.installed(p+v): continue
 		if not tiles.has(cell(p+v)): return false
 	return true
 
@@ -90,7 +105,7 @@ func choose_start(roads:Array) -> bool:
 		if a.distance_to(b)<8: continue
 		var d := a.direction_to(b)
 		var p := Geometry2D.get_closest_point_to_segment(wanted,a+d*3,b-d*3)
-		if not Rect2(Vector2.ZERO,Vector2.ONE*span).grow(-12).has_point(p): continue
+		if not Rect2(base(home),base(home+Vector2i.ONE)-base(home)).grow(-12).has_point(p): continue
 		var distance := wanted.distance_to(p)+(45 if road.width<6 else 0)
 		if distance>=best: continue
 		best = distance
@@ -124,7 +139,8 @@ func predicted(p:Vector2,velocity:Vector2) -> Array:
 			var key := current+Vector2i(x,y)
 			if tiles.has(key) or key.x<0 or key.y<0 or key.x>=N or key.y>=N: continue
 			var corner := base(key)
-			var hi := corner+Vector2.ONE*span
+			var hi := base(key+Vector2i.ONE)
+			if chart and not chart.needed(key,p,ahead): continue
 			var dist := p.distance_to(p.clamp(corner,hi))
 			var near_end := end.distance_to(end.clamp(corner,hi))
 			if dist>maxf(180.,ahead*.62) and near_end>ahead*.42 and not exits.has(key): continue
@@ -165,7 +181,7 @@ func _process(_delta:float):
 		if available(forced): forced = Vector2.INF
 		else: p = forced
 	var v := Vector2(driver.linear_velocity.x,driver.linear_velocity.z)
-	if ready_to_drive and driver.position==Vector3.ZERO: return
+	if ready_to_drive and driver.position==Vector3.ZERO and (not chart or external_start): return
 	if not ready_to_drive and tiles.has(home): return
 	if tiles.has(cell(p)):
 		var year := int(tiles[cell(p)].year)
@@ -241,7 +257,7 @@ func mount(key:Vector2i,tile:Dictionary):
 			instance.add_child(body)
 	add_child(root)
 	tile.border = []
-	var inside := Rect2(base(key),Vector2.ONE*span).grow(-2.)
+	var inside := Rect2(base(key),base(key+Vector2i.ONE)-base(key)).grow(-2.)
 	for road in tile.roads:
 		for point in road.points:
 			if not inside.has_point(Vector2(point[0],point[1])):
