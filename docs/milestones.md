@@ -66,6 +66,14 @@ Migrate Missoula and Lolo enhancements without losing custom models. Exercise bo
 
 Support route and area preparation with coverage and byte estimates, pinning, budget controls, explicit refresh and rollback. Confirm that the tested route and alternate exits survive a disconnected restart. Compare cold, warm and offline passes, including failure injection. Publish measured limitations and obtain independent review for each increment. Keep each approved increment in its own commit.
 
+#### Proposal · GPS navigation
+
+Let the driver enter a waypoint by street address, place name or latitude and longitude. Resolve text to coordinates using the prepared region’s search index, offer a choice for ambiguous matches and preview the destination on the map. Explain invalid coordinates, missing coverage and unreachable destinations. Offer to prepare missing scenery before departure.
+
+Route from the vehicle to a reachable road near the confirmed waypoint, respecting one-way streets and turn restrictions. Show the route, next maneuver, distance to the turn and remaining driving distance. Update guidance as the car moves, recalculate after a missed turn, and support arrival, cancellation and changing the waypoint. Once M5 traffic exists, add an estimated arrival time that updates with observed delays.
+
+Test offline lookup and guidance after a restart, duplicate place names, a waypoint beyond coverage, a detour across a tile boundary and arrival from either direction. Defer traffic-based ETA validation until M5.
+
 **M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
 
 ## M4 · Expand coverage and trip management
