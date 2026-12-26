@@ -42,6 +42,8 @@ New areas require Python 3.9 or later and Pillow installed for the system Python
 
 For a pinned drive, open **Offline maps**, select a region, choose a route or area and check the storage and transfer estimates. Select **Prepare and pin**. After restarting, open **Offline maps** in the same region and choose **Drive offline**. It uses the pinned start even if you preview another trip. Missoula and US 93 share a pin. See [offline trips and measured coverage](reports/M36.md) for limits and rollback.
 
+Open **Offline maps → Storage** to see current packs, rollback copies and saved trips together. **Verify files** checks their contents offline. **Clear unused scenery** removes unprotected cache files after confirmation. Unpinned drives may need new downloads. See the [storage guide](reports/pack-manager.md) for shared files and recovery.
+
 If the car rolls over or stays on its side, it automatically returns upright near its last stable position. The trip meter is preserved. Hold **R** to restart from the original starting point instead.
 
 On mapped drives, the gold line traces your recent route. The trip meter counts forward and reverse travel even with the map closed. Returning with **B** starts a new line and keeps your mileage. Holding **R** or choosing a new drive clears both.

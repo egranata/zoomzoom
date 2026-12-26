@@ -116,6 +116,8 @@ Expand tested starts and arbitrary road selection across the three sets, add sav
 
 **M4.2 · [Interactive map previews](../reports/map-previews.md)**. Inspect the remaining drive, pan and zoom, pick a destination on the GPS map and preview saved trips before starting. Preserve offline behavior and the active drive until the driver confirms replacement.
 
+**M4.3 · [Scenery pack manager](../reports/pack-manager.md)**. Show storage across regions, rollback copies and saved trips. Check pinned files offline, retain shared objects and let the driver reclaim unprotected storage. See [independent review](../reports/review-pack43.md).
+
 **Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road

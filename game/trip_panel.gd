@@ -29,6 +29,7 @@ func setup(menu, area: int):
 	choices = store.plans()
 	ui.label(self,"Offline trips",Vector2(54,65),35,ui.WHITE)
 	_action("Back","‹   Back",411,70,167,back.emit)
+	_action("Storage","Storage",-246,411,205,ui.show_storage)
 	if choices.is_empty():
 		ui.label(self,"Regional catalog unavailable.",Vector2(56,155),17,MUTED)
 		return

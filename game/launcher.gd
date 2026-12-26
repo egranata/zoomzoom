@@ -139,6 +139,13 @@ func settings():
 	choices.add_child(planner)
 	planner.setup(self)
 
+func show_storage():
+	if busy or not planner or planner.job: return
+	clear_panel()
+	planner = preload("res://places/pack_panel.gd").new()
+	choices.add_child(planner)
+	planner.setup(self)
+
 func show_area(index:int):
 	if busy or planner and planner.job: return
 	clear_panel()

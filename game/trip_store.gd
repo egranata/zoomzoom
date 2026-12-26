@@ -147,7 +147,7 @@ func ready_start(entry: Dictionary) -> int:
 	return int(entry.start)
 
 func _digest(sha: String) -> bool:
-	return sha.length()==64 and sha.to_lower()==sha and sha.is_valid_hex_number(false)
+	return sha.length()==64 and sha[0] not in ["+","-"] and sha.to_lower()==sha and sha.is_valid_hex_number(false)
 
 func _save(data: Dictionary) -> bool:
 	var json := JSON.stringify(data)
