@@ -59,6 +59,10 @@ func _ready() -> void:
 	chassis.shape = shape
 	chassis.position.y = 0.04
 	add_child(chassis)
+	# Other cars exchange impulses with the chassis. Suspension only
+	# samples the road and scenery, never the roof of another vehicle.
+	collision_mask = 3
+	query.collision_mask = 1
 	query.exclude = [get_rid()]
 
 func cancel_cruise() -> void:

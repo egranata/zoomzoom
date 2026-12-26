@@ -55,7 +55,7 @@ func collect(roads:Array):
 					for axis in 2:
 						if absf(t[axis]-roundf(t[axis]/250.)*250.)<.01 and chart.installed(t-Vector2.RIGHT.rotated(axis*PI/2)*.5)!=chart.installed(t+Vector2.RIGHT.rotated(axis*PI/2)*.5):
 							seams[t] = {}
-			var segment := {"a":a,"b":b,"u":u,"v":v,"way":str(road.get("id",pieces.size())),"title":title,"f":forward,"r":back,"cuts":{}}
+			var segment := {"tags":tags,"a":a,"b":b,"u":u,"v":v,"way":str(road.get("id",pieces.size())),"title":title,"f":forward,"r":back,"cuts":{}}
 			# Prefer through streets over dirt tracks and service alleys.
 			# Keep the latter reachable and report actual metres to GPS.
 			if tags.get("highway")=="track": segment.weight = 2.
@@ -102,10 +102,10 @@ func cut(hit:Dictionary,id):
 	if not s.cuts.has(t): s.cuts[t] = id
 	return s.cuts[t]
 
-func edge(a:Vector2,b:Vector2,u,v,s:Dictionary):
+func edge(a:Vector2,b:Vector2,u,v,s:Dictionary,reverse:=false):
 	var n := graph.edges.size()
 	graph.add_point(n,(a+b)*.5)
-	graph.edges.append({"a":a,"b":b,"u":u,"v":v,"way":s.way,"title":s.title,"cost":a.distance_to(b)*s.get("weight",1.)})
+	graph.edges.append({"tags":s.get("tags",{}),"reverse":reverse,"a":a,"b":b,"u":u,"v":v,"way":s.way,"title":s.title,"cost":a.distance_to(b)*s.get("weight",1.)})
 	if not outgoing.has(u): outgoing[u] = []
 	outgoing[u].append(n)
 
@@ -151,7 +151,7 @@ func solve(start:Vector2,end:Vector2,groups:Array,restrictions:Array=[],frame=nu
 			var pos:Vector2 = s.a.lerp(s.b,t)
 			var node = s.cuts[t]
 			if s.f: edge(at,pos,prev,node,s)
-			if s.r: edge(pos,at,node,prev,s)
+			if s.r: edge(pos,at,node,prev,s,true)
 			prev = node
 			at = pos
 	var first := graph.edges.size()
@@ -166,6 +166,7 @@ func solve(start:Vector2,end:Vector2,groups:Array,restrictions:Array=[],frame=nu
 	var path := graph.get_id_path(first,first+1)
 	if path.is_empty(): return {"error":"No connected driving route on available roads. Try another destination."}
 	var points := PackedVector2Array([nearest[0].point])
+	var speeds := PackedFloat32Array()
 	var names := []
 	var length := 0.
 	for i in path:
@@ -174,7 +175,8 @@ func solve(start:Vector2,end:Vector2,groups:Array,restrictions:Array=[],frame=nu
 		length += points[-1].distance_to(e.b)
 		points.append(e.b)
 		names.append(e.title)
-	return {"points":points,"names":names,"length":length,"roads":background,"snap":nearest[1].distance}
+		speeds.append(preload("res://traffic/speed.gd").limit(e.tags,"backward" if e.reverse else "forward"))
+	return {"points":points,"speeds":speeds,"names":names,"length":length,"roads":background,"snap":nearest[1].distance}
 
 # Decode verified road data along the corridor without mounting distant meshes.
 func plan(start:Vector2,end:Vector2,groups:Array,restrictions:Array,frame,source:Dictionary) -> Dictionary:

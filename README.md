@@ -56,6 +56,12 @@ On mapped drives, the gold line traces your recent route. The trip meter counts 
 
 The game builds nearby scenery as you drive. Roads and terrain use real geographic data. Buildings, vegetation and road details include estimates. Outside mapped areas, you can keep exploring the surrounding terrain or return with **B**. This is a simulation, unsuitable for navigation.
 
+## Share the road
+
+Open **Settings** before starting or press **Esc** while driving to choose **Off**, **Light**, **Normal** or **Busy** traffic. The choice is saved for future drives. Normal is the default. Signals continue cycling with traffic off. The test track and input recordings and replays stay traffic-free. Use `--no-traffic` for automated drives that need clear roads.
+
+Try Brooks and Reserve in Missoula for signal cycles or I-80 in Elko for merging. Traffic follows the local road network. Lane counts, speeds and controls are simulated when map data is incomplete. Nearby cars brake for obstructions. After contact, cars exchange momentum, flash their hazards and wait for clearance before rejoining. There are no penalties or collision rewards.
+
 ## Navigate while driving
 
 Press **G** or click **Set GPS**. Click a road on the preview map to set a destination, or enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
@@ -64,7 +70,7 @@ Drag the preview to pan, scroll to zoom at the pointer or use **+** and **−**.
 
 Choose **Save trip** from a finished GPS preview to keep the current car location, destination, route and scenery for offline use. On the start screen, open **Saved trips**, select a drive to inspect its route, then choose **Drive offline**. Panning and zooming here leave the saved route unchanged. Guidance starts automatically at the saved origin. **Remove** asks for confirmation and releases only that trip’s storage reservation. See [saved trips](reports/saved-trips.md) for storage and offline limits.
 
-To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. Traffic estimates are planned for M5.
+To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. The GPS estimate uses the computer’s local clock. It combines mapped speeds or route provider timings, estimated turning delays, the traffic setting and slower vehicles ahead. It updates during the drive and does not use a real-world traffic feed.
 
 Try **Downtown Elko** to **Jackpot, NV**. In GPS, enable **Allow online lookup and scenery downloads**, then choose **Preview route**. For a new long trip that leaves installed coverage, **Find road route** sends the start and destination coordinates to OSRM. GPS shows the route and the number of scenery tiles before any route preparation begins. Leave **Use vector scenery for this trip** checked for a smaller download. This changes scenery for the current driving session and preserves your saved imagery preference.
 

@@ -27,6 +27,9 @@ var recalculating := false
 var preparing := false
 var cursor := 0
 var last_attempt := Vector2.INF
+const Estimate = preload("res://traffic/eta.gd")
+var eta_seconds := 0.
+var next_eta := 0
 var remaining := 0.
 var reroutes := 0
 var next_fix := 0
@@ -177,6 +180,7 @@ func close():
 	game.update_hints()
 
 func clear():
+	eta_seconds = 0.
 	drive.release()
 	route = {}
 	destination = {}
@@ -487,7 +491,8 @@ func finish_plan(result:Dictionary):
 		reroutes += 1
 		accept()
 		return
-	note.text = "%s\n%s drive   ·   %s from the destination"%[str(candidate.label).left(70),distance(result.length),distance(result.snap)]
+	var duration := Estimate.estimate(result,0,result.points[0],game.traffic)
+	note.text = "%s\n%s drive  ·  %s  ·  %s from destination"%[str(candidate.label).left(44),distance(result.length),Estimate.arrival(duration),distance(result.snap)]
 	if draft.protected:
 		note.text += "\nDrive ready · %d scenery tiles cached"%draft.protected.size()
 	begin.show()
@@ -518,6 +523,7 @@ func accept():
 	cursor = 0
 	missed = 0
 	remaining = route.length
+	next_eta = 0
 	game.street_map.visible = true
 	guidance.show()
 	launch.text = "GPS   G"
@@ -589,7 +595,10 @@ func update(p:Vector2):
 	if heading.dot(line[index].direction_to(line[index+1]))<-.6:
 		instruction = "Turn around when possible"
 		next = 0
-	guidance.navigate(instruction,distance(next) if next>0 else "",distance(remaining))
+	if game.ticks>=next_eta:
+		eta_seconds = Estimate.estimate(route,index,point,game.traffic)
+		next_eta = game.ticks+60
+	guidance.navigate(instruction,distance(next) if next>0 else "",distance(remaining),Estimate.arrival(eta_seconds))
 
 func _process(_delta:float):
 	launch.disabled = get_tree().paused

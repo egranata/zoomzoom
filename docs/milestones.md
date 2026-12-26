@@ -136,6 +136,8 @@ Expand tested starts and arbitrary road selection across the three sets, add sav
 
 Implement directional lanes, turn permissions, signal conflicts, stop logic, following, passing where permitted, merging, queues and collision handoff. Add adjustable density, traffic toggle and recovery from blocked lanes. Test following the rules and deliberately ignoring them.
 
+Estimate arrival in the GPS preview and directions. Use the selected density and nearby simulated queues, and preserve guidance for saved routes that predate speed data. See the [independent traffic review](../reports/review-m5.md).
+
 **Exit** when the full Missoula traffic tests and Elko merge tests pass. No scripted enforcement, persistent junction deadlocks in ordinary flows or visible spawn overlaps.
 
 ## M6 · Complete the garage and trip systems

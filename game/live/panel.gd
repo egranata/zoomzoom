@@ -4,6 +4,7 @@ var menu
 var fields := {}
 var online := CheckButton.new()
 var aerial := CheckButton.new()
+var users := preload("res://traffic/options.gd").new()
 var quality := OptionButton.new()
 var message:Label
 var store
@@ -26,7 +27,10 @@ func setup(owner_menu):
 	size = Vector2(640,720)
 	store = preload("res://trip_store.gd").new(preload("res://highway_stream.gd").new())
 	menu.label(self,"Settings",Vector2(54,65),35,menu.WHITE)
-	menu.label(self,"Downloads and generated scenery",Vector2(56,125),17,menu.MINT)
+	users.position = Vector2(56,128)
+	users.setup(menu.options.traffic)
+	add_child(users)
+	menu.label(self,"Downloads and generated scenery",Vector2(56,204),17,menu.MINT)
 	field("Disk","Shared disk · MiB",str(ceili(store.state().get("disk",67108864)/1048576.)),56,255,160)
 	field("Transfer","Trip transfer · MiB",str(int(menu.options.transfer/1048576.)),236,255,160)
 	field("Memory","Scenery · MiB",str(int(menu.options.memory/1048576.)),416,255,160)
@@ -71,7 +75,7 @@ func launch():
 	if not budget.ok:
 		message.text = budget.message
 		return
-	menu.options = {"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled}
+	menu.options = {"traffic":users.choice.selected,"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled}
 	var state:Dictionary = menu.Geo.prefs()
 	state.options = menu.options
 	if not menu.Geo.save(state):

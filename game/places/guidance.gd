@@ -61,9 +61,9 @@ func _fit(item:Label,words:String,pixels:int,minimum:int):
 	item.add_theme_font_size_override("font_size",pixels)
 	item.text = words
 
-func navigate(instruction:String,distance:String,remaining:String):
+func navigate(instruction:String,distance:String,remaining:String,arrival:=""):
 	var summary := "%s   %s\n%s remaining"%[distance,instruction,remaining]
-	if text==summary: return
+	if text==summary and _detail.text.ends_with(arrival): return
 	# Only interpret the maneuver. Street names can contain "Left" or "Right".
 	var separator := " onto " if " onto " in instruction.get_slice(" · ",0) else " · "
 	var parts := instruction.split(separator,true,1)
@@ -74,7 +74,9 @@ func navigate(instruction:String,distance:String,remaining:String):
 		detail = action+"   •   "+detail
 	else:
 		road = action
+	if arrival: detail = detail.replace(" remaining","")+"   •   "+arrival
 	_present(summary,action.to_lower(),distance,road,detail)
+	if arrival: accessibility_name += "   "+arrival
 
 func status(message:String):
 	var parts := message.split("\n" if "\n" in message else " · ",true,1)

@@ -54,6 +54,7 @@ func parse(data:PackedByteArray) -> Dictionary:
 	var steps = legs[0].get("steps")
 	if not steps is Array: return {}
 	var line := PackedVector2Array()
+	var speeds := PackedFloat32Array()
 	var names := []
 	var turns := {}
 	var length := 0.
@@ -72,6 +73,12 @@ func parse(data:PackedByteArray) -> Dictionary:
 			elif side=="uturn": verb = "Make a U-turn"
 			elif side: verb += " "+side.left(15)
 			turns[line.size()-1] = verb+" · "+title
+		# Preserve the provider's per-step timing where available.
+		var speed := 20.
+		var metres = step.get("distance")
+		var seconds = step.get("duration")
+		if typeof(metres) in [TYPE_FLOAT,TYPE_INT] and typeof(seconds) in [TYPE_FLOAT,TYPE_INT] and seconds>0 and metres>0:
+			speed = clampf(metres/seconds,1.,38.)
 		for index in coords.size():
 			var c = coords[index]
 			if not c is Array or c.size()!=2: return {}
@@ -85,7 +92,8 @@ func parse(data:PackedByteArray) -> Dictionary:
 				if gap>50000.: return {}
 				length += gap
 				names.append(title)
+			speeds.append(speed)
 			line.append(point)
 			if line.size()>100000: return {}
 	if line.size()<2 or start.distance_to(line[0])>90 or goal.distance_to(line[-1])>240: return {}
-	return {"points":line,"names":names,"turns":turns,"roads":PackedVector2Array(),"length":length,"snap":goal.distance_to(line[-1])}
+	return {"points":line,"speeds":speeds,"names":names,"turns":turns,"roads":PackedVector2Array(),"length":length,"snap":goal.distance_to(line[-1])}

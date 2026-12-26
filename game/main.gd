@@ -24,6 +24,10 @@ var flash := false
 var signal_ticks := 0
 var turn_started := false
 const ARROWS := {"W":KEY_UP,"S":KEY_DOWN,"A":KEY_LEFT,"D":KEY_RIGHT}
+const UserOptions = preload("res://traffic/options.gd")
+var traffic
+var traffic_choice:OptionButton
+var traffic_panel:PanelContainer
 var menu
 var recording_args := PackedStringArray()
 var district
@@ -85,6 +89,9 @@ func show_menu() -> void:
 		remove_child(node)
 		node.queue_free()
 	car = null
+	traffic = null
+	traffic_choice = null
+	traffic_panel = null
 	district = null
 	live = false
 	has_stop = false
@@ -269,6 +276,11 @@ func launch(args: PackedStringArray):
 	camera.near = .1
 	add_child(camera)
 	hud()
+	if district:
+		traffic = preload("res://traffic/traffic.gd").new()
+		district.add_child(traffic)
+		traffic.density = UserOptions.LEVELS[traffic_choice.selected]
+		traffic.setup(self)
 	running = true
 	if saved: gps.restore(saved)
 	view(1.0)
@@ -416,6 +428,40 @@ func label(layer: CanvasLayer, pos: Vector2, extent: Vector2, size: int, color: 
 	l.add_theme_font_size_override("font_size",size)
 	return l
 
+func set_traffic(index:int):
+	if not traffic or index<0 or index>=UserOptions.LEVELS.size(): return
+	traffic_choice.select(index)
+	traffic.density = UserOptions.LEVELS[index]
+	travel.traffic = index
+	if gps: gps.next_eta = 0
+	save_road_options()
+
+func save_road_options():
+	var geo = preload("res://places/geo.gd")
+	var state := geo.prefs()
+	state.options.traffic = travel.traffic
+	if not geo.save(state):
+		banner.text = "Traffic settings apply to this drive only"
+
+func road_options(layer:CanvasLayer):
+	var users := UserOptions.new()
+	var index:int = travel.get("traffic",2)
+	if playback or record or "--no-traffic" in OS.get_cmdline_user_args(): index = 0
+	users.setup(index)
+	traffic_choice = users.choice
+	traffic_choice.disabled = record!=null or "--no-traffic" in OS.get_cmdline_user_args()
+	traffic_choice.item_selected.connect(set_traffic)
+	traffic_panel = PanelContainer.new()
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color("0d192cf7")
+	background.set_corner_radius_all(12)
+	background.set_content_margin_all(14)
+	traffic_panel.add_theme_stylebox_override("panel",background)
+	traffic_panel.add_child(users)
+	layer.add_child(traffic_panel)
+	traffic_panel.position = Vector2(640-traffic_panel.get_combined_minimum_size().x*.5,184)
+	traffic_panel.hide()
+
 func hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -465,6 +511,7 @@ func hud() -> void:
 	banner = label(layer,Vector2(0,77),Vector2(1280,60),28,"ffffff","")
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_constant_override("outline_size",7)
+	if district: road_options(layer)
 	if district and not playback:
 		gps = preload("res://places/gps.gd").new()
 		add_child(gps)
@@ -475,6 +522,7 @@ func hud() -> void:
 func update_hints() -> void:
 	hints.visible = show_hints
 	if not district: return
+	traffic_panel.visible = get_tree().paused and not blocked_at.is_finite() and not tunnel_end and not playback and not (gps and gps.panel.visible)
 	credit.visible = show_hints or get_tree().paused
 	location_help.visible = show_hints
 	location_panel.size.y = 67 if show_hints else 40
@@ -634,6 +682,9 @@ func _physics_process(_delta: float) -> void:
 		var target := roundi(core.call("mph",car.cruise_speed)) if car.cruise_active else 0
 		cluster.update_state(car.parking,target,turn_signal if flash else 0)
 		compact.signal_lights(turn_signal if flash else 0)
+		if traffic:
+			if car.reset_pending: traffic.clear()
+			else: traffic.tick(_delta)
 	previous = keys
 	ticks += 1
 	var mph: float = core.call("mph",absf(car.speed_mps))
