@@ -36,6 +36,8 @@ Use **Your places** to browse suggestions, recent locations and saved places. Se
 
 For a drive outside the prepared maps, try coordinates **43.615, −116.2023** in Boise. Enable online downloads and select **Drive there**. The first tile can take several seconds. The providers receive the approximate area. **F2** cycles automatic, low and high detail. Repeat with the same coordinates and aerial setting and downloads off to drive from the cache.
 
+[Generated scenery](reports/generated-scenery.md) includes regional trees and scrub, waterways, parking and fuel stations where map data permits. Parking bays and pump positions are estimates. Drive onto the pavement using mapped service lanes. Refuelling is still planned. With downloads enabled, the game can upgrade older tiles from cached vectors without fetching them again. Saved trips retain their pinned data.
+
 When driving out of installed coverage, nearby scenery loads automatically with the same download setting. If the next stretch is unavailable, the game pauses. Use an arrow to retry, B to return to the last safe position when available, or Esc for the menu.
 
 New areas require Python 3.9 or later and Pillow installed for the system Python. On Fedora use `sudo dnf install python3-pillow`. Keep `source.py` beside the exported executable. Prepared drives work without this optional reader. See [runtime scenery](reports/M37.md) for coverage, costs, screenshots and known gaps.

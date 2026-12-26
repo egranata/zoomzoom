@@ -107,7 +107,7 @@ def vectors(buf):
         parts = list(fields(layer))
         meta = dict(parts)
         name = meta[1].decode()
-        if name not in ('transportation','building','landcover','landuse','water','transportation_name'):
+        if name not in ('transportation','building','landcover','landuse','water','transportation_name','waterway','poi'):
             continue
         if meta[15] not in (1, 2):
             raise ValueError('unknown vector version')
@@ -360,11 +360,126 @@ def lot_stripes(photo, points, span):
     return []
 
 
+# Widths in metres for mapped waterway centre lines. Polygon water retains
+# its measured outline. Skip culverts and underground portions.
+CHANNELS = dict(river=12.,canal=5.,stream=2.5,ditch=1.2,drain=1.2)
+
+
+def nearest(p, a, b):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    denom = dx*dx+dy*dy
+    if not denom:
+        return a
+    t = min(1.,max(0.,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/denom))
+    return a[0]+dx*t, a[1]+dy*t
+
+
+def canopy_at(p, building, span):
+    # OpenMapTiles can encode a pump canopy as a solid default-height
+    # building. Require a small, rectangular, low footprint centred on the
+    # fuel point. Leave adjacent stores and ambiguous structures solid.
+    ring, height = building[:2]
+    if len(ring)!=4 or not 3<=height<=8 or not all(0<=v<1 for q in ring for v in q):
+        return False
+    center = tuple(sum(axis)/4 for axis in zip(*ring))
+    if math.dist(p,center)*span>2:
+        return False
+    for i, q in enumerate(ring):
+        a, b = ring[i-1], ring[(i+1)%4]
+        if not 5<=math.dist(a,q)*span<=45:
+            return False
+        dot = sum((x-z)*(y-z) for x,y,z in zip(a,b,q))
+        if abs(dot)>.16*math.dist(a,q)*math.dist(b,q):
+            return False
+    return True
+
+
+def stations(points, lanes, buildings, span):
+    if not lanes:
+        return []
+    result = []
+    for p in points:
+        lane = min(lanes,key=lambda pair:math.dist(p,nearest(p,*pair)))
+        if math.dist(p,nearest(p,*lane))*span>20:
+            continue
+        roof = []
+        for building in buildings:
+            if canopy_at(p,building,span):
+                roof = building[0]
+                if len(building)==6:
+                    building.append('canopy')
+                break
+        result.append(dict(point=p,roof=roof,lane=lane))
+    return result
+
+
+def add_land(scene, rows, span):
+    aisles, streams, spaces, pumps, lanes = [], [], [], [], []
+    cover = []
+    prior = None
+    # Cover order is identical in old and new tiles. Keep any stripes
+    # detected from the photograph when converting rings to polygons.
+    old = iter(scene['cover'])
+    for layer, _, attrs, points in rows:
+        kind = attrs.get('class','')
+        if layer in ('landcover','landuse','water') and len(points)>=3:
+            record = next(old)
+            # MVT uses positive signed area for outer rings in screen
+            # coordinates. An inner ring belongs to its preceding outer
+            # ring within the same feature (shared attrs object).
+            if prior is attrs and sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(points,points[1:]+points[:1]))<0:
+                if len(cover[-1])==3:
+                    cover[-1].append([])
+                cover[-1][3].append(record[1])
+            else:
+                cover.append(record)
+            prior = attrs
+            continue
+        if attrs.get('brunnel')=='tunnel' or attrs.get('access') in ('private','no'):
+            continue
+        if layer=='poi' and len(points)==1 and all(0<=v<1 for v in points[0]):
+            subtype = attrs.get('subclass',kind)
+            if subtype=='fuel' and kind=='fuel':
+                pumps.append(points[0])
+            elif subtype=='parking' and kind=='parking':
+                spaces.append(points[0])
+        if layer=='waterway' and kind in CHANNELS:
+            for a,b in zip(points,points[1:]):
+                edge = clip(a,b)
+                if edge:
+                    streams.append([*edge, CHANNELS[kind]])
+        if layer=='transportation' and kind=='service':
+            for a,b in zip(points,points[1:]):
+                edge = clip(a,b)
+                if edge:
+                    lanes.append(edge)
+                    if attrs.get('service')=='parking_aisle':
+                        aisles.append(edge)
+    if next(old,None) is not None:
+        raise ValueError('Mismatched cover geometry')
+    scene.update(cover=cover,land_version=1,streams=streams,aisles=aisles,
+                 parking_points=spaces,fuel=stations(pumps,lanes,scene['buildings'],span))
+    return scene
+
+
+def enrich(vector, scene, span):
+    if scene.get('land_version')==1:
+        return scene
+    if vector[:2]==b'\x1f\x8b':
+        vector = gzip.GzipFile(fileobj=io.BytesIO(vector)).read(16000001)
+    if len(vector)>16000000:
+        raise ValueError('Oversize vector')
+    return add_land(scene,vectors(vector),span)
+
+
 def generate(vector, photo, span):
     roads,buildings,cover = [],[],[]
     names = {}
+    land = []
     for layer,ident,attrs,points in vectors(vector):
         kind = attrs.get('class','')
+        if layer in ('landcover','landuse','water','waterway','poi') or (layer=='transportation' and kind=='service'):
+            land.append((layer,ident,attrs,points))
         if layer=='transportation_name':
             for p in points:
                 names[p,kind] = attrs.get('name',attrs.get('ref',''))
@@ -407,7 +522,8 @@ def generate(vector, photo, span):
     for item in buildings:
         center = tuple(int(sum(c)/len(item[0])*512) for c in zip(*item[0]))
         item.append(uses.getpixel(center))
-    return dict(roads=roads,buildings=buildings,cover=cover, inferred=['facade','lane_width','storeys','furniture'])
+    scene = dict(roads=roads,buildings=buildings,cover=cover, inferred=['facade','lane_width','storeys','furniture'])
+    return add_land(scene,land,span)
 
 
 def run(src,x,y,photos,version):
@@ -444,7 +560,15 @@ if __name__ == '__main__':
     src = Source(Path(root),int(limit))
     resource.setrlimit(resource.RLIMIT_DATA,(int(memory),int(memory)))
     try:
-        result = run(src,int(x),int(y),int(photos),version)
+        legacy = src.root/'legacy.json'
+        if legacy.is_file():
+            scene = json.loads(legacy.read_text())
+            if scene['x']!=int(x) or scene['y']!=int(y) or (version and scene['version']!=version):
+                raise ValueError('Mismatched cached tile')
+            span = SPAN/math.cosh(math.pi*(1-2*(int(y)+.5)/N))
+            result = enrich((src.root/'vectors').read_bytes(),scene,span)
+        else:
+            result = run(src,int(x),int(y),int(photos),version)
         (src.root/'scene').write_text(json.dumps(result,separators=(',',':'),allow_nan=False))
         status = {}
     except Exception as exc:

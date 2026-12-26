@@ -43,6 +43,14 @@ void fragment() {
 			ROUGHNESS = .29;
 		}
 		if (p.y<.32) pigment *= .48;
+	} else if (layer == 6) {
+		vec2 drift = vec2(.036,-.024)*TIME;
+		float ripples = texture(grain,metres*vec2(.18,.48)+drift).r;
+		float glint = texture(grain,metres*vec2(.37,.09)-drift.yx).r;
+		float horizon = pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
+		pigment = mix(pigment*(.56+.66*wear),vec3(.22,.37,.48),.57*horizon);
+		pigment += vec3(.12,.17,.2)*smoothstep(1.15,1.6,ripples+glint);
+		ROUGHNESS = .21+.18*noise;
 	} else if (layer == 3) {
 		pigment *= .72+.5*noise;
 	} else {

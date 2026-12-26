@@ -27,8 +27,17 @@ func read(path:String) -> Dictionary:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return data if data is Dictionary else {}
 
-func collect(key:Vector2i,settings:Dictionary) -> Dictionary:
+func collect(key:Vector2i,settings:Dictionary,legacy:Dictionary={}) -> Dictionary:
 	var script := ProjectSettings.globalize_path("res://live/source.py") if OS.has_feature("editor") else OS.get_executable_path().get_base_dir()+"/source.py"
+	if legacy:
+		var scene_file := FileAccess.open(folder+"legacy.json",FileAccess.WRITE)
+		if not scene_file: return {"error":"Cannot stage cached scenery"}
+		scene_file.store_string(JSON.stringify(legacy.scene,"",false,true))
+		scene_file.close()
+		var vector_file := FileAccess.open(folder+"vectors",FileAccess.WRITE)
+		if not vector_file: return {"error":"Cannot stage cached vectors"}
+		vector_file.store_buffer(legacy.raw.vectors)
+		vector_file.close()
 	var args := ["-I",script,ProjectSettings.globalize_path(folder),str(key.x),str(key.y),str(int(settings.photo)),settings.version,str(settings.transfer),str(settings.memory)]
 	var pid := OS.create_process("python3",args)
 	if pid<0: return {"error":"Install Python 3 and Pillow"}
@@ -50,6 +59,9 @@ func collect(key:Vector2i,settings:Dictionary) -> Dictionary:
 	if status.has("error"): return status
 	var scene := read(folder+"scene")
 	if scene.is_empty(): return {"error":"Invalid source result"}
+	if legacy:
+		if scene.get("land_version")!=1: return {"error":"No updated scenery"}
+		return {"scene":scene,"raw":legacy.raw}
 	var raw := {}
 	for item in scene.inputs:
 		var file:String = folder+item.name
@@ -74,12 +86,31 @@ func acquire(key:Vector2i,settings:Dictionary) -> Dictionary:
 				if recent and (not settings.version or settings.version==cached.get("version")) and cached.get("x")==key.x and cached.get("y")==key.y:
 					object = index
 					hit = true
+					# Upgrade from verified bytes only when the importer is enabled.
+					# Offline playback and saved drives keep their exact source object.
+					if settings.online and not fixed.has(key) and not cached.has("land_version") and payload.get("raw",{}).has("vectors"):
+						return upgrade(key,settings,link,payload)
 					return cached
 	if not settings.online: return {"error":"Outside cached coverage"}
 	if settings.transfer<1: return {"error":"Transfer limit reached"}
+	return import_tile(key,settings,link)
+
+func upgrade(key:Vector2i,settings:Dictionary,link:String,legacy:Dictionary) -> Dictionary:
+	# Keep the fallback alive even if staging a second copy exceeds the limit.
+	var owner := get_instance_id()
+	if not Store.reserve(owner,object,stream,link): return legacy.scene
+	var local := settings.duplicate()
+	local.transfer = 0
+	local.version = legacy.scene.version
+	var result := import_tile(key,local,link,legacy)
+	Store.release(owner)
+	return legacy.scene if result.has("error") else result
+
+func import_tile(key:Vector2i,settings:Dictionary,link:String,legacy:Dictionary={}) -> Dictionary:
+	var store = Store.new(stream,false)
 	folder = ROOT+"job_%s_%s/"%[OS.get_process_id(),get_instance_id()]
 	if DirAccess.make_dir_recursive_absolute(folder)!=OK: return {"error":"Cache unavailable"}
-	var bundle := collect(key,settings)
+	var bundle := collect(key,settings,legacy)
 	for file in DirAccess.get_files_at(folder): DirAccess.remove_absolute(folder+file)
 	DirAccess.remove_absolute(folder)
 	if bundle.has("error") or stopped(): return {"error":bundle.get("error","Cancelled")}
@@ -108,6 +139,7 @@ func run(key:Vector2i,settings:Dictionary,base:Vector2) -> Dictionary:
 	if stopped(): return {"error":"Cancelled"}
 	var acquired := Time.get_ticks_msec()
 	var builder = preload("res://live/mesh.gd").new()
+	builder.clustered = true
 	builder.chart = settings.get("chart")
 	var tile:Dictionary = builder.build(scene,settings.span,base,settings.memory)
 	if tile.has("error"): return tile

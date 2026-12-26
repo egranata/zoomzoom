@@ -42,10 +42,23 @@ func vertex(s: SurfaceTool,p: Vector3,color: Color):
 	s.set_color(color)
 	s.add_vertex(p)
 
+# Godot uses the mesh centre for distance culling. Keep whole decorative
+# objects together so a nearby tree cannot vanish at a tile edge.
+var clustered := false
+var batch := ""
+func cluster(p:Vector2):
+	if clustered: batch = "_%d_%d" % [floori(p.x/160.),floori(p.y/160.)]
+
 func tri(layer:String,a:Vector3,b:Vector3,c:Vector3,color:Color):
 	if triangles>=limit: return
 	triangles += 1
-	var s: SurfaceTool = layers[layer]
+	var key := layer+batch if layer in ["detail","furniture"] else layer
+	if not layers.has(key):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		surface.set_smooth_group(-1)
+		layers[key] = surface
+	var s: SurfaceTool = layers[key]
 	vertex(s,a,color)
 	vertex(s,b,color)
 	vertex(s,c,color)
@@ -63,6 +76,7 @@ var drape := false
 
 func cut(poly:PackedVector2Array,axis:Vector2,level:float) -> PackedVector2Array:
 	var result := PackedVector2Array()
+	if poly.is_empty(): return result
 	var prev := poly[-1]
 	var d := prev.dot(axis)-level
 	for p in poly:
@@ -74,8 +88,12 @@ func cut(poly:PackedVector2Array,axis:Vector2,level:float) -> PackedVector2Array
 	return result
 
 func pavement(layer:String,a:Vector2,b:Vector2,r:Vector2,h:float,color:Color):
+	drape_polygon(layer,PackedVector2Array([a+r,b+r,b-r,a-r]),h,color)
+
+# Split a convex footprint along terrain triangle edges before lifting it.
+func drape_polygon(layer:String,footprint:PackedVector2Array,h:float,color:Color):
 	var scale := extent/GRID
-	var pieces := [PackedVector2Array([(a+r)/scale,(b+r)/scale,(b-r)/scale,(a-r)/scale])]
+	var pieces := [Transform2D(0.,Vector2.ONE/scale,0.,Vector2.ZERO)*footprint]
 	for axis in [Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
 		var split := []
 		for poly:PackedVector2Array in pieces:
@@ -119,6 +137,7 @@ func road(seg:Array,base:Vector2):
 	var b := point(seg[1])
 	var dir := a.direction_to(b)
 	if dir==Vector2.ZERO: return
+	cluster((a+b)*.5)
 	var half := float(seg[2])*.5
 	var across := dir.orthogonal()
 	var obs: Dictionary = seg[5]
@@ -181,6 +200,7 @@ func polygon(points:Array) -> PackedVector2Array:
 func building(record:Array):
 	var poly := polygon(record[0])
 	if poly.size()<3: return
+	cluster(poly[0])
 	var h := float(record[1])
 	var seed_id := int(record[2])
 	var wall:Color = [Color("b29e88"),Color("9d7666"),Color("cdbeaa"),Color("a69990"),Color("c3b9a2")][seed_id%5]
@@ -233,27 +253,6 @@ func building(record:Array):
 		var c := poly[indices[i+2]]
 		tri("walls",Vector3(a.x,top,a.y),Vector3(b.x,top,b.y),Vector3(c.x,top,c.y),roof)
 
-func land(record:Array):
-	var colors := {"grass":"80985d","wood":"506f47","forest":"506f47","water":"527b91","park":"80985d","parking":"777879","farmland":"9c985d","sand":"c1aa83"}
-	if not colors.has(record[0]) or record[1].size()>512: return
-	var poly := polygon(record[1])
-	if poly.size()<3: return
-	var indices := Geometry2D.triangulate_polygon(poly)
-	for i in range(0,indices.size(),3):
-		tri("paint",xyz(poly[indices[i]],.03),xyz(poly[indices[i+1]],.03),xyz(poly[indices[i+2]],.03),Color(colors[record[0]]))
-	if record.size()>2:
-		for line in record[2]:
-			var a := point(line[0])
-			var b := point(line[1])
-			strip("paint",a,b,a.direction_to(b).orthogonal()*.08,.055,Color("e1dfce"))
-	if record[0] not in ["forest","wood","park"]: return
-	for k in range(0,poly.size(),3):
-		var base := xyz(poly[k])
-		for j in 6:
-			var a := Vector2.RIGHT.rotated(j*TAU/6)*2.6
-			var b := Vector2.RIGHT.rotated((j+1)*TAU/6)*2.6
-			tri("detail",base+Vector3(a.x,1,a.y),base+Vector3(b.x,1,b.y),base+Vector3.UP*9,Color("486941"))
-
 # Suppress isolated DEM spikes without depending on which neighbours are
 # resident. Each edge is filtered along its own axis only, and corner
 # samples stay fixed, so both tiles compute identical shared elevations.
@@ -276,11 +275,7 @@ func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 	tile_origin = base
 	extent = chart.base(Vector2i(scene.x+1,scene.y+1))-base if chart else Vector2.ONE*span
 	heights = smooth_grid(scene.heights)
-	for key in ["ground","asphalt","walls","detail","paint","furniture"]:
-		var s := SurfaceTool.new()
-		s.begin(Mesh.PRIMITIVE_TRIANGLES)
-		s.set_smooth_group(-1)
-		layers[key] = s
+	for key in ["ground","asphalt","walls","detail","paint","furniture","water"]:
 		counts[key] = 0
 	for y in GRID:
 		for x in GRID:
@@ -293,19 +288,19 @@ func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 		if chart:
 			for piece in chart.outside(row,base+point(row[0]),base+point(row[1])): road(piece,base)
 		else: road(row,base)
-	for row in scene.cover:
-		if not chart or not chart.installed(base+point(row[1][0])): land(row)
+	preload("res://live/surfaces.gd").new().populate(self,scene)
 	for row in scene.buildings:
+		if row.size()>6 and row[6]=="canopy": continue
 		if (counts.walls+counts.detail+counts.paint+counts.asphalt)*450>memory: return {"error":"Increase scenery memory"}
 		if not chart or not chart.installed(base+point(row[0][0])): building(row)
+	preload("res://live/fuel.gd").new().populate(self,scene)
+	preload("res://live/vegetation.gd").new().populate(self,scene)
 	if triangles>=limit: return {"error":"Increase scenery memory"}
-	var tile := {"arrays":{},"shapes":{},"meshes":{},"roads":roads,"cost":0,"counts":counts}
+	var tile := {"arrays":{},"shapes":{},"meshes":{},"roads":roads,"cost":triangles*300,"counts":counts}
 	for key in layers:
-		if counts[key]==0: continue
 		var s:SurfaceTool = layers[key]
 		s.generate_normals()
 		tile.arrays[key] = s.commit_to_arrays()
-		tile.cost += counts[key]*300
 	if OS.get_thread_caller_id()==OS.get_main_thread_id(): publish(tile)
 	return tile
 

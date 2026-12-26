@@ -255,9 +255,12 @@ func mount(key:Vector2i,tile:Dictionary):
 	if tile.has("arrays"): preload("res://live/mesh.gd").publish(tile)
 	var root := Node3D.new()
 	root.position = Vector3(base(key).x,0,base(key).y)
+	var materials := {}
+	tile.decor = []
 	for layer in tile.meshes:
+		var kind:String = layer.get_slice("_",0)
 		var instance := MeshInstance3D.new()
-		instance.name = layer
+		instance.name = layer if materials.has(kind) else kind
 		instance.mesh = tile.meshes[layer]
 		if not texture:
 			var noise := FastNoiseLite.new()
@@ -265,11 +268,17 @@ func mount(key:Vector2i,tile:Dictionary):
 			var image := noise.get_seamless_image(256,256)
 			image.generate_mipmaps()
 			texture = ImageTexture.create_from_image(image)
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://live/exterior.gdshader")
-		mat.set_shader_parameter("grain",texture)
-		mat.set_shader_parameter("layer",["ground","asphalt","walls","paint","detail","furniture"].find(layer))
-		instance.material_override = mat
+		if not materials.has(kind):
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://live/exterior.gdshader")
+			mat.set_shader_parameter("grain",texture)
+			mat.set_shader_parameter("layer",["ground","asphalt","walls","paint","detail","furniture","water"].find(kind))
+			materials[kind] = mat
+		instance.material_override = materials[kind]
+		if kind in ["detail","furniture"]:
+			instance.visibility_range_end_margin = 85 if kind=="detail" else 65
+			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			tile.decor.append(instance)
 		root.add_child(instance)
 		if layer in ["asphalt","ground","walls"]:
 			var body := StaticBody3D.new()
@@ -309,18 +318,9 @@ func set_quality(value:int):
 	for tile in tiles.values():
 		var walls = tile.node.get_node_or_null("walls")
 		if walls: walls.material_override.set_shader_parameter("reach",1. if "--no-enhancements" in OS.get_cmdline_user_args() else [auto_range,210.,950.][quality])
-		var street = tile.node.get_node_or_null("furniture")
-		if street:
-			street.visibility_range_end = [auto_range,210.,950.][quality]
-			street.visibility_range_end_margin = 65
-			street.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			street.visible = not "--no-enhancements" in OS.get_cmdline_user_args()
-		var node = tile.node.get_node_or_null("detail")
-		if not node: continue
-		node.visibility_range_end = [auto_range,210.,950.][quality]
-		node.visibility_range_end_margin = 85
-		node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		node.visible = not "--no-enhancements" in OS.get_cmdline_user_args()
+		for node in tile.get("decor",[]):
+			node.visibility_range_end = [auto_range,210.,950.][quality]
+			node.visible = not "--no-enhancements" in OS.get_cmdline_user_args()
 
 func close():
 	if thread:
