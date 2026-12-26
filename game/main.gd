@@ -165,6 +165,7 @@ func launch(args: PackedStringArray):
 			push_warning("Seattle catalog or terrain unavailable" if seattle else "Elko catalog or terrain unavailable")
 			show_menu()
 			return
+		if menu and menu.offline_start: district.stream.use_pinned()
 		world.add_child(district)
 	elif args.has("--missoula"):
 		var start := args.find("--approach")
@@ -181,6 +182,7 @@ func launch(args: PackedStringArray):
 				return
 			approach = 9+names.find(args[named+1])
 		district = load("res://missoula.gd").new()
+		if menu and menu.offline_start: district.stream.use_pinned()
 		world.add_child(district)
 	else:
 		world.add_child(load("res://track.gd").new())
@@ -400,7 +402,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if code == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
-		if menu:
+		if menu and menu.planner:
+			menu.planner.leave()
+		elif menu:
 			get_tree().quit()
 		elif running and get_tree().paused:
 			show_menu()

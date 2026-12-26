@@ -41,6 +41,13 @@ def run():
         else:
             pts = [[-35.945,-173.268]]+pts[2:]
         with tempfile.TemporaryDirectory() as tmp:
+            if '--prepared' in sys.argv:
+                pre = subprocess.run([*engine,'--headless','--script',ROOT/'tests/prepare_m36.gd',
+                                      '--','seattle','1'],env=dict(os.environ,XDG_DATA_HOME=tmp),
+                                     text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=90)
+                if pre.returncode or 'ERROR:' in pre.stdout or 'PREPARED ' not in pre.stdout:
+                    raise RuntimeError(pre.stdout[:800])
+                args.extend(['--prepared-only','--origin-port','1'])
             route = Path(tmp)/'path.json'
             route.write_text(json.dumps(pts))
             result = subprocess.run([*engine,'--headless','--fixed-fps','60','--script',ROOT/'tests/m35_drive.gd',
@@ -49,6 +56,8 @@ def run():
             if result.returncode or 'ERROR:' in result.stdout:
                 raise RuntimeError((name,result.stdout[:800]))
             data = json.loads(next(x[7:] for x in result.stdout.splitlines() if x.startswith('RESULT ')))
+            if '--prepared' in sys.argv:
+                assert data['attempts']==data['stats']['bytes']==0 and data['stats']['hits']>0
             print(name,'metres',round(data['distance']), 'off pavement',data['rough'],'max error',round(data['error'],2),flush=True)
 
 

@@ -47,6 +47,9 @@ const AREAS = [
 ]
 var tabs: Array[Button] = []
 var current := -1
+var available: Array
+var planner
+var offline_start := false
 
 func _ready():
 	layer = 30
@@ -70,7 +73,7 @@ func _ready():
 	label(left,"Choose scenery",Vector2(54,66),35,WHITE)
 	label(left,"Esc   Exit",Vector2(510,80),15,Color("adc4cc"))
 	var stream = preload("res://highway_stream.gd")
-	var available := [true,not stream.catalog(false,true).spawns.is_empty(),
+	available = [true,not stream.catalog(false,true).spawns.is_empty(),
 		not stream.catalog(true).spawns.is_empty(),not stream.catalog().spawns.is_empty(),true]
 	for i in AREAS.size():
 		var area: Array = AREAS[i]
@@ -149,7 +152,8 @@ func button(host: Control, id: String, words: String, at: Vector2, extent: Vecto
 	return b
 
 func show_area(index: int):
-	if busy: return
+	if busy or planner and planner.job: return
+	planner = null
 	current = index
 	for i in tabs.size(): tabs[i].set_pressed_no_signal(i==index)
 	for child in choices.get_children():
@@ -157,6 +161,9 @@ func show_area(index: int):
 		child.queue_free()
 	var area: Array = AREAS[index]
 	label(choices,area[1],Vector2(54,66),35,WHITE)
+	if index!=4:
+		var prep := button(choices,"PrepareTrip","Prepare trip",Vector2(411,70),Vector2(167,44))
+		prep.pressed.connect(plan_trip.bind(index))
 	var entries: Array = area[3]
 	var pitch := 80 if entries.size()>6 else 92
 	for i in entries.size():
@@ -168,8 +175,23 @@ func show_area(index: int):
 		label(row,"›",Vector2(488,20),25,MINT)
 		row.pressed.connect(launch.bind(index,entry))
 
+func plan_trip(index: int):
+	if busy or current!=index or planner: return
+	for child in choices.get_children():
+		choices.remove_child(child)
+		child.queue_free()
+	planner = preload("res://trip_panel.gd").new()
+	choices.add_child(planner)
+	planner.setup(self,index)
+	planner.back.connect(planner.leave)
+	planner.drive.connect(func(start):
+		if not planner or busy: return
+		offline_start = true
+		busy = true
+		selected.emit(start))
+
 func launch(index: int, entry: Array):
-	if busy or current!=index: return
+	if busy or current!=index or planner: return
 	busy = true
 	var veil := ColorRect.new()
 	veil.color = Color("081820ec")

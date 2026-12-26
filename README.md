@@ -20,7 +20,7 @@ To rebuild after pulling changes, run `tools/bootstrap.sh`, then `tools/export.s
 
 ## Choose a drive
 
-Choose scenery on the left to see its starting points on the right. Switch scenery as often as you like. Only clicking a starting point begins a drive.
+Choose scenery on the left to see its starting points on the right. Switch scenery as often as you like. Click a starting point to drive immediately.
 
 ![Seattle selected in the two-column start menu](reports/scenery/start-menu.png)
 
@@ -31,6 +31,8 @@ Choose scenery on the left to see its starting points on the right. Switch scene
 | [Elko, NV](reports/M3-elko.md) | Follow I‑80 east to [Elburz at exit 317](reports/M34.md), cross under the freeway to head west, or start downtown on East Idaho Street. |
 | [Seattle](reports/M35.md) | Start at the [Space Needle or Great Wheel](reports/seattle-views.md), take [Mercer Street to I-5](reports/mercer.md), cross Denny Way from South Lake Union, explore Fairview Avenue and downtown, or drive west on the Lake Washington floating bridge to the tunnel limit. |
 | Test track | Practice handling, braking and reversing on a closed course. |
+
+For an offline drive, select **Prepare trip**, choose a route or area and check the storage and transfer estimates. Select **Prepare and pin**. After restarting, open **Prepare trip** in the same region and choose **Drive offline**. It uses the pinned start even if you preview another trip. Missoula and US 93 share a pin. See [offline trips and measured coverage](reports/M36.md) for limits and rollback.
 
 If the car rolls over or stays on its side, it automatically returns upright near its last stable position. The trip meter is preserved. Hold **R** to restart from the original starting point instead.
 

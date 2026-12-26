@@ -28,6 +28,8 @@ var source_root: String
 var boxes := {}
 var origin_port := 0
 var offline := false
+var pinned_only := false
+var allowed := {}
 var active := {}
 var workers := {}
 var required := {}
@@ -56,12 +58,23 @@ func _init(nevada := false, seattle := false):
 	var index := args.find("--origin-port")
 	if index>=0 and index+1<args.size(): origin_port = int(args[index+1])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE))
+	if "--prepared-only" in args: use_pinned()
 	for point in manifest.get("blocked_trees",[]):
 		blocked_trees[Vector2(point[0],point[1])] = true
 	for cell in manifest.cells:
 		var z := floori(cell[1]*250.0/manifest.span)
 		var x := floori(cell[0]*250.0/manifest.span)
 		required[Vector2i(cell[0],cell[1])] = ("%d_%d"%[x,z]) if grid else str(z)
+
+func use_pinned():
+	offline = true
+	pinned_only = true
+	allowed = {}
+	var store = preload("res://trip_store.gd").new(self)
+	var entry: Dictionary = store.state().get("current",{}).get(store.region,{})
+	if store.compatible(entry):
+		allowed = entry.bands
+		for id in allowed: manifest.bands[id] = allowed[id]
 
 func verified(path: String, spec: Dictionary) -> PackedByteArray:
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -77,6 +90,9 @@ func verified(path: String, spec: Dictionary) -> PackedByteArray:
 # bytes before publishing. A cache failure must not invalidate a verified
 # in-memory chunk that is already available for the current drive.
 func persist(path: String, bytes: PackedByteArray, spec: Dictionary) -> bool:
+	return preload("res://trip_store.gd").new(self,false).persist(path,bytes,spec)
+
+func write_verified(path: String, bytes: PackedByteArray, spec: Dictionary) -> bool:
 	var stage := ProjectSettings.globalize_path(path+"."+str(OS.get_process_id())+".tmp")
 	var f := FileAccess.open(stage,FileAccess.WRITE)
 	if not f: return false
@@ -90,6 +106,7 @@ func persist(path: String, bytes: PackedByteArray, spec: Dictionary) -> bool:
 
 # Only immutable source bytes cross the cache boundary. Never deserialize objects.
 func prepare(id: String, spec: Dictionary) -> Dictionary:
+	if pinned_only and (not allowed.has(id) or allowed[id].sha!=spec.sha): return {}
 	var path: String = CACHE+spec.sha+".bin"
 	var bytes := verified(path,spec)
 	var hit := not bytes.is_empty()
@@ -115,6 +132,9 @@ func available(p: Vector2) -> bool:
 	var key := Vector2i((p/250).floor())
 	return not required.has(key) or active.has(required[key])
 
+func prefetch_distance() -> float:
+	return 1450 if city else (3100 if grid else 5200)
+
 func update(district, pos: Vector2, immediate: bool):
 	for id in manifest.bands:
 		var distance: float
@@ -130,7 +150,7 @@ func update(district, pos: Vector2, immediate: bool):
 				active.erase(id)
 				stats.retired+=1
 			continue
-		if distance>(1450 if city else (3100 if grid else 5200)):
+		if distance>prefetch_distance():
 			if workers.has(id) and not workers[id].is_alive():
 				workers[id].wait_to_finish()
 				workers.erase(id)

@@ -64,6 +64,7 @@ func validate(area:String):
         seen.append(id)
     var expected:=AREAS.duplicate()
     if area: expected.append_array(ROWS[area])
+    if area and area!="Track": expected.append("PrepareTrip")
     seen.sort()
     expected.sort()
     check(expected==seen,"visible controls after "+area+" "+str(seen))

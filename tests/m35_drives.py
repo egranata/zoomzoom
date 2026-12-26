@@ -13,6 +13,7 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from tools.m3.regions import lookup
+from prepare_m36 import pin
 
 
 def path(region):
@@ -69,12 +70,14 @@ def run(region,engine):
         threading.Thread(target=origin.serve_forever,daemon=True).start()
         route = Path(home)/'route.json'
         route.write_text(json.dumps(path(region)))
+        reference = None
         for mode in ('cold','warm','offline'):
             args = ['--menu' if region=='seattle' else '--missoula','--origin-port',port,'--profile-stream']
             if mode=='offline':
+                pin(engine,home,region,origin)
                 origin.shutdown()
                 origin.server_close()
-                args.append('--offline-cache')
+                args.extend(['--offline-cache','--prepared-only'])
             origin.gets = 0
             command = [*engine,'--headless','--fixed-fps','60','--script',ROOT/'tests/m35_drive.gd','--',*args,route]
             result = subprocess.run(["/usr/bin/time","-f","RSS %M",*command],env=dict(os.environ,XDG_DATA_HOME=home),stdout=subprocess.PIPE,
@@ -83,6 +86,12 @@ def run(region,engine):
                 raise RuntimeError(result.stdout[:500])
             data = json.loads(next(line[7:] for line in result.stdout.splitlines() if line.startswith('RESULT ')))
             samples = data.pop('samples')
+            if reference is None:
+                reference = samples
+            else:
+                assert samples == reference, (region,mode,'trajectory changed')
+                assert data['stats']['bytes']==0 and data['attempts']==0
+            data['tiles_per_s'] = round(data['generated']/data['seconds'],2)
             data["peak_rss_kib"] = int(next(line[4:] for line in result.stdout.splitlines() if line.startswith("RSS ")))
             transitions = []
             if region=='seattle':

@@ -16,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from tools.m3.regions import lookup
+sys.path.insert(0,str(ROOT/'tests'))
+from prepare_m36 import pin
 
 PACK = ROOT / 'game/m3/elko'
 
@@ -132,7 +134,7 @@ class Origin(SimpleHTTPRequestHandler):
 def drive(engine, home, mode, port, logs):
     args = ['--origin-port',str(port)]
     if mode=='offline':
-        args.append('--offline-cache')
+        args.extend(['--offline-cache','--prepared-only'])
     command = [*engine,'--headless','--fixed-fps','60','--script',
                ROOT/'tests/elko/roundtrip.gd','--','--elko','--approach','1',
                '--profile-stream',*args,home/'route.json']
@@ -149,6 +151,15 @@ def drive(engine, home, mode, port, logs):
     samples = summary.pop('samples')
     print(mode,summary,crossings(samples),flush=True)
     return (samples,summary['landmarks']),summary
+
+
+def compare_trace(reference, actual, mode):
+    expected, landmarks = reference
+    samples, signs = actual
+    assert landmarks == signs, (mode, 'landmarks changed')
+    assert len(expected) == len(samples), (mode, 'sample count', len(expected), len(samples))
+    for i, (first, other) in enumerate(zip(expected, samples)):
+        assert first == other, (mode, 'first mismatch at tick', i*60, first, other)
 
 
 def snapshot(home):
@@ -178,16 +189,18 @@ def run(home, engine, logs):
             server.requests.clear()
             warm,second = drive(engine,home,'warm',port,logs)
             assert not server.requests and second['attempts']==second['stream']['bytes']==0
-            assert cold==warm and pinned==snapshot(home)
+            assert pinned==snapshot(home), 'warm cache changed'
+            pin(engine,home,'elko',server)
+            pinned = snapshot(home)
         finally:
             server.shutdown()
             thread.join()
-    # Freeze the verified route objects in this private cache for the restart.
-    for path in home.rglob('*.bin'):
-        path.chmod(0o444)
     offline,third = drive(engine,home,'offline',port,logs)
     assert third['attempts']==third['stream']['bytes']==0
-    assert cold==offline and pinned==snapshot(home)
+    assert pinned==snapshot(home), 'offline cache changed'
+    # Always collect the disconnected pass before comparing physics traces.
+    compare_trace(cold,warm,'warm')
+    compare_trace(cold,offline,'offline')
     print('PASS: three matching traces and cache digests')
 
 

@@ -66,6 +66,8 @@ Migrate Missoula and Lolo enhancements without losing custom models. Exercise bo
 
 Support route and area preparation with coverage and byte estimates, pinning, budget controls, explicit refresh and rollback. Confirm that the tested route and alternate exits survive a disconnected restart. Compare cold, warm and offline passes, including failure injection. Publish measured limitations and obtain independent review for each increment. Keep each approved increment in its own commit.
 
+[Implementation and measurements](../reports/M36.md) cover preset routes and areas in the shipped catalogs, with [independent review](../reports/review-m36.md). Manual review is pending. GPS guidance remains a separate proposal.
+
 #### Proposal · GPS navigation
 
 Let the driver enter a waypoint by street address, place name or latitude and longitude. Resolve text to coordinates using the prepared region’s search index, offer a choice for ambiguous matches and preview the destination on the map. Explain invalid coordinates, missing coverage and unreachable destinations. Offer to prepare missing scenery before departure.
