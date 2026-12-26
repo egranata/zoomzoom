@@ -83,6 +83,9 @@ func _areas(names: Array, first: int):
 		_route(names[i]+"  ·  3 km radius",first+i,[stream.manifest.spawns[i].point],3000.)
 
 func _route(title: String, start: int, points: Array, radius := 0.):
+	_add(title,"Area" if radius else "Route",start,band_ids(points,radius))
+
+func band_ids(points: Array, radius := 0.) -> Array:
 	# Conservative boxes cover every point along each leg, plus the complete
 	# live prefetch radius and one kilometre for exits and changes of lane.
 	var margin: float = stream.prefetch_distance()+(radius if radius else 1000.)
@@ -97,7 +100,7 @@ func _route(title: String, start: int, points: Array, radius := 0.):
 			else:
 				var z: float = int(id)*stream.manifest.span
 				if z<=corridor.end.y and z+stream.manifest.span>=corridor.position.y: ids[id] = true
-	_add(title,"Area" if radius else "Route",start,ids.keys())
+	return ids.keys()
 
 func plans() -> Array:
 	return options.duplicate(true)
@@ -105,16 +108,19 @@ func plans() -> Array:
 func state() -> Dictionary:
 	if not FileAccess.file_exists(INDEX):
 		if DirAccess.dir_exists_absolute(INDEX): return {}
-		return {"disk":DEFAULT_DISK,"current":{},"previous":{}}
+		return {"disk":DEFAULT_DISK,"current":{},"previous":{},"saved":{}}
 	var content := FileAccess.get_file_as_string(INDEX)
 	if content.length()<66 or content.left(64)!=content.substr(65).sha256_text(): return {}
 	var data = JSON.parse_string(content.substr(65))
 	if not data is Dictionary or typeof(data.get("disk")) not in [TYPE_INT,TYPE_FLOAT] or data.disk<=0: return {}
-	for slot in ["current","previous"]:
+	if not data.has("saved"): data.saved = {}
+	for slot in ["current","previous","saved"]:
 		if not data.get(slot) is Dictionary: return {}
-		for entry in data[slot].values():
+		for key in data[slot]:
+			var entry = data[slot][key]
 			if not entry is Dictionary or not entry.get("objects") is Dictionary: return {}
 			if not entry.get("title") is String or not entry.get("catalog") is String: return {}
+			if slot=="saved" and (not _digest(key) or not entry.objects.has(key)): return {}
 			for sha in entry.objects:
 				if not _digest(sha) or typeof(entry.objects[sha]) not in [TYPE_FLOAT,TYPE_INT] or int(entry.objects[sha])<=0: return {}
 	return data
@@ -150,7 +156,7 @@ func _save(data: Dictionary) -> bool:
 
 func _pins(data: Dictionary) -> Dictionary:
 	var pins := {}
-	for slot in ["current","previous"]:
+	for slot in ["current","previous","saved"]:
 		for entry in data[slot].values(): pins.merge(entry.objects)
 	return pins
 

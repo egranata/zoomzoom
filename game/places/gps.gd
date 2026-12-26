@@ -9,6 +9,7 @@ var preview := Control.new()
 var note:Label
 var guidance:Label
 var begin:Button
+var save:Button
 var cancel:Button
 var launch:Button
 var prepare:Button
@@ -83,6 +84,8 @@ func setup(host):
 	begin = button(panel,"Navigate","Start navigation",Vector2(668,598),Vector2(258,54))
 	begin.add_theme_stylebox_override("normal",style(Color("146959")))
 	begin.pressed.connect(accept)
+	save = button(panel,"SaveTrip","Save trip",Vector2(331,598),Vector2(258,54))
+	save.pressed.connect(save_trip)
 	prepare = button(panel,"Prepare","Prepare full drive",begin.position,begin.size)
 	prepare.pressed.connect(load_missing)
 	find_route = button(panel,"RoadRoute","Find road route",begin.position,begin.size)
@@ -111,6 +114,7 @@ func open():
 	panel.show()
 	cancel.visible = not destination.is_empty()
 	begin.hide()
+	save.hide()
 	prepare.hide()
 	pending = {}
 	candidate = {}
@@ -147,6 +151,7 @@ func invalidate():
 	pending = {}
 	candidate = {}
 	begin.hide()
+	save.hide()
 	prepare.hide()
 	note.text = "Choose a destination to preview the drive."
 	preview.queue_redraw()
@@ -200,6 +205,7 @@ func plan(place:Dictionary,reroute:=false):
 	recalculating = reroute
 	if not reroute: abandon()
 	begin.hide()
+	save.hide()
 	prepare.hide()
 	pending = {}
 	candidate = place
@@ -301,6 +307,9 @@ func show_trip(result:Dictionary):
 
 func refresh_offer():
 	if not trip_path or preparing: return
+	begin.hide()
+	save.hide()
+	pending = {}
 	var gen = game.generator()
 	draft.release()
 	if not Highway.Store.reserve(draft.get_instance_id(),highway.spec,gen.cache,highway.link):
@@ -443,7 +452,23 @@ func finish_plan(result:Dictionary):
 	if draft.protected:
 		note.text += "\nDrive ready · %d scenery tiles cached"%draft.protected.size()
 	begin.show()
+	save.disabled = false
+	save.show()
 	preview.queue_redraw()
+
+func save_trip():
+	if not panel.visible or not pending or save.disabled: return
+	var source = game.generator().cache if game.live else game.district.stream
+	var store = preload("res://places/saved_trips.gd").new(source,not game.live)
+	var result:Dictionary = store.capture(self)
+	note.text = result.message
+	save.disabled = result.ok
+
+func restore(trip:Dictionary):
+	drive.roads = trip.get("graph",{})
+	candidate = trip.destination
+	pending = trip.route
+	accept()
 
 func accept():
 	if not pending: return

@@ -52,6 +52,8 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 
 Press **G** or click **Set GPS**. Enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
 
+Choose **Save trip** from a finished GPS preview to keep the current car location, destination, route and scenery for offline use. On the start screen, open **Saved trips**, select a drive and choose **Drive offline**. Guidance starts automatically at the saved origin. **Remove** asks for confirmation and releases only that trip’s storage reservation. See [saved trips](reports/saved-trips.md) for storage and offline limits.
+
 To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. Traffic estimates are planned for M5.
 
 Try **Downtown Elko** to **Jackpot, NV**. In GPS, enable **Allow online lookup and scenery downloads**, then choose **Preview route**. For a new long trip that leaves installed coverage, **Find road route** sends the start and destination coordinates to OSRM. GPS shows the route and the number of scenery tiles before any route preparation begins. Leave **Use vector scenery for this trip** checked for a smaller download. This changes scenery for the current driving session and preserves your saved imagery preference.

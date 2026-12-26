@@ -59,7 +59,8 @@ func collect(key:Vector2i,settings:Dictionary) -> Dictionary:
 
 func acquire(key:Vector2i,settings:Dictionary) -> Dictionary:
 	var link := ROOT+"world4_%d_%d_%d.json"%[key.x,key.y,int(settings.photo)]
-	var index := read(link)
+	var fixed:Dictionary = settings.get("saved_tiles",{}) if settings.get("saved_photo")==settings.photo else {}
+	var index:Dictionary = fixed[key] if fixed.has(key) else read(link)
 	var store = Store.new(stream,false)
 	if index.get("sha") is String and store._digest(index.sha) and typeof(index.get("size")) in [TYPE_INT,TYPE_FLOAT] and index.size>0 and index.size<=settings.memory:
 		var bytes:PackedByteArray = stream.verified(ROOT+index.sha+".bin",index)

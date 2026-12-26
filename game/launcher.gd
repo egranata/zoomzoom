@@ -15,6 +15,7 @@ var busy := false
 var offline_start := false
 var world := {}
 var location := {}
+var saved_trip := {}
 var options := {}
 var picker
 var list:ItemList
@@ -54,6 +55,7 @@ func _ready():
 	button(home,"Track","Test track",Vector2(427,605),Vector2(174,45)).pressed.connect(func():launch(-1))
 	label(home,"© OpenStreetMap contributors    ·    openstreetmap.org/copyright",Vector2(64,677),13,MUTED)
 	label(home,"YOUR PLACES",Vector2(730,47),15,MINT)
+	button(home,"SavedTrips","Saved trips",Vector2(1033,29),Vector2(185,45)).pressed.connect(show_trips)
 	category = OptionButton.new()
 	category.name = "PlaceList"
 	category.position = Vector2(730,92)
@@ -121,6 +123,14 @@ func back():
 		return
 	clear_panel()
 	home.show()
+
+func show_trips():
+	if busy or not home.visible: return
+	home.hide()
+	clear_panel()
+	planner = preload("res://places/saved_panel.gd").new()
+	choices.add_child(planner)
+	planner.setup(self)
 
 func settings():
 	home.hide()

@@ -197,7 +197,16 @@ func launch(args: PackedStringArray):
 		world.add_child(district)
 	else:
 		world.add_child(load("res://track.gd").new())
-	if district and not live and menu and menu.location and not menu.offline_start:
+	var saved:Dictionary = menu.saved_trip if menu else {}
+	if saved:
+		if not live:
+			if saved.generated: district.extend(saved.origin,travel,true)
+			else: district.saved_start = saved.start
+		if generator():
+			generator().settings.version = saved.version
+			generator().start = saved.start
+			generator().ready_to_drive = true
+	elif district and not live and menu and menu.location and not menu.offline_start:
 		var place:Dictionary = menu.location
 		var exterior := preload("res://places/geo.gd").match_region(place)==300
 		if not exterior and not place.has("start") and not district.locate(place):
@@ -261,12 +270,18 @@ func launch(args: PackedStringArray):
 	add_child(camera)
 	hud()
 	running = true
+	if saved: gps.restore(saved)
 	view(1.0)
 	if district: guard_scenery(Vector2(car.map_position.x,car.map_position.z),true)
 
 func configure_region():
 	if not menu: return
-	if menu.offline_start:
+	if menu.saved_trip:
+		district.stream.offline = true
+		district.stream.pinned_only = true
+		district.stream.allowed = menu.saved_trip.bands
+		for id in district.stream.allowed: district.stream.manifest.bands[id] = district.stream.allowed[id]
+	elif menu.offline_start:
 		district.stream.use_pinned()
 	elif menu.location and not district.stream.pinned_only and not district.stream.origin_port:
 		# Address/coordinate drives can always read the installed game pack.

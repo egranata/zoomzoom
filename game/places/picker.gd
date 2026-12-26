@@ -59,7 +59,7 @@ func setup(host,action:String,enabled:bool):
 	go.add_theme_stylebox_override("normal",ui.style(Color("146959")))
 	go.add_theme_font_size_override("font_size",20)
 	go.pressed.connect(submit)
-	star = ui.button(self,"Favorite","Save",Vector2(421,346),Vector2(116,58))
+	star = ui.button(self,"Favorite","Save place",Vector2(421,346),Vector2(116,58))
 	star.pressed.connect(favorite)
 	clear_result()
 
@@ -97,7 +97,7 @@ func clear_result():
 	notice.text = "Online searches send the submitted address to Photon. Map providers receive the approximate area. Leave off for offline use."
 	go.disabled = false
 	star.disabled = false
-	star.text = "Save"
+	star.text = "Save place"
 
 func fill(p:Dictionary):
 	clear_result()
@@ -110,7 +110,7 @@ func fill(p:Dictionary):
 	update_star()
 
 func update_star():
-	star.text = "Save"
+	star.text = "Save place"
 	for saved in Geo.prefs().saved:
 		if saved.lat==chosen_place.lat and saved.lon==chosen_place.lon: star.text = "Unsave"
 

@@ -100,6 +100,7 @@ func elevation(x: float,z: float) -> float:
 	return terrain_grid.at(x,z)
 
 var custom_start := {}
+var saved_start
 
 func locate(place:Dictionary) -> bool:
 	var geo = preload("res://places/geo.gd")
@@ -111,6 +112,9 @@ func locate(place:Dictionary) -> bool:
 	return not custom_start.is_empty()
 
 func spawn(index: int) -> Transform3D:
+	if saved_start!=null:
+		focus(Vector2(saved_start.origin.x,saved_start.origin.z),true)
+		return saved_start
 	if extension and extension.external_start:
 		if extension.ready_to_drive: focus(Vector2(extension.start.origin.x,extension.start.origin.z),true)
 		return extension.start

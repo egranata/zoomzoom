@@ -14,8 +14,14 @@ func release():
 	roads.clear()
 
 func retain(gen,key:Vector2i,spec:Dictionary) -> bool:
-	var link := Job.ROOT+"world4_%d_%d_%d.json"%[key.x,key.y,int(gen.settings.photo if photo==null else photo)]
-	if not spec or not Store.reserve(get_instance_id(),spec,gen.cache,link): return false
+	var use_photo:bool = gen.settings.photo if photo==null else photo
+	var link := Job.ROOT+"world4_%d_%d_%d.json"%[key.x,key.y,int(use_photo)]
+	var fixed:Dictionary = gen.settings.get("saved_tiles",{})
+	if not spec: return false
+	if use_photo==gen.settings.get("saved_photo") and fixed.get(key)==spec:
+		# Already pinned, independent of the current mutable link.
+		if gen.cache.verified(Job.ROOT+spec.sha+".bin",spec).is_empty(): return false
+	elif not Store.reserve(get_instance_id(),spec,gen.cache,link): return false
 	protected[key] = spec
 	return true
 

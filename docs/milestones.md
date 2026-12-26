@@ -112,6 +112,8 @@ Implement the GPS proposal above with the same location picker. Show route, mane
 
 Expand tested starts and arbitrary road selection across the three sets, add saved trips, map previews and a pack manager, and refine local vegetation, waterways, lots and fuel station access. Improve the public-source importer and optional mirrors. Review unresolved data gaps and high-priority landmarks.
 
+**M4.1 · [Saved trips](../reports/saved-trips.md)**. Save a completed GPS preview with its starting pose, destination, driving directions and verified scenery. Reopen it after a disconnected restart or remove it while retaining data shared with other offline drives.
+
 **Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road
