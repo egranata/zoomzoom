@@ -5,7 +5,10 @@ const Router = preload("res://places/router.gd")
 var game
 var panel := ColorRect.new()
 var picker = preload("res://places/picker.gd").new()
-var preview := Control.new()
+var preview := preload("res://places/preview_map.gd").new()
+var local_roads := PackedVector2Array()
+var queued_pin := {}
+var cursor_label:Label
 var note:Label
 var guidance:Label
 var begin:Button
@@ -77,7 +80,12 @@ func setup(host):
 	preview.size = Vector2(548,391)
 	preview.clip_contents = true
 	panel.add_child(preview)
-	preview.draw.connect(draw_map)
+	preview.picked.connect(pick_destination)
+	label(panel,"Click a road to preview a destination",Vector2(668,44),16,Color("adc4cc"))
+	cursor_label = label(panel,"",Vector2(960,44),16,Color("80f1c0"))
+	cursor_label.size = Vector2(256,25)
+	cursor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	preview.mouse_exited.connect(func(): cursor_label.text = "")
 	note = label(panel,"",Vector2(668,486),18,Color("b3dde5"))
 	note.size = Vector2(548,95)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -120,8 +128,10 @@ func open():
 	candidate = {}
 	if worker: discarded = true
 	note.text = "Choose a destination to preview the drive." if not destination else "Navigating to "+destination.label
-	preview.queue_redraw()
-	picker.address.grab_focus()
+	local_roads = loaded_roads()
+	refresh_map()
+	if picker.by_position.button_pressed: picker.latitude.grab_focus()
+	else: picker.address.grab_focus()
 
 func abandon():
 	if request:
@@ -146,6 +156,7 @@ func abandon():
 	wider = false
 
 func invalidate():
+	queued_pin = {}
 	if worker: discarded = true
 	abandon()
 	pending = {}
@@ -154,13 +165,14 @@ func invalidate():
 	save.hide()
 	prepare.hide()
 	note.text = "Choose a destination to preview the drive."
-	preview.queue_redraw()
+	refresh_map(false)
 
 func close():
 	if not panel.visible: return
 	if worker: discarded = true
 	picker.clear_result()
 	panel.hide()
+	local_roads.clear()
 	get_tree().paused = false
 	game.pressed = ""
 	game.previous = ""
@@ -202,6 +214,7 @@ func plan(place:Dictionary,reroute:=false):
 		note.text = "Finishing the previous request. Please try again in a moment."
 		return
 	if not Geo.valid(place): return
+	discarded = false
 	recalculating = reroute
 	if not reroute: abandon()
 	begin.hide()
@@ -209,7 +222,7 @@ func plan(place:Dictionary,reroute:=false):
 	prepare.hide()
 	pending = {}
 	candidate = place
-	preview.queue_redraw()
+	if not reroute: refresh_map()
 	var start := position2()
 	var end := Geo.project(game.district.data.origin,place)
 	var gen = game.generator()
@@ -317,7 +330,7 @@ func refresh_offer():
 		return
 	draft.photo = gen.settings.photo and not vectors.button_pressed
 	checked_route = trip_path
-	preview.queue_redraw()
+	refresh_map()
 	if offer(DriveCache.corridor(gen,trip_path.points)):
 		note.text = distance(trip_path.length)+" via OSRM · "+note.text
 	else: finish_plan(trip_path)
@@ -454,7 +467,7 @@ func finish_plan(result:Dictionary):
 	begin.show()
 	save.disabled = false
 	save.show()
-	preview.queue_redraw()
+	refresh_map()
 
 func save_trip():
 	if not panel.visible or not pending or save.disabled: return
@@ -559,50 +572,71 @@ func _process(_delta:float):
 		job = null
 		worker = null
 		finish_plan(result)
+		if queued_pin:
+			var next := queued_pin
+			queued_pin = {}
+			plan(next)
 	if preparing or download: advance()
+	if panel.visible:
+		var pixel := preview.get_local_mouse_position()
+		if Rect2(Vector2.ZERO,preview.size).has_point(pixel):
+			var point := preview.to_map(pixel)
+			var place := Geo.unproject(game.district.data.origin,point)
+			cursor_label.text = "%.5f, %.5f"%[place.lat,place.lon] if Geo.valid(place) else ""
+		else: cursor_label.text = ""
 	if get_tree().paused or not route or worker or game.ticks<next_fix: return
 	next_fix = game.ticks+8
 	update(position2())
 
-func draw_map():
-	preview.draw_rect(Rect2(Vector2.ZERO,preview.size),Color("12293a"))
-	var origin := position2()
-	if not candidate:
-		var map = game.street_map
-		var center:Vector2i = map.cell(origin)
-		var seen := {}
-		for x in range(center.x-5,center.x+6):
-			for y in range(center.y-4,center.y+5):
-				for segment in map.grid.get(Vector2i(x,y),[]):
-					if seen.has(segment): continue
-					seen[segment] = true
-					var a:Vector2 = (segment[0]-origin)*.7+preview.size*.5
-					var b:Vector2 = (segment[1]-origin)*.7+preview.size*.5
-					preview.draw_line(a,b,Color("587791"),maxf(1.7,segment[2]*.86),true)
-		preview.draw_circle(preview.size*.5,8,Color("80f1c0"))
-		return
-	var goal := Geo.project(game.district.data.origin,candidate)
-	var box := Rect2(origin,Vector2.ZERO).expand(goal)
+# Use the street map's existing geometry. Each segment can occupy several
+# buckets, so take it only from the bucket containing its lower corner.
+func loaded_roads() -> PackedVector2Array:
+	var roads := PackedVector2Array()
+	var map = game.street_map
+	for cell in map.grid:
+		for segment in map.grid[cell]:
+			if map.cell(segment[0].min(segment[1]))!=cell: continue
+			roads.append(segment[0])
+			roads.append(segment[1])
+	return roads
+
+func refresh_map(reset:=true):
+	if not panel.visible: return
 	var shown := pending if pending else trip_path
-	for p in shown.get("points",[]): box = box.expand(p)
-	box = box.grow(40.)
-	var scale_factor := minf(500./box.size.x,345./box.size.y)
-	var offset := preview.size*.5-box.get_center()*scale_factor
-	if shown:
-		var roads:PackedVector2Array = shown.roads
-		var lines := PackedVector2Array()
-		for i in range(0,roads.size(),2):
-			var a := roads[i]*scale_factor+offset
-			var b := roads[i+1]*scale_factor+offset
-			if not Rect2(Vector2.ZERO,preview.size).intersects(Rect2(a,b-a).abs().grow(1)): continue
-			lines.append(a)
-			lines.append(b)
-		if lines: preview.draw_multiline(lines,Color("456073"),1.7)
-		var points := PackedVector2Array()
-		for p in shown.points: points.append(p*scale_factor+offset)
-		if points.size()>1: preview.draw_polyline(points,Color("46bfff"),5,true)
-	preview.draw_circle(origin*scale_factor+offset,7,Color("80f1c0"))
-	preview.draw_circle(goal*scale_factor+offset,7,Color("ff837d"))
+	var target := candidate
+	if not target and destination and route:
+		target = destination
+		shown = {"points":game.street_map.route}
+	var goal := Geo.project(game.district.data.origin,target) if target else Vector2.INF
+	var roads:PackedVector2Array = shown.get("roads",PackedVector2Array())
+	preview.set_view(position2(),goal,shown.get("points",PackedVector2Array()),
+			roads if roads else local_roads,reset)
+
+func pick_destination(point:Vector2):
+	if not panel.visible: return
+	if preparing or download or request:
+		note.text = "Finish or cancel the current request before choosing another point."
+		return
+	if not point.is_finite() or not game.driving_bounds().has_point(point):
+		picker.clear_result()
+		note.text = "Outside this drive’s scenery coverage. Choose another point."
+		return
+	var latlon := Geo.unproject(game.district.data.origin,point)
+	var place := Geo.coordinates("%.7f"%latlon.lat,"%.7f"%latlon.lon)
+	if not place: return
+	picker.fill(place)
+	picker.by_position.button_pressed = true
+	picker.address.text = ""
+	picker.notice.text = "Map pin   ·   "+place.label
+	# A* can still be finishing an earlier click. The edited signal has
+	# invalidated its result. Keep only the most recent click until it exits.
+	if worker:
+		queued_pin = place
+		candidate = place
+		refresh_map(false)
+		note.text = "Finding a driving route…"
+	else:
+		plan(place)
 
 func _exit_tree():
 	if download:

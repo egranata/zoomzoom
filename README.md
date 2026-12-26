@@ -50,9 +50,11 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 
 ## Navigate while driving
 
-Press **G** or click **Set GPS**. Enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
+Press **G** or click **Set GPS**. Click a road on the preview map to set a destination, or enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
 
-Choose **Save trip** from a finished GPS preview to keep the current car location, destination, route and scenery for offline use. On the start screen, open **Saved trips**, select a drive and choose **Drive offline**. Guidance starts automatically at the saved origin. **Remove** asks for confirmation and releases only that trip’s storage reservation. See [saved trips](reports/saved-trips.md) for storage and offline limits.
+Drag the preview to pan, scroll to zoom at the pointer or use **+** and **−**. **Fit** returns to the whole route or your starting position. The coordinates above the map follow the pointer. Opening GPS during navigation shows the remaining route.
+
+Choose **Save trip** from a finished GPS preview to keep the current car location, destination, route and scenery for offline use. On the start screen, open **Saved trips**, select a drive to inspect its route, then choose **Drive offline**. Panning and zooming here leave the saved route unchanged. Guidance starts automatically at the saved origin. **Remove** asks for confirmation and releases only that trip’s storage reservation. See [saved trips](reports/saved-trips.md) for storage and offline limits.
 
 To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. Traffic estimates are planned for M5.
 
@@ -62,7 +64,7 @@ Choose **Prepare full drive** and then **Start navigation**. Initial preparation
 
 To reuse the route offline, keep the same aerial setting, leave online access off and choose **Check cached drive** if prompted. The active route is protected from cache eviction until navigation ends. For more space adjust **Settings** before starting. Road connectivity, provider availability and your storage and transfer limits still apply. See [long drives and test results](reports/long-drives.md).
 
-![GPS preview from South Lake Union to the Space Needle](reports/scenery/gps.png)
+![GPS preview from South Lake Union to the Space Needle](reports/scenery/map-preview.png)
 
 ## Keyboard controls
 

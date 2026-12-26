@@ -114,6 +114,8 @@ Expand tested starts and arbitrary road selection across the three sets, add sav
 
 **M4.1 · [Saved trips](../reports/saved-trips.md)**. Save a completed GPS preview with its starting pose, destination, driving directions and verified scenery. Reopen it after a disconnected restart or remove it while retaining data shared with other offline drives.
 
+**M4.2 · [Interactive map previews](../reports/map-previews.md)**. Inspect the remaining drive, pan and zoom, pick a destination on the GPS map and preview saved trips before starting. Preserve offline behavior and the active drive until the driver confirms replacement.
+
 **Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road

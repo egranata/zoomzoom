@@ -21,6 +21,8 @@ func capture(gps) -> Dictionary:
 		return _result(false,"Choose a longer drive to save.")
 	var snapshot := {
 		"format":1,"origin":origin,"destination":gps.candidate,"route":path,
+		"goal":Geo.project(game.district.data.origin,gps.candidate),
+		"streets":preview_streets(path.points,gps.pending.roads),
 		"start":Transform3D(Basis(Vector3.UP,game.car.rotation.y),game.car.map_position),
 		"host":300 if game.live else (200 if stream.city else (100 if stream.grid else 0)),
 		"bands":{},"tiles":{},"graph":{},"photo":false,"version":"","generated":gen!=null,
@@ -50,6 +52,20 @@ func capture(gps) -> Dictionary:
 	var result := _publish(snapshot)
 	writer.unlock()
 	return result
+
+# The router may have inspected a whole region. Keep at most 128 KiB of
+# street context around this route, independent of the car's live road graph.
+func preview_streets(points:PackedVector2Array,roads:PackedVector2Array) -> PackedVector2Array:
+	var box := Rect2(points[0],Vector2.ZERO)
+	for point in points: box = box.expand(point)
+	box = box.grow(maxf(500.,box.size.length()*.3))
+	var nearby := PackedVector2Array()
+	for i in range(1,roads.size(),2):
+		if not box.intersects(Rect2(roads[i-1],roads[i]-roads[i-1]).abs(),true): continue
+		nearby.append(roads[i-1])
+		nearby.append(roads[i])
+		if nearby.size()>=16384: break
+	return nearby
 
 func _publish(snapshot:Dictionary) -> Dictionary:
 	var data := state()
@@ -92,21 +108,38 @@ func remove(key:String) -> bool:
 	writer.unlock()
 	return ok
 
+# Selection reads only the verified trip snapshot. Driving still rechecks
+# every pinned object, even if a previous preview succeeded.
+func route_preview(key:String) -> Dictionary:
+	var trip := _read_trip(key,false)
+	if trip.has("error"): return trip
+	var p:Vector3 = trip.start.origin
+	var points:PackedVector2Array = trip.route.points
+	# Older saves only recorded the road endpoint and polyline.
+	return {"start":Vector2(p.x,p.z),"goal":trip.get("goal",points[-1]),
+		"points":points,"roads":trip.get("streets",PackedVector2Array())}
+
 func reopen(key:String) -> Dictionary:
+	return _read_trip(key,true)
+
+func _read_trip(key:String,full:bool) -> Dictionary:
 	var entry:Dictionary = state().get("saved",{}).get(key,{})
 	if not entry: return {"error":"Saved trip unavailable."}
 	var bytes := PackedByteArray()
 	for sha in entry.objects:
+		if not full and sha!=key: continue
 		var chunk:PackedByteArray = stream.verified(ROOT+sha+".bin",{"sha":sha,"size":entry.objects[sha]})
 		if not chunk: return {"error":"Missing or damaged trip data. Remove this trip and prepare it again."}
 		if sha==key: bytes = chunk
 	var trip = bytes_to_var(bytes)
 	if not trip is Dictionary or trip.get("format")!=1: return {"error":"Unsupported saved trip format."}
+	if not trip.get("start") is Transform3D or not trip.get("route") is Dictionary or not trip.route.get("points") is PackedVector2Array or trip.route.points.size()<2:
+		return {"error":"Damaged saved route. Remove this trip and prepare it again."}
 	var expected := {key:float(bytes.size())}
 	for spec in trip.tiles.values()+trip.bands.values():
 		expected[spec.sha] = float(spec.size)
 	if expected!=entry.objects: return {"error":"Damaged trip index. Remove this trip and prepare it again."}
-	if trip.host!=300:
+	if full and trip.host!=300:
 		var source = Stream.new(trip.host==100,trip.host==200)
 		var current = preload("res://trip_store.gd").new(source)
 		if not current.base_sha or current.base_sha!=trip.base:
