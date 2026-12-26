@@ -56,7 +56,7 @@ Connect background scheduling to the native game. Predict reachable branches and
 
 ### M3.4 · Validate Elko at highway speed
 
-Curate the disk around the frozen Elko center. Model interchanges, divided carriageways, shoulders, desert vegetation and surrounding relief. Offer eastbound starts west and just east of town via the menu. Generate margins through complete interchanges, extending as far as the test requires. Complete the [I-80 drive](validation.md) against the cold test origin and after an offline restart.
+See the [playable Elko checkpoint](../reports/M3-elko.md) for the validated scope and remaining drive checks. Curate the disk around the frozen Elko center. Model interchanges, divided carriageways, shoulders, desert vegetation and surrounding relief. Offer eastbound starts west and just east of town via the menu. Generate margins through complete interchanges, extending as far as the test requires. Complete the [I-80 drive](validation.md) against the cold test origin and after an offline restart.
 
 ### M3.5 · Cross all three boundaries
 

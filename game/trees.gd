@@ -200,14 +200,14 @@ func build(ids: Array, suffix: String, tile: Node3D) -> void:
 		var xy: Array = id if id is Array else district.data.trees[int(id)]
 		if district.stream.blocked_trees.has(Vector2(xy[0],xy[1])): continue
 		var base := Vector3(xy[0],district.elevation(xy[0],xy[1])-.10,xy[1])
-		if Vector2(base.x-3613.4,base.z+4271.83).length()<6: continue
-		if Vector2(base.x-2846.97,base.z+4613.08).length()<2: continue
+		if not district.elko and Vector2(base.x-3613.4,base.z+4271.83).length()<6: continue
+		if not district.elko and Vector2(base.x-2846.97,base.z+4613.08).length()<2: continue
 		rng.seed = hash(xy)
 		var species := FIR if rng.randf()<.48 else COTTONWOOD
 		var scale_y := rng.randf_range(.62,1.31)
-		if Vector2(base.x,base.z).distance_to(Vector2(-17,-38)) < 2: scale_y = .17
+		if not district.elko and Vector2(base.x,base.z).distance_to(Vector2(-17,-38)) < 2: scale_y = .17
 		var width := rng.randf_range(.75,1.13)
-		if Vector2(base.x-3460,base.z+3960).length()<510:
+		if not district.elko and Vector2(base.x-3460,base.z+3960).length()<510:
 			species = COTTONWOOD
 			scale_y *= .84
 			width *= .71

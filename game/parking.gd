@@ -69,6 +69,7 @@ func box(st: SurfaceTool,p: Vector3,size: Vector3,tone: Color):
 func park(p: Vector2,axis: Vector2,poly: PackedVector2Array):
 	var r := absi(hash(p))
 	if r%100>53: return
+	if get_parent().elko and get_parent().roads._occupied(p,"",3.2): return
 	for edge in clearance.get(Vector2i((p/40).floor()),[]):
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p,edge[0],edge[1]))<edge[2]: return
 	for i in [-1.,1.]:

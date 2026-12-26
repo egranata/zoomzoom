@@ -1,7 +1,14 @@
 extends Node3D
 
 const Landmarks = preload("res://landmarks.gd")
-var stream := preload("res://highway_stream.gd").new()
+var stream: RefCounted
+var elko := false
+var sagebrush
+
+func _init(nevada := false):
+	elko = nevada
+	stream = preload("res://highway_stream.gd").new(nevada)
+
 signal roads_added(id: String, ways: Array)
 signal roads_removed(id: String)
 
@@ -67,7 +74,7 @@ var directions := [Vector2(.89016,-.45566),Vector2(-.8849,.46575),Vector2(.02285
 const NAMES := ["Brooks NE", "Brooks SW", "Reserve S", "Reserve N"]
 
 func elevation(x: float,z: float) -> float:
-	if maxf(absf(x),absf(z)) <= 740.0 or terrain_grid.city.is_empty():
+	if not elko and (maxf(absf(x),absf(z)) <= 740.0 or terrain_grid.city.is_empty()):
 		return grade.dot(Vector2(x,z))
 	return terrain_grid.at(x,z)
 
@@ -76,33 +83,48 @@ func spawn(index: int) -> Transform3D:
 	var d: Vector2 = directions[index]
 	focus(p,true)
 	var y := elevation(p.x,p.y)
-	if index>=4:
+	if elko:
+		y = roads.deck_height(p,data.spawns[index].road)
+	elif index>=4:
 		var road: String = data.spawns[index-4].road if index<9 else (NEW_STARTS.values()[index-9][2] if index<12 else stream.manifest.spawns[index-12].road)
 		y = roads.deck_height(p,road)
 	return Transform3D(Basis(Vector3.UP,atan2(-d.x,-d.y)),Vector3(p.x,y+.55,p.y))
 
 func _ready() -> void:
-	data = JSON.parse_string(FileAccess.get_file_as_string("res://city.json"))
-	for extra in data.spawns:
-		start_points.append(Vector2(extra.point[0],extra.point[1]))
-		directions.append(Vector2(extra.direction[0],extra.direction[1]))
-	for start in NEW_STARTS.values():
-		start_points.append(start[0])
-		directions.append(start[1])
-	for extra in stream.manifest.spawns:
-		start_points.append(Vector2(extra.point[0],extra.point[1]))
-		directions.append(Vector2(extra.direction[0],extra.direction[1]))
-	valley = JSON.parse_string(FileAccess.get_file_as_string("res://valley.json"))
-	grade = Vector2(valley.grade[0],valley.grade[1])
-	places = JSON.parse_string(FileAccess.get_file_as_string("res://city_places.json"))
 	facade.shader = load("res://facade.gdshader")
-	ground.shader = load("res://valley.gdshader")
-	for area in ["brooks","south","lolo","downtown","region"]:
-		if not ResourceLoader.exists("res://art/"+area+".jpg"): continue
-		ground.set_shader_parameter(area,load("res://art/"+area+".jpg"))
+	if elko:
+		start_points.clear()
+		directions.clear()
+		data = {"region":"elko","origin":stream.manifest.origin,"coverage":{"cells":[]},
+			"roads":[],"junctions":[],"connectors":[],"tiles":[],"tile_size":250,"spawns":stream.manifest.spawns}
+		terrain_grid.configure({},"res://m3/elko/terrain.bin",stream.manifest.terrain)
+		ground.shader = load("res://basin.gdshader")
+		ground.set_shader_parameter("land",load("res://art/elko_cover.png"))
+		sagebrush = preload("res://sagebrush.gd").new()
+		for extra in data.spawns:
+			start_points.append(Vector2(extra.point[0],extra.point[1]))
+			directions.append(Vector2(extra.direction[0],extra.direction[1]))
+	else:
+		data = JSON.parse_string(FileAccess.get_file_as_string("res://city.json"))
+		for extra in data.spawns:
+			start_points.append(Vector2(extra.point[0],extra.point[1]))
+			directions.append(Vector2(extra.direction[0],extra.direction[1]))
+		for start in NEW_STARTS.values():
+			start_points.append(start[0])
+			directions.append(start[1])
+		for extra in stream.manifest.spawns:
+			start_points.append(Vector2(extra.point[0],extra.point[1]))
+			directions.append(Vector2(extra.direction[0],extra.direction[1]))
+		valley = JSON.parse_string(FileAccess.get_file_as_string("res://valley.json"))
+		grade = Vector2(valley.grade[0],valley.grade[1])
+		places = JSON.parse_string(FileAccess.get_file_as_string("res://city_places.json"))
+		ground.shader = load("res://valley.gdshader")
+		for area in ["brooks","south","lolo","downtown","region"]:
+			if not ResourceLoader.exists("res://art/"+area+".jpg"): continue
+			ground.set_shader_parameter(area,load("res://art/"+area+".jpg"))
 	index_roads(data.roads)
 	add_child(parking)
-	landscape()
+	if not elko: landscape()
 	roads = load("res://roads.gd").new()
 	add_child(roads)
 	roads.build(data,elevation)
@@ -209,9 +231,11 @@ func build_chunk(key: Vector2i) -> void:
 		return
 	tile_offsets.erase(key)
 	unbuilt.erase(key)
+	if elko and count==0 and not tile.parking:
+		sagebrush.scatter(self,key,tile_root)
 	if tile.trees: forest.build(tile.trees,suffix,tile_root)
-	if key==Vector2i(-4,1): city_sign()
-	if key==Vector2i(11,-19) or key==Vector2i(14,-18):
+	if not elko and key==Vector2i(-4,1): city_sign()
+	if not elko and (key==Vector2i(11,-19) or key==Vector2i(14,-18)):
 		var local = load("res://local_landmarks.gd").new()
 		tile_root.add_child(local)
 		local.build(self,"coffee" if key.x==11 else "crossings")
@@ -333,6 +357,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	var ids := Geometry2D.triangulate_polygon(footprint)
 	if ids.is_empty(): return
 	var place: Dictionary = {} if lot else places.get(item.id,{})
+	if elko and not lot: place = item.tags
 	var kind: String = place.get("type","")
 	var business: String = place.get("name","")
 	var seed_id := absi(hash(item.id))
@@ -379,12 +404,22 @@ func extrude(item: Dictionary,lot: bool) -> void:
 			accent = Color("cd3f21")
 	# The historic commercial blocks use narrower sash windows above shops.
 	var core := Vector2(center.x-3460,center.z+3960).rotated(-.39)
-	var historic: bool = absf(core.x)<285 and absf(core.y)<320 and not home and not lot and h>=5.2 and kind!="industrial"
+	var historic: bool = not elko and absf(core.x)<285 and absf(core.y)<320 and not home and not lot and h>=5.2 and kind!="industrial"
+	if elko:
+		historic = Vector2(center.x,center.z).length()<330 and not home and not lot and h>=5.2
+		# OSM footprints anchor inferred downtown storefront materials.
+		match item.id:
+			"273422367": accent = Color("773c2e")
+			"1036489182": accent = Color("2e5c56")
+			"1308337998":
+				h = 13.5
+				accent = Color("65513b")
+			"534609812": accent = Color("9c252a")
 	if historic:
-		if place.get("height_source","estimate")=="estimate" and h<=6.5:
+		if not elko and place.get("height_source","estimate")=="estimate" and h<=6.5:
 			h = [8.4,8.8,11.8,12.4,15.6][seed_id%5]
 		paint = Color(["904735","a05540","c7ae88","8c5d46","b77251","d1b99a"][seed_id%6])
-		accent = Color(["2e4338","612a22","343840","183837"][seed_id%4])
+		if not elko: accent = Color(["2e4338","612a22","343840","183837"][seed_id%4])
 		pitched = false
 	if item.id in Landmarks.STYLES:
 		var style: Array = Landmarks.STYLES[item.id]

@@ -10,7 +10,14 @@ func begin():
 	root.add_child(game)
 	var route := PackedVector2Array()
 	var region := "mission" if game.approach==14 else "bitterroot"
-	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://m3/"+region+".json"))
+	var path := "res://m3/"+region+".json"
+	var nevada: bool = game.district.elko
+	if nevada: path = ProjectSettings.globalize_path("res://").path_join("../.deps/geo/elko/elko.json").simplify_path()
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if nevada and game.approach==1:
+		source.route = source.west
+		source.route_edges = source.west_edges
+	var speed := 29.0 if nevada else 16.0
 	for p in source.route: route.append(Vector2(p[0],p[1]))
 	var single := {}
 	for road in source.roads:
@@ -50,7 +57,7 @@ func begin():
 		if p.distance_to(route[-1])<15: break
 		var aim := near
 		var index := current
-		var look := 15.0
+		var look := 26.0 if nevada else 15.0
 		while index<route.size()-1 and aim.distance_to(route[index])<look:
 			look -= aim.distance_to(route[index])
 			aim = route[index]
@@ -61,7 +68,7 @@ func begin():
 		if single.has(source.route_edges[index-1]): offset = 0.0
 		var delta := target-p-near.direction_to(target).orthogonal()*offset
 		var steer := -atan(5.32*dir.cross(delta)/maxf(1,delta.length_squared()))
-		car.command(car.speed_mps<16,car.speed_mps>17,steer>car.steer+.001,steer<car.steer-.001,false)
+		car.command(car.speed_mps<speed,car.speed_mps>speed+1,steer>car.steer+.001,steer<car.steer-.001,false)
 	print(game.district.stream.stats)
 	var end_distance := Vector2(car.position.x,car.position.z).distance_to(route[-1])
 	print("Distance from route end ",end_distance," max lateral ",worst," unpaved ticks ",unpaved," left coverage ",left_map)

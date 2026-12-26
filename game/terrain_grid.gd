@@ -17,20 +17,20 @@ var fine := []
 var coarse := []
 var active := {}
 
-static func verified_samples(path: String) -> PackedByteArray:
+static func verified_samples(path: String, expected := EXPECTED) -> PackedByteArray:
 	var file := FileAccess.open(path,FileAccess.READ)
-	if not file or file.get_length()!=13286106: return PackedByteArray()
-	var bytes := file.get_buffer(13286106)
+	if not file or file.get_length()<24 or file.get_length()>32000000: return PackedByteArray()
+	var bytes := file.get_buffer(file.get_length())
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(bytes)
-	return bytes if ctx.finish().hex_encode()==EXPECTED else PackedByteArray()
+	return bytes if ctx.finish().hex_encode()==expected else PackedByteArray()
 
 static func valid() -> bool:
 	return not verified_samples(SOURCE).is_empty()
 
-func configure(grid: Dictionary,path := SOURCE) -> void:
-	samples = verified_samples(path)
+func configure(grid: Dictionary,path := SOURCE, expected := EXPECTED) -> void:
+	samples = verified_samples(path,expected)
 	if samples.is_empty():
 		# The original valley also includes a sparse, non-uniform horizon.
 		fallback = grid
@@ -39,15 +39,16 @@ func configure(grid: Dictionary,path := SOURCE) -> void:
 		var start := Vector2i(samples.decode_s32(4), samples.decode_s32(8))
 		bounds = Rect2i(start, Vector2i(samples.decode_s32(12), samples.decode_s32(16))-start)
 		stride = bounds.size.x / STEP + 1
+	fine = topology(1)
+	coarse = topology(4)
+	if grid.is_empty(): return
 	var b: Array = grid.bounds
 	core = Rect2i(b[0],b[1],b[2]-b[0],b[3]-b[1])
 	for z in range(grid.z0,grid.z0+core.size.y/STEP+1):
 		city.append(PackedFloat64Array(grid.heights[z].slice(grid.x0,grid.x0+core.size.x/STEP+1)))
-	fine = topology(1)
-	coarse = topology(4)
 
 func height(x: int,z: int) -> float:
-	if x>=core.position.x and x<=core.end.x and z>=core.position.y and z<=core.end.y:
+	if not city.is_empty() and x>=core.position.x and x<=core.end.x and z>=core.position.y and z<=core.end.y:
 		return city[(z-core.position.y)/STEP][(x-core.position.x)/STEP]
 	if samples.is_empty():
 		var xs: Array = fallback.xs

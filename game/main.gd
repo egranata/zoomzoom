@@ -108,8 +108,8 @@ func show_menu() -> void:
 	add_child(menu)
 
 func choose(start: int):
-	approach = maxi(0,start)
-	var trip := PackedStringArray(["--track" if start<0 else "--missoula"])
+	approach = start-100 if start>=100 else maxi(0,start)
+	var trip := PackedStringArray(["--track" if start<0 else ("--elko" if start>=100 else "--missoula")])
 	trip.append_array(recording_args)
 	recording_args.clear()
 	launch(trip)
@@ -149,7 +149,21 @@ func launch(args: PackedStringArray):
 	var world := Node3D.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	if args.has("--missoula"):
+	if args.has("--elko"):
+		var slot := args.find("--approach")
+		if slot>=0:
+			if slot+1>=args.size() or args[slot+1] not in ["1","2","3","4"]:
+				fail("Select Elko approach 1–4")
+				return
+			approach = int(args[slot+1])-1
+		district = load("res://missoula.gd").new(true)
+		if approach>=district.stream.manifest.spawns.size():
+			district.free()
+			push_warning("Elko catalog or terrain unavailable")
+			show_menu()
+			return
+		world.add_child(district)
+	elif args.has("--missoula"):
 		var start := args.find("--approach")
 		if start >= 0:
 			if start+1 >= args.size() or args[start+1] not in ["1","2","3","4","5","6","7","8","9"]:
@@ -318,6 +332,7 @@ func hud() -> void:
 		location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		location_help = label(layer,Vector2(42,59),Vector2(387,26),14,"93e2eb","")
 		credit = label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
+		if district.elko: credit.text = "© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP"
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		credit.add_theme_constant_override("outline_size",4)
 		street_map = preload("res://street_map.gd").new()

@@ -2,16 +2,22 @@ extends RefCounted
 
 const ROOT := "res://m3/pack/"
 const CACHE := "user://m3/"
-static func catalog() -> Dictionary:
+const ELKO := "res://m3/elko/"
+static func catalog(nevada := false) -> Dictionary:
 	var empty := {"spawns":[],"cells":[],"bands":[],"span":4000}
-	if not preload("res://terrain_grid.gd").valid(): return empty
-	var path := ROOT+"catalog.json"
-	if not FileAccess.file_exists(path) or not FileAccess.file_exists(ROOT+"catalog.sha256"): return empty
+	if not nevada and not preload("res://terrain_grid.gd").valid(): return empty
+	var root := ELKO if nevada else ROOT
+	var path := root+"catalog.json"
+	if not FileAccess.file_exists(path) or not FileAccess.file_exists(root+"catalog.sha256"): return empty
 	var content := FileAccess.get_file_as_string(path)
-	if content.sha256_text()!=FileAccess.get_file_as_string(ROOT+"catalog.sha256"): return empty
-	return JSON.parse_string(content)
+	if content.sha256_text()!=FileAccess.get_file_as_string(root+"catalog.sha256"): return empty
+	var meta: Dictionary = JSON.parse_string(content)
+	if nevada and preload("res://terrain_grid.gd").verified_samples(ELKO+"terrain.bin",meta.terrain).is_empty(): return empty
+	return meta
 
-var manifest := catalog()
+var manifest: Dictionary
+var grid := false
+var boxes := {}
 var origin_port := 0
 var offline := false
 var active := {}
@@ -21,7 +27,14 @@ var blocked_trees := {}
 var failed := {}
 var stats := {"hits":0,"repairs":0,"bytes":0,"mounts":0,"retired":0,"failed":0,"decode_usec":0}
 
-func _init():
+func _init(nevada := false):
+	grid = nevada
+	manifest = catalog(grid)
+	if grid:
+		for id in manifest.bands:
+			var coords = id.split("_")
+			var span := Vector2.ONE*float(manifest.span)
+			boxes[id] = Rect2(Vector2(int(coords[0]),int(coords[1]))*span,span)
 	var args := OS.get_cmdline_user_args()
 	offline = "--offline-cache" in args
 	var index := args.find("--origin-port")
@@ -30,7 +43,9 @@ func _init():
 	for point in manifest.get("blocked_trees",[]):
 		blocked_trees[Vector2(point[0],point[1])] = true
 	for cell in manifest.cells:
-		required[Vector2i(cell[0],cell[1])] = str(floori(cell[1]*250.0/manifest.span))
+		var z := floori(cell[1]*250.0/manifest.span)
+		var x := floori(cell[0]*250.0/manifest.span)
+		required[Vector2i(cell[0],cell[1])] = ("%d_%d"%[x,z]) if grid else str(z)
 
 func verified(path: String, spec: Dictionary) -> PackedByteArray:
 	var f := FileAccess.open(path,FileAccess.READ)
@@ -50,7 +65,7 @@ func prepare(id: String, spec: Dictionary) -> Dictionary:
 	var repair := not hit and FileAccess.file_exists(path)
 	if not hit:
 		if offline: return {}
-		bytes = download(id,spec) if origin_port else verified(ROOT+id+".bin",spec)
+		bytes = download(id,spec) if origin_port else verified((ELKO if grid else ROOT)+id+".bin",spec)
 		if bytes.is_empty(): return {}
 		var stage := path+"."+str(OS.get_process_id())+".tmp"
 		var f := FileAccess.open(stage,FileAccess.WRITE)
@@ -70,15 +85,20 @@ func available(p: Vector2) -> bool:
 
 func update(district, pos: Vector2, immediate: bool):
 	for id in manifest.bands:
-		var lo: float = float(id)*manifest.span
-		var distance := absf(pos.y-clampf(pos.y,lo,lo+manifest.span))
+		var distance: float
+		if grid:
+			var box: Rect2 = boxes[id]
+			distance = pos.distance_to(pos.clamp(box.position,box.end))
+		else:
+			var lo: float = float(id)*manifest.span
+			distance = absf(pos.y-clampf(pos.y,lo,lo+manifest.span))
 		if active.has(id):
-			if distance>7000:
+			if distance>(4600 if grid else 7000):
 				district.unmount(id,active[id])
 				active.erase(id)
 				stats.retired+=1
 			continue
-		if distance>5200:
+		if distance>(3100 if grid else 5200):
 			if workers.has(id) and not workers[id].is_alive():
 				workers[id].wait_to_finish()
 				workers.erase(id)
@@ -121,7 +141,7 @@ func download(id: String,spec: Dictionary) -> PackedByteArray:
 		match client.get_status():
 			HTTPClient.STATUS_CONNECTED:
 				if requested: break
-				if client.request(HTTPClient.METHOD_GET,"/"+id+".bin",PackedStringArray())!=OK: return empty
+				if client.request(HTTPClient.METHOD_GET,("/elko/" if grid else "/")+id+".bin",PackedStringArray())!=OK: return empty
 				requested = true
 			HTTPClient.STATUS_BODY:
 				if client.get_response_code()!=200 or client.get_response_body_length()!=int(spec.size): return empty

@@ -14,7 +14,10 @@ const STEP := 2.4
 const GRID := 24.0
 var elapsed := 0.0
 var terrain: Callable
+var region := ""
+var missoula := false
 var asphalt := SurfaceTool.new()
+var trails := SurfaceTool.new()
 var paint := SurfaceTool.new()
 var walks := SurfaceTool.new()
 var grid := {}
@@ -114,9 +117,9 @@ func _load(key: Vector2i, deadline := 0) -> void:
 		_neighborhood_signal(junctions[signal_cursor])
 		signal_cursor += 1
 		if deadline and Time.get_ticks_usec() >= deadline: return
-	if key == Vector2i.ZERO:
+	if missoula and key == Vector2i.ZERO:
 		for r in approaches_map: _approach(r,_v(r.points[-1]).length()<0.5)
-	if key == _block(Vector2(-4.3,-196.47)): _bitterroot_crossing()
+	if missoula and key == _block(Vector2(-4.3,-196.47)): _bitterroot_crossing()
 	for item in sign_blocks.get(key,[]):
 		if item.size()==3: _limit_sign(_frame(item[0],item[1]),item[2])
 		else: _render_sign(item[0],item[1],item[2],item[3])
@@ -141,7 +144,7 @@ func _evict(key: Vector2i) -> void:
 	for node in cell.nodes:
 		remove_child(node)
 		node.queue_free()
-	if key == Vector2i.ZERO: approaches.clear()
+	if missoula and key == Vector2i.ZERO: approaches.clear()
 	active_cells.erase(key)
 	evictions += 1
 
@@ -214,6 +217,36 @@ func _over_road(r: Dictionary) -> bool:
 						return true
 	return false
 
+func _crest(a: Vector2,b: Vector2) -> float:
+	var axis := a.direction_to(b)
+	var peak := -INF
+	var span := a.distance_to(b)
+	for sample in range(-40,ceili(span)+41,10):
+		var probe := a+axis*sample
+		var extra := 5.65 if sample>=0 and sample<=span else 1.15
+		peak = maxf(peak,terrain.call(probe.x,probe.y)+extra)
+	return peak
+
+func _paired_crest(r: Dictionary,a: Vector2,b: Vector2) -> float:
+	# The two decks of a divided street can meet the same short connector.
+	# Align their levels before blending the surrounding junction into grade.
+	var peak := _crest(a,b)
+	var key := _cell(a)
+	var checked := {r.id:true}
+	for x in range(key.x-1,key.x+2):
+		for z in range(key.y-1,key.y+2):
+			for edge in grid.get(Vector2i(x,z),[]):
+				var id: String = edge[3]
+				if checked.has(id): continue
+				checked[id] = true
+				var other: Dictionary = by_id[id]
+				if other.tags.get("bridge")!="yes" or other.tags.highway!=r.tags.highway: continue
+				var c := _v(other.points[0])
+				var d := _v(other.points[-1])
+				if minf(maxf(c.distance_to(a),d.distance_to(b)),maxf(c.distance_to(b),d.distance_to(a)))<24.0:
+					peak = maxf(peak,_crest(c,d))
+	return peak
+
 func _profile(r: Dictionary) -> void:
 	if not r.tags.has("bridge") or r.tags.bridge=="no": return
 	var a := _v(r.points[0])
@@ -221,17 +254,13 @@ func _profile(r: Dictionary) -> void:
 	var span := a.distance_to(b)
 	if span<20.0: return
 	var freeway: bool = r.tags.highway in ["motorway","motorway_link"]
-	var arterial: bool = road_refs.has(r.id) and r.tags.highway in ["trunk","trunk_link","primary","primary_link"] and int(r.tags.get("layer",0))>0 and _over_road(r)
+	var arterial: bool = (road_refs.has(r.id) or region=="elko") and (region=="elko" or r.tags.highway in ["trunk","trunk_link","primary","primary_link"]) and int(r.tags.get("layer",0))>0 and _over_road(r) and not freeway
 	freeway = freeway or arterial
 	# Terrain samples in a deep underpass describe the lower road. Carry
 	# the upper grade across the cut instead of tracing a trench on the deck.
 	var crest := -INF
-	if freeway and road_refs.has(r.id):
-		var axis := a.direction_to(b)
-		for sample in range(-40,ceili(span)+41,10):
-			var probe := a+axis*sample
-			var extra := 5.65 if sample>=0 and sample<=span else 1.15
-			crest = maxf(crest,terrain.call(probe.x,probe.y)+extra)
+	if freeway and (road_refs.has(r.id) or region=="elko"):
+		crest = _paired_crest(r,a,b) if region=="elko" and arterial else _crest(a,b)
 	elevated[r.id] = [a,b,span,freeway,crest]
 	if not freeway: return
 	# Extend the elevated road onto incident ramps and carriageways, but
@@ -246,7 +275,9 @@ func _profile(r: Dictionary) -> void:
 				if seen.has(link.id): continue
 				seen[link.id] = true
 				var adjacent: Dictionary = by_id[link.id]
-				if arterial:
+				if arterial and region=="elko":
+					if adjacent.tags.highway=="motorway": continue
+				elif arterial:
 					if not adjacent.tags.highway in ["trunk","trunk_link","primary","primary_link","motorway_link"]: continue
 				elif not adjacent.tags.highway in ["motorway","motorway_link"]: continue
 				if not approaches_90.has(link.id): approaches_90[link.id] = []
@@ -263,13 +294,14 @@ func _profile(r: Dictionary) -> void:
 						distance += from.distance_to(to)
 						if distance>=135: break
 						from = to
-				approaches_90[link.id].append([endpoint,crest,path])
+				approaches_90[link.id].append([endpoint,crest,path,40.0 if region=="elko" and arterial else 5.0])
 				for side in [0,-1]:
 					if _v(adjacent.points[side]).distance_to(endpoint)<145:
 						todo.append(adjacent.nodes[side])
 
 func deck_height(p: Vector2, id: String) -> float:
 	var ground: float = terrain.call(p.x,p.y)
+	var deck := ground
 	if elevated.has(id):
 		var profile: Array = elevated[id]
 		if profile[3]: return profile[4] if is_finite(profile[4]) else ground+5.65
@@ -280,7 +312,7 @@ func deck_height(p: Vector2, id: String) -> float:
 		var chord := lerpf(terrain.call(a.x,a.y),terrain.call(b.x,b.y),t)
 		var lift := minf(4.0,profile[2]*0.013)
 		var crest := sin(PI*t)
-		return ground+maxf(0.0,chord+lift-ground)*crest*crest
+		deck += maxf(0.0,chord+lift-ground)*crest*crest
 	if approaches_90.has(id):
 		var raise_by := 0.0
 		for ramp in approaches_90[id]:
@@ -296,9 +328,9 @@ func deck_height(p: Vector2, id: String) -> float:
 					if lateral<nearest:
 						nearest = lateral
 						distance = edge[2]+foot.distance_to(edge[0])
-			raise_by = maxf(raise_by,lift*(1.0-smoothstep(5,135,distance)))
-		return ground+raise_by
-	return ground
+			raise_by = maxf(raise_by,lift*(1.0-smoothstep(ramp[3],135,distance)))
+		return maxf(deck,ground+raise_by)
+	return deck
 
 func _railing(a: Vector2,b: Vector2,n: Vector2,m: Vector2,w: float,has_walk: bool,station: float) -> void:
 	var width := w+(1.68 if has_walk else 0.0)
@@ -380,7 +412,7 @@ func _pavement_materials() -> void:
 	var image := noise.get_seamless_image(512,512)
 	image.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(image)
-	for i in 3:
+	for i in 4:
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://pavement.gdshader")
 		mat.set_shader_parameter("aggregate",texture)
@@ -389,7 +421,9 @@ func _pavement_materials() -> void:
 
 func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, color: Color) -> void:
 	var height := 0.0
-	if st == paint:
+	if st == trails:
+		height = -0.035
+	elif st == paint:
 		height = 0.026
 	elif st == walks:
 		height = 0.085
@@ -400,6 +434,8 @@ func _quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, colo
 		st.set_uv(p)
 		if st == asphalt:
 			st.set_uv2(Vector2(lane_uv.x if corner in [0,1,5] else lane_uv.y,shoulder_uv.x if corner in [0,4,5] else shoulder_uv.y))
+		elif st == trails:
+			st.set_uv2(Vector2(lane_uv.x if corner in [0,1,5] else lane_uv.y,0))
 		elif st == walks:
 			st.set_uv2(Vector2(0 if corner in [0,1,5] else 1,walk_uv.x if corner in [0,4,5] else walk_uv.y))
 		corner += 1
@@ -422,12 +458,12 @@ func _finish(st: SurfaceTool, label: String, physical := false, global_batch := 
 	node.visibility_range_end_margin = 60
 	if global_batch: node.visibility_range_end = 0
 	node.mesh = mesh
-	node.material_override = pavement[0 if st==asphalt else (1 if st==paint else 2)]
+	node.material_override = pavement[3 if st==trails else (0 if st==asphalt else (1 if st==paint else 2))]
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_attach(node)
 	if physical:
 		var body := StaticBody3D.new()
-		body.set_meta("surface", "asphalt")
+		body.set_meta("surface", "dirt" if st==trails else "asphalt")
 		var shape := CollisionShape3D.new()
 		var tri := ConcavePolygonShape3D.new()
 		var faces: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -447,10 +483,11 @@ func _finish(st: SurfaceTool, label: String, physical := false, global_batch := 
 
 func _finish_batch() -> void:
 	_finish(asphalt,"Roads",true)
+	_finish(trails,"Unpaved",true)
 	_finish(walks,"Sidewalks",true)
 	_finish(paint,"LanePaint")
 	batch += 1
-	for st in [asphalt,walks,paint]:
+	for st in [asphalt,walks,paint,trails]:
 		st.clear()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -462,11 +499,17 @@ var phase_metres := 0.0
 var cached_points := PackedVector2Array()
 var cached_offsets := PackedVector2Array()
 
+func _downtown(p: Vector2) -> bool:
+	if missoula: return p.distance_to(Vector2(3380,-3840))<720
+	return region=="elko" and p.length()<950
+
 func _road(r: Dictionary, deadline := 0) -> bool:
 	var freeway: bool = r.tags.highway in ["motorway","motorway_link"]
 	var bridge := elevated.has(r.id)
+	var surface: String = r.tags.get("surface","")
+	var unpaved: bool = region=="elko" and not bridge and (surface in ["dirt","unpaved","gravel","compacted","ground","sand"] or (r.tags.highway=="track" and surface.is_empty()))
 	active_road = r.id if bridge or approaches_90.has(r.id) else ""
-	var downtown := _v(r.points[0]).distance_to(Vector2(3380,-3840))<720
+	var downtown := _downtown(_v(r.points[0]))
 	var half := float(r.width) / 2.0
 	var lanes := int(r.lanes)
 	var sidewalk: bool = r.tags.highway in ["trunk","primary","secondary","tertiary","residential"] and r.tags.get("sidewalk") != "no"
@@ -526,7 +569,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 			# North Higgins splits into two one-way approaches by the depot.
 			# Match the five-lane seam, then converge to the mapped loop
 			# width at the first Alder junction instead of leaving a dirt wedge.
-			var depot: bool = r.id=="1246763545" and i==1
+			var depot: bool = missoula and r.id=="1246763545" and i==1
 			if depot:
 				var seam := offsets[0]*5.
 				n = seam.lerp(offsets[1],t)
@@ -547,16 +590,22 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 			var hi := b+pad if i==points.size()-1 and j==count-1 else b
 			var center := (a+b)*0.5
 			# Narrow strips limit interpolation error on changes of grade.
-			var parts := ceili(half*2.0/3.5) if center.length()>700 else 1
+			var parts := ceili(half*2.0/3.5) if not missoula or center.length()>700 else 1
 			if depot: parts = 5
 			for strip in parts:
 				var left := half*(2.0*strip/parts-1.0)
 				var right := half*(2.0*(strip+1)/parts-1.0)
-				if major and center.length() > 21.0:
+				if unpaved:
+					lane_uv = Vector2(left,right)
+				elif major and (not missoula or center.length() > 21.0):
 					lane_uv = Vector2((left+half)*lanes/(2*half),(right+half)*lanes/(2*half))
-				_quad(asphalt,lo+n*left,hi+m*left,hi+m*right,lo+n*right,ROAD)
+				_quad(trails if unpaved else asphalt,lo+n*left,hi+m*left,hi+m*right,lo+n*right,ROAD)
 			lane_uv = Vector2(-1,-1)
-			var central := center.length()
+			if unpaved:
+				dash += length/count
+				continue
+			# Special cuts only apply to the curated Brooks junction.
+			var central := center.length() if missoula else INF
 			if bridge:
 				var reach := half+(1.75 if sidewalk else (1.2 if has_shoulder else 0.0))
 				_face(_xyz(a-n*reach,-0.64),_xyz(a+n*reach,-0.64),_xyz(b+m*reach,-0.64),_xyz(b-m*reach,-0.64),Color("818580"))
@@ -594,7 +643,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 							_stripe(a+n*(offset*taper_a+k),b+m*(offset*taper_b+k),0.115,YELLOW)
 					elif fposmod(dash,9.0)<3.5 or central < 54.0:
 						_stripe(a+n*offset,b+m*offset,0.14)
-			if center.length()>20.0:
+			if central>20.0:
 				for sign_value in [-1,1]:
 					var outside: Vector2 = center + (n+m)*0.5*sign_value*(half+0.55)
 					if not bridge and not freeway and _occupied(outside,r.id): continue
@@ -604,7 +653,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 						_stripe(a+side_a*(half-0.23),b+side_b*(half-0.23),0.13,YELLOW if divided and sign_value < 0 else IVORY)
 					if bridge:
 						_railing(a,b,side_a,side_b,half+(1.2 if has_shoulder and not sidewalk else 0.0),sidewalk,dash)
-					if sidewalk and central > 27.0 and center.distance_to(Vector2(-3259,8869)) > 26 and (bridge or downtown or not highway or central<800 or r.tags.has("sidewalk") and r.tags.sidewalk != "no"):
+					if sidewalk and central > 27.0 and (not missoula or center.distance_to(Vector2(-3259,8869)) > 26) and (bridge or downtown or not highway or central<800 or r.tags.has("sidewalk") and r.tags.sidewalk != "no"):
 						if depot:
 							var curb_a := a+side_a*half
 							var curb_b := b+side_b*half
@@ -849,6 +898,60 @@ func _direction_sign(id: String, distance: float, reverse: bool, lines: Array) -
 		sign_sites.append(site)
 		return
 
+# OSM exit names and numbers identify the destination. Placement and layout
+# are inferred. Index every motorway node, including merges inside a long way.
+func _interstate_signs() -> void:
+	var previous := sign_blocks
+	sign_blocks = {}
+	sign_sites.clear()
+	var incoming := {}
+	var exits := []
+	for road in by_id.values():
+		if road.tags.highway=="motorway":
+			for i in range(1,road.nodes.size()):
+				incoming[road.nodes[i]] = [road,i]
+		elif road.tags.highway=="motorway_link" and road.tags.has("junction:ref"):
+			exits.append(road.id)
+	exits.sort()
+	for id in exits:
+		var ramp: Dictionary = by_id[id]
+		var node: String = ramp.nodes[0]
+		if not incoming.has(node): continue
+		var path := Curve2D.new()
+		var seen := {}
+		var width: float = incoming[node][0].width
+		# Trace the mainline backward across OSM way splits.
+		while incoming.has(node) and not seen.has(node):
+			seen[node] = true
+			var road: Dictionary = incoming[node][0]
+			var idx: int = incoming[node][1]
+			if not path.point_count: path.add_point(_v(road.points[idx]))
+			path.add_point(_v(road.points[idx-1]))
+			node = road.nodes[idx-1]
+			if path.get_baked_length()>230.0: break
+		var number: String = ramp.tags["junction:ref"]
+		var title: String = ramp.tags.get("destination",ramp.tags.get("destination:ref",""))
+		if title.is_empty(): continue
+		for dist in range(105,218,7):
+			if dist+2 > path.get_baked_length(): break
+			var at := path.sample_baked(dist)
+			var dir := path.sample_baked(dist+2).direction_to(path.sample_baked(dist-2))
+			var site := at-dir.orthogonal()*(width*.5+5.6)
+			if _occupied(site,"",3.8): continue
+			if sign_sites.any(func(p): return p.distance_squared_to(site)<45*45): continue
+			var key := _block(site)
+			if not sign_blocks.has(key): sign_blocks[key] = []
+			var through := "I-80 EAST" if dir.x>=0 else "I-80 WEST"
+			var lines := [[through,0],[title.to_upper().replace(";"," / "),-1],number]
+			sign_blocks[key].append([site,dir,id,lines])
+			sign_sites.append(site)
+			break
+	_posted_limits("I 80")
+	# Rebuild changed sign cells only. Unloading the last owning road must
+	# retire its posts and collision as well as its lettering.
+	for key in previous.keys()+sign_blocks.keys():
+		if previous.get(key)!=sign_blocks.get(key): _dirty_block(key)
+
 func _render_sign(site: Vector2,forward: Vector2,id: String,lines: Array) -> void:
 	var frame := _frame(site,forward)
 	frame.name = "Direction_"+id
@@ -857,9 +960,14 @@ func _render_sign(site: Vector2,forward: Vector2,id: String,lines: Array) -> voi
 	_panel(frame,Vector3(0,3,0),Vector3(5.80,2.14,0.14),STEEL)
 	_panel(frame,Vector3(0,3,0.08),Vector3(5.75,2.10,0.03),IVORY)
 	_panel(frame,Vector3(0,3,0.11),Vector3(5.63,1.98,0.04),Color("0b5c40"))
+	if lines.size()>2:
+		_panel(frame,Vector3(1.38,4.46,0),Vector3(3.02,.83,.14),IVORY)
+		_panel(frame,Vector3(1.38,4.46,.09),Vector3(2.92,.73,.08),Color("0b5c40"))
+		_label(frame,Vector3(1.38,4.46,.15),"EXIT "+lines[2],.0072,Color.WHITE)
 	for i in 2:
 		var y := 3.46-0.92*i
-		_label(frame,Vector3(0.33,y,0.15),lines[i][0],0.0084,Color.WHITE)
+		var scale := minf(.0084,.108/lines[i][0].length())
+		_label(frame,Vector3(0.33,y,0.15),lines[i][0],scale,Color.WHITE)
 		var arrow := Node3D.new()
 		frame.add_child(arrow)
 		arrow.position = Vector3(-2.2,y,0.16)
@@ -876,11 +984,11 @@ func _limit_sign(post: Node3D, speed: String) -> void:
 	_label(post,Vector3(0,2.59,0.08),"SPEED\nLIMIT",0.0036,BLACK)
 	_label(post,Vector3(0,1.98,0.08),speed.trim_suffix(" mph"),0.009,BLACK)
 
-func _posted_limits() -> void:
+func _posted_limits(route := "US 93") -> void:
 	# Place a sign only on roads where the tag changes from a known speed.
 	for r in by_id.values():
 		var speed: String = r.tags.get("maxspeed","")
-		if not "US 93" in r.tags.get("ref","") or not speed.ends_with(" mph"): continue
+		if not route in r.tags.get("ref","") or not speed.ends_with(" mph"): continue
 		if r.tags.has("maxspeed:conditional"): continue
 		for direction in [0,-1]:
 			if direction == -1 and not r.backward: continue
@@ -888,7 +996,7 @@ func _posted_limits() -> void:
 			for link in ends.get(r.nodes[direction],[]):
 				if link.id == r.id: continue
 				var t: Dictionary = by_id[link.id].tags
-				if "US 93" in t.get("ref","") and t.has("maxspeed") and t.maxspeed != speed:
+				if route in t.get("ref","") and t.has("maxspeed") and t.maxspeed != speed:
 					different = true
 			if not different: continue
 			var path := Curve2D.new()
@@ -991,7 +1099,7 @@ func _head(frame: Node3D, x: float, group: bool) -> void:
 		mat.emission = LENS[index]
 		mat.emission_energy_multiplier = 3.0
 		mesh.material = mat
-		if frame.position.length() < 100.0:
+		if missoula and frame.position.length() < 100.0:
 			var dark := CylinderMesh.new()
 			dark.top_radius = 0.249
 			dark.bottom_radius = 0.249
@@ -1062,7 +1170,7 @@ func _approach(r: Dictionary, is_forward: bool) -> void:
 
 func _neighborhood_signal(junction: Dictionary) -> void:
 	var origin := _v(junction.point)
-	if origin.length() < 1.0: return
+	if missoula and origin.length() < 1.0: return
 	for id in junction.roads:
 		if not by_id.has(id): continue
 		var r: Dictionary = by_id[id]
@@ -1084,7 +1192,7 @@ func _neighborhood_signal(junction: Dictionary) -> void:
 			var first: float = half - lanes*float(r.width)/r.lanes
 			_panel(post,Vector3((pole+first)*0.5,6.6,0),Vector3(pole-first+0.2,0.2,0.2),STEEL)
 			_head(post,(half+first)*0.5,absf(f.x) > absf(f.y))
-			if origin.distance_to(Vector2(3380,-3840))<720:
+			if _downtown(origin):
 				# Cross streets are named by the intersecting OSM way.
 				for other in junction.roads:
 					if not by_id.has(other): continue
@@ -1203,6 +1311,7 @@ func _change_chunk(data: Dictionary, adding: bool) -> void:
 		for id in old.keys()+approaches_90.keys():
 			if by_id.has(id) and old.get(id) != approaches_90.get(id):
 				_dirty_block(_block(_v(by_id[id].points[0])))
+		if region=="elko": _interstate_signs()
 	for j in junctions.values():
 		var key := _block(_v(j.point))
 		if adding:
@@ -1225,23 +1334,25 @@ func retire_chunk(id: String) -> bool:
 	return true
 
 func build(data: Dictionary, height: Callable) -> void:
+	region = data.get("region","missoula_lolo")
+	missoula = region=="missoula_lolo"
 	terrain = height
 	_pavement_materials()
 	fixtures.begin(Mesh.PRIMITIVE_TRIANGLES)
 	bulbs = {true:[],false:[]}
-	for st in [asphalt,paint,walks]:
+	for st in [asphalt,paint,walks,trails]:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for r in data.roads:
 		_index_way(r,true)
-		if ("Brooks" in r.name or "Reserve" in r.name) and minf(_v(r.points[0]).length(),_v(r.points[-1]).length())<0.5:
+		if missoula and ("Brooks" in r.name or "Reserve" in r.name) and minf(_v(r.points[0]).length(),_v(r.points[-1]).length())<0.5:
 			approaches_map.append(r)
 	for i in range(int(data.get("resident_road_count",0)),data.roads.size()): _profile(data.roads[i])
 	base_approaches = approaches_90.duplicate(true)
-	hubs = {data.origin.id:Vector2.ZERO}
+	hubs = {data.origin.id:Vector2.ZERO} if missoula else {}
 	for junction in data.junctions:
 		var p := _v(junction.point)
 		var key := _block(p)
-		if junction.id == "44806155": hubs[junction.id] = p
+		if missoula and junction.id == "44806155": hubs[junction.id] = p
 		if junction.signal:
 			if not signal_blocks.has(key): signal_blocks[key] = []
 			signal_blocks[key].append(junction)
@@ -1256,8 +1367,10 @@ func build(data: Dictionary, height: Callable) -> void:
 			var key := _block(hubs[c.junction])
 			if not turns.has(key): turns[key] = []
 			turns[key].append(c)
-	_corridor_signs()
-	_posted_limits()
+	if missoula:
+		_corridor_signs()
+		_posted_limits()
+	elif region=="elko": _interstate_signs()
 	if data.has("rivers"):
 		var river := preload("res://river.gd").new()
 		river.name = "RiverNetwork"

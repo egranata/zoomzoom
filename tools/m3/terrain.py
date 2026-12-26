@@ -14,10 +14,10 @@ BOUNDS = -28800, -112000, 25600, 83200
 STEP = 40
 
 
-def dem(origin, base):
+def dem(origin, base, north_edge=47, west_edge=114):
     images = {}
-    for north in (47,48):
-        for west in (114,115):
+    for north in (north_edge,north_edge+1):
+        for west in (west_edge,west_edge+1):
             path = ROOT/'.deps/geo'/f'n{north}w{west}.tif'
             with path.open('rb') as fp:
                 print(path.name,file_digest(fp,'sha256').hexdigest(),flush=True)
@@ -29,7 +29,7 @@ def dem(origin, base):
     def sample(x,z):
         lon=origin['lon']+x/origin['east_per_degree']
         lat=origin['lat']-z/origin['north_per_degree']
-        pixels,left,top,dx,dz=images[48 if lat>=47 else 47,114 if lon>=-114 else 115]
+        pixels,left,top,dx,dz=images[math.floor(lat)+1,math.ceil(-lon)]
         u,v=(lon-left)/dx-.5,(top-lat)/dz-.5
         i,j=int(u),int(v)
         u,v=u-i,v-j
@@ -73,11 +73,16 @@ def main():
     regions=[json.loads((GAME/'m3'/(name+'.json')).read_bytes()) for name in ('bitterroot','mission')]
     sample=dem(regions[0]['origin'],valley['base'])
     grades=fitted([r for data in regions for r in data['roads']],sample)
-    grid=valley['corridor']
+    write_dem(GAME/'m3/terrain.bin',BOUNDS,sample,grades,valley['corridor'])
+
+
+def write_dem(output,bounds,sample,grades,grid=None):
+    if not grid:
+        grid=dict(bounds=(1,1,0,0),spacing=STEP)
     left,top,right,bottom=grid['bounds']
     assert STEP==grid['spacing']
     heights=array('H')
-    x0,z0,x1,z1=BOUNDS
+    x0,z0,x1,z1=bounds
     for z in range(z0,z1+1,STEP):
         for x in range(x0,x1+1,STEP):
             if left<=x<=right and top<=z<=bottom:
@@ -91,8 +96,7 @@ def main():
             heights.append(round((h+500)*20))
     if sys.byteorder!='little':
         heights.byteswap()
-    output=GAME/'m3/terrain.bin'
-    payload=struct.pack('<4s5i',b'DEM1',*BOUNDS,STEP)+heights.tobytes()
+    payload=struct.pack('<4s5i',b'DEM1',*bounds,STEP)+heights.tobytes()
     tmp=output.with_suffix('.tmp')
     tmp.write_bytes(payload)
     tmp.replace(output)

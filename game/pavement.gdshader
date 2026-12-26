@@ -4,7 +4,7 @@ render_mode cull_disabled;
 // UV is continuous across the entire map. UV2.x advances once per lane,
 // UV2.y carries distance down the carriageway for the concrete joints.
 uniform sampler2D aggregate : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform int layer = 0; // asphalt, paint, concrete
+uniform int layer = 0; // asphalt, paint, concrete, dirt
 
 void fragment() {
 	vec2 metres = UV;
@@ -36,6 +36,11 @@ void fragment() {
 		float shade = (0.47 + 0.75 * rough + 0.34 * broad) * wear;
 		ALBEDO = vec3(0.062, 0.065, 0.069) * shade * (1.0 - 0.49 * seam);
 		ROUGHNESS = 0.76 + 0.2 * grain;
+	} else if (layer == 3) {
+		float track = abs(abs(UV2.x + 0.08 * (weather - 0.5)) - 0.78);
+		float rut = 1.0 - smoothstep(0.09, 0.32, track);
+		ALBEDO = vec3(0.25, 0.163, 0.088) * (0.5 + 0.67 * rough + 0.5 * broad - 0.24 * rut);
+		ROUGHNESS = 0.97;
 	} else if (layer == 1) {
 		float coverage = smoothstep(0.12, 0.40, rough);
 		vec3 pigment = COLOR.b > 0.5 ? vec3(0.77,0.75,0.67) : vec3(0.92,0.48,0.043);
