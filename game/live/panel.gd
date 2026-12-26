@@ -28,7 +28,7 @@ func setup(owner_menu):
 	store = preload("res://trip_store.gd").new(preload("res://highway_stream.gd").new())
 	menu.label(self,"Settings",Vector2(54,65),35,menu.WHITE)
 	users.position = Vector2(56,128)
-	users.setup(menu.options.traffic)
+	users.setup(menu.options.traffic,menu.options.pedestrians)
 	add_child(users)
 	menu.label(self,"Downloads and generated scenery",Vector2(56,204),17,menu.MINT)
 	field("Disk","Shared disk · MiB",str(ceili(store.state().get("disk",67108864)/1048576.)),56,255,160)
@@ -75,7 +75,7 @@ func launch():
 	if not budget.ok:
 		message.text = budget.message
 		return
-	menu.options = {"traffic":users.choice.selected,"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled}
+	menu.options = {"traffic":users.choice.selected,"pedestrians":users.pedestrians.button_pressed,"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled}
 	var state:Dictionary = menu.Geo.prefs()
 	state.options = menu.options
 	if not menu.Geo.save(state):

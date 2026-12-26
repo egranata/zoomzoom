@@ -26,6 +26,8 @@ var turn_started := false
 const ARROWS := {"W":KEY_UP,"S":KEY_DOWN,"A":KEY_LEFT,"D":KEY_RIGHT}
 const UserOptions = preload("res://traffic/options.gd")
 var traffic
+var pedestrians
+var walk_choice:CheckButton
 var traffic_choice:OptionButton
 var traffic_panel:PanelContainer
 var menu
@@ -90,6 +92,8 @@ func show_menu() -> void:
 		node.queue_free()
 	car = null
 	traffic = null
+	pedestrians = null
+	walk_choice = null
 	traffic_choice = null
 	traffic_panel = null
 	district = null
@@ -281,6 +285,11 @@ func launch(args: PackedStringArray):
 		district.add_child(traffic)
 		traffic.density = UserOptions.LEVELS[traffic_choice.selected]
 		traffic.setup(self)
+		pedestrians = preload("res://traffic/pedestrians.gd").new()
+		district.add_child(pedestrians)
+		pedestrians.enabled = walk_choice.button_pressed
+		pedestrians.setup(self)
+		traffic.walkers = pedestrians
 	running = true
 	if saved: gps.restore(saved)
 	view(1.0)
@@ -433,13 +442,23 @@ func set_traffic(index:int):
 	traffic_choice.select(index)
 	traffic.density = UserOptions.LEVELS[index]
 	travel.traffic = index
+	walk_choice.disabled = index==0
+	if index==0: pedestrians.clear()
 	if gps: gps.next_eta = 0
+	save_road_options()
+
+func set_pedestrians(enabled:bool):
+	if not pedestrians: return
+	walk_choice.set_pressed_no_signal(enabled)
+	pedestrians.enabled = enabled
+	if not enabled: pedestrians.clear()
 	save_road_options()
 
 func save_road_options():
 	var geo = preload("res://places/geo.gd")
 	var state := geo.prefs()
-	state.options.traffic = travel.traffic
+	state.options.traffic = traffic_choice.selected
+	state.options.pedestrians = walk_choice.button_pressed
 	if not geo.save(state):
 		banner.text = "Traffic settings apply to this drive only"
 
@@ -447,7 +466,9 @@ func road_options(layer:CanvasLayer):
 	var users := UserOptions.new()
 	var index:int = travel.get("traffic",2)
 	if playback or record or "--no-traffic" in OS.get_cmdline_user_args(): index = 0
-	users.setup(index)
+	users.setup(index,travel.get("pedestrians",true))
+	walk_choice = users.pedestrians
+	walk_choice.toggled.connect(set_pedestrians)
 	traffic_choice = users.choice
 	traffic_choice.disabled = record!=null or "--no-traffic" in OS.get_cmdline_user_args()
 	traffic_choice.item_selected.connect(set_traffic)
@@ -683,8 +704,12 @@ func _physics_process(_delta: float) -> void:
 		cluster.update_state(car.parking,target,turn_signal if flash else 0)
 		compact.signal_lights(turn_signal if flash else 0)
 		if traffic:
-			if car.reset_pending: traffic.clear()
-			else: traffic.tick(_delta)
+			if car.reset_pending:
+				traffic.clear()
+				pedestrians.clear()
+			else:
+				pedestrians.tick(_delta)
+				traffic.tick(_delta)
 	previous = keys
 	ticks += 1
 	var mph: float = core.call("mph",absf(car.speed_mps))

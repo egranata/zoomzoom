@@ -62,6 +62,8 @@ Open **Settings** before starting or press **Esc** while driving to choose **Off
 
 Try Brooks and Reserve in Missoula for signal cycles or I-80 in Elko for merging. Traffic follows the local road network. Lane counts, speeds and controls are simulated when map data is incomplete. Nearby cars brake for obstructions. After contact, cars exchange momentum, flash their hazards and wait for clearance before rejoining. There are no penalties or collision rewards.
 
+Use **Pedestrians** beside the traffic selector to switch walkers on or off. Traffic **Off** temporarily clears both cars and walkers. Try Downtown Elko or Westlake Avenue in Seattle and watch a marked crossing through a signal cycle. Pedestrians walk along clear sidewalk stretches and wait for a safe crossing. If a car encroaches they move out of its path. No injuries are depicted.
+
 ## Navigate while driving
 
 Press **G** or click **Set GPS**. Click a road on the preview map to set a destination, or enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.

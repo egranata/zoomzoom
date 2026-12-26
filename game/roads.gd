@@ -642,6 +642,7 @@ func _finish(st: SurfaceTool, label: String, physical := false, global_batch := 
 	if physical:
 		var body := StaticBody3D.new()
 		body.set_meta("surface", "dirt" if st==trails else "asphalt")
+		if st == walks: body.set_meta("sidewalk",true)
 		var shape := CollisionShape3D.new()
 		var tri := ConcavePolygonShape3D.new()
 		var faces: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]

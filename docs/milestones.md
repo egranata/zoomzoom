@@ -140,6 +140,12 @@ Estimate arrival in the GPS preview and directions. Use the selected density and
 
 **Exit** when the full Missoula traffic tests and Elko merge tests pass. No scripted enforcement, persistent junction deadlocks in ordinary flows or visible spawn overlaps.
 
+## M5.5 · Living streets
+
+Add animated sidewalk pedestrians, marked crossings, walk indications and yielding drivers. Use available sidewalk and crossing data in prepared and generated scenery. Keep clear of motorways and unsafe or uncertain routes. Let the player disable pedestrians before and during a drive.
+
+**Exit** when walkers cross on eligible phases, cars yield, conflict scenarios resolve without physical pedestrian impacts, and toggling or leaving a drive clears its actors. See the [independent pedestrian review](../reports/review-m55.md). Human review follows this milestone.
+
 ## M6 · Complete the garage and trip systems
 
 Add the rally sedan and coupe, garage comparisons, detailed meshes, engine and surface audio, fuel simulation, stations, damage, towing and repair. Persist settings and trip state. Validate every combination of the three gameplay switches.

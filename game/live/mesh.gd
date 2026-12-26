@@ -150,6 +150,8 @@ func road(seg:Array,base:Vector2):
 	if covered:
 		street.tags.tunnel = "yes"
 		street.covered = true
+	elif obs.has("crossing"):
+		street.crossing = obs.crossing
 	roads.append(street)
 	var steps := maxi(1,ceili(a.distance_to(b)/5.))
 	if not covered and half>3 and kind not in ["motorway","trunk"]:
