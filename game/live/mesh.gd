@@ -1,0 +1,230 @@
+extends RefCounted
+
+# Tile-local positions keep mesh precision independent of the chart origin.
+# Decorative layers share the same terrain and never contribute to collision.
+var span: float
+var heights: Array
+var layers := {}
+var roads := []
+var counts := {}
+var triangles := 0
+var limit := 0
+var wall_top := 0.
+var wall_origin := Vector3.ZERO
+const GRID := 64
+
+func height(p: Vector2) -> float:
+	var uv := (p*GRID/span).clamp(Vector2.ZERO,Vector2.ONE*GRID)
+	var i := mini(63,int(uv.x))
+	var j := mini(63,int(uv.y))
+	var k := i+j*65
+	var a := float(heights[k])
+	var b := float(heights[k+1])
+	var c := float(heights[k+65])
+	var d := float(heights[k+66])
+	var x := uv.x-i
+	var y := uv.y-j
+	if x+y<=1: return a+(b-a)*x+(c-a)*y
+	return d+(c-d)*(1-x)+(b-d)*(1-y)
+
+func xyz(p: Vector2,h:=0.) -> Vector3:
+	return Vector3(p.x,height(p)+h,p.y)
+
+func vertex(s: SurfaceTool,p: Vector3,color: Color):
+	s.set_uv(Vector2(Vector2(p.x-wall_origin.x,p.z-wall_origin.z).length(),wall_top-p.y))
+	s.set_color(color)
+	s.add_vertex(p)
+
+func tri(layer:String,a:Vector3,b:Vector3,c:Vector3,color:Color):
+	if triangles>=limit: return
+	triangles += 1
+	var s: SurfaceTool = layers[layer]
+	vertex(s,a,color)
+	vertex(s,b,color)
+	vertex(s,c,color)
+	counts[layer] += 1
+
+func quad(layer:String,a:Vector3,b:Vector3,c:Vector3,d:Vector3,color:Color):
+	tri(layer,a,b,c,color)
+	tri(layer,c,d,a,color)
+
+func strip(layer:String,a:Vector2,b:Vector2,r:Vector2,h:float,color:Color):
+	quad(layer,xyz(a+r,h),xyz(b+r,h),xyz(b-r,h),xyz(a-r,h),color)
+
+func point(p:Array) -> Vector2:
+	return Vector2(p[0],p[1])*span
+
+func road(seg:Array,base:Vector2):
+	var a := point(seg[0])
+	var b := point(seg[1])
+	var dir := a.direction_to(b)
+	if dir==Vector2.ZERO: return
+	var half := float(seg[2])*.5
+	var across := dir.orthogonal()
+	var obs: Dictionary = seg[5]
+	var kind: String = seg[3]
+	var origin := a+base
+	var end := b+base
+	roads.append({"name":seg[4],"points":[[origin.x,origin.y],[end.x,end.y]],"tags":{"highway":kind},"width":seg[2],"oneway":seg[6]})
+	var steps := maxi(1,ceili(a.distance_to(b)/5.))
+	if half>3 and kind not in ["motorway","trunk"]:
+		for side in [-1,1]:
+			var edge:Vector2 = across*side*(half+1.1)
+			if a.distance_to(b)>14:
+				strip("paint",a+edge+dir*6,b+edge-dir*6,across*.95,.085,Color("b6b2a6"))
+			if a.distance_to(b)>30:
+				var origin3 := xyz(a.lerp(b,.5)+edge)
+				var top := origin3+Vector3.UP*7.5
+				var pole := Vector3(.067,0,.067)
+				var side3 := Vector3(.067,0,-.067)
+				quad("furniture",origin3-pole,origin3+pole,top+pole,top-pole,Color("535456"))
+				quad("furniture",origin3-side3,origin3+side3,top+side3,top-side3,Color("535456"))
+				var arm := top-Vector3(edge.x,0,edge.y).normalized()*1.6
+				quad("furniture",top,arm,arm+Vector3.UP*.16,top+Vector3.UP*.1,Color("33383a"))
+	for station in obs.get("crossing",[]):
+		var middle:Vector2 = a+dir*station
+		strip("paint",middle-dir*.21,middle+dir*.21,across*(half-.55),.142,Color("e3e1d5"))
+	var asphalt := Color("505357") if kind!="track" else Color("87735c")
+	for i in steps:
+		var p := a.lerp(b,float(i)/steps)
+		var q := a.lerp(b,float(i+1)/steps)
+		strip("asphalt",p-dir*.38,q+dir*.38,across*half,.105,asphalt)
+		if half<4: continue
+		var lines: Array = obs.get("lines",[])
+		if obs.get("median",false):
+			strip("paint",p,q,across*.65,.135,Color("b0ab98"))
+		elif lines.is_empty() and not seg[6]:
+			strip("paint",p,q,across*.075,.136,Color("ecbd55"))
+		for line in lines:
+			var offset := -across*float(line)*.5
+			strip("paint",p+offset,q+offset,across*.09,.137,Color("eeeade"))
+		if seg[6] and i%2==1:
+			strip("paint",p,p.lerp(q,.63),across*.075,.134,Color("eeeade"))
+		for side in [-1,1]:
+			var margin: float = half-.27
+			if obs.has("edges"): margin = clampf(obs.edges[int(side<0)]*.5-.2,half-1.,half-.1)
+			var curb:Vector2 = across*side*margin
+			strip("paint",p+curb,q+curb,across*.07,.131,Color("dddacb"))
+			if kind in ["motorway","trunk"]:
+				var shoulder:Vector2 = across*side*(half+.65)
+				strip("ground",p+shoulder,q+shoulder,across*.65,.064,Color("777775"))
+
+func polygon(points:Array) -> PackedVector2Array:
+	var poly := PackedVector2Array()
+	for p in points:
+		poly.append(point(p))
+	if poly.size()>1 and poly[0]==poly[-1]: poly.resize(poly.size()-1)
+	return poly
+
+func building(record:Array):
+	var poly := polygon(record[0])
+	if poly.size()<3: return
+	var h := float(record[1])
+	var seed_id := int(record[2])
+	var wall:Color = [Color("b29e88"),Color("9d7666"),Color("cdbeaa"),Color("a69990"),Color("c3b9a2")][seed_id%5]
+	if record.size()>5:
+		match int(record[5]):
+			1: wall = wall.lightened(.17)
+			2,4: wall = Color("978d80")
+			3: wall = Color("a9aaad")
+			5: wall = Color("995f48")
+	if h>19: wall = Color("84959e")
+	var roof := Color(record[3]) if record[3] else wall.darkened(.37)
+	var top := height(poly[0])+h
+	var up := Vector3.UP
+	var glass := Color("354d5a")
+	for i in poly.size():
+		var a := poly[i-1]
+		var b := poly[i]
+		var u := Vector3(a.x,top,a.y)
+		var v := Vector3(b.x,top,b.y)
+		wall_top = top
+		wall_origin = u
+		quad("walls",xyz(a,-1),xyz(b,-1),v,u,wall)
+		if counts.detail>44000 or u.distance_to(v)<3: continue
+		var panels := mini(20,int(u.distance_to(v)/3))
+		var step := (v-u)/panels
+		var n := up.cross(step).normalized()*.09
+		for j in mini(12,maxi(1,int(h/3.3))):
+			var edge := u-up*(1+j*3.25)+n
+			for k in panels:
+				var window := edge+step*(k+.18)
+				quad("detail",window,window-up*1.55,window+step*.65-up*1.55,window+step*.65,glass)
+	if record.size()>4 and record[4]>=0 and poly.size()==4:
+		var k := int(record[4])
+		var a := Vector3(poly[k].x,top,poly[k].y)
+		var b := Vector3(poly[k+1].x,top,poly[k+1].y)
+		var c := Vector3(poly[k+2].x,top,poly[k+2].y)
+		var d := Vector3(poly[(k+3)%4].x,top,poly[(k+3)%4].y)
+		var rise := Vector3.UP*minf(2.5,a.distance_to(b)*.22)
+		var m := (a+b)*.5+rise
+		var n := (c+d)*.5+rise
+		quad("walls",a,m,n,d,roof)
+		quad("walls",m,b,c,n,roof)
+		tri("walls",a,b,m,wall)
+		tri("walls",c,d,n,wall)
+		return
+	var indices := Geometry2D.triangulate_polygon(poly)
+	for i in range(0,indices.size(),3):
+		var a := poly[indices[i]]
+		var b := poly[indices[i+1]]
+		var c := poly[indices[i+2]]
+		tri("walls",Vector3(a.x,top,a.y),Vector3(b.x,top,b.y),Vector3(c.x,top,c.y),roof)
+
+func land(record:Array):
+	var colors := {"grass":"80985d","wood":"506f47","forest":"506f47","water":"527b91","park":"80985d","parking":"777879","farmland":"9c985d","sand":"c1aa83"}
+	if not colors.has(record[0]) or record[1].size()>512: return
+	var poly := polygon(record[1])
+	if poly.size()<3: return
+	var indices := Geometry2D.triangulate_polygon(poly)
+	for i in range(0,indices.size(),3):
+		tri("paint",xyz(poly[indices[i]],.03),xyz(poly[indices[i+1]],.03),xyz(poly[indices[i+2]],.03),Color(colors[record[0]]))
+	if record.size()>2:
+		for line in record[2]:
+			var a := point(line[0])
+			var b := point(line[1])
+			strip("paint",a,b,a.direction_to(b).orthogonal()*.08,.055,Color("e1dfce"))
+	if record[0] not in ["forest","wood","park"]: return
+	for k in range(0,poly.size(),3):
+		var base := xyz(poly[k])
+		for j in 6:
+			var a := Vector2.RIGHT.rotated(j*TAU/6)*2.6
+			var b := Vector2.RIGHT.rotated((j+1)*TAU/6)*2.6
+			tri("detail",base+Vector3(a.x,1,a.y),base+Vector3(b.x,1,b.y),base+Vector3.UP*9,Color("486941"))
+
+func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
+	limit = floori(memory/450.)
+	span = width
+	heights = scene.heights
+	for key in ["ground","asphalt","walls","detail","paint","furniture"]:
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		s.set_smooth_group(-1)
+		layers[key] = s
+		counts[key] = 0
+	for y in GRID:
+		for x in GRID:
+			var p := Vector2(x,y)*span/GRID
+			var d := Vector2.RIGHT*span/GRID
+			var e := Vector2.DOWN*span/GRID
+			quad("ground",xyz(p+d),xyz(p+d+e),xyz(p+e),xyz(p),Color("a19e82"))
+	for row in scene.roads: road(row,base)
+	for row in scene.cover: land(row)
+	for row in scene.buildings:
+		if (counts.walls+counts.detail+counts.paint+counts.asphalt)*450>memory: return {"error":"Increase scenery memory"}
+		building(row)
+	if triangles>=limit: return {"error":"Increase scenery memory"}
+	var result := {}
+	var cost := 0
+	var shapes := {}
+	for key in layers:
+		if counts[key]==0: continue
+		var s:SurfaceTool = layers[key]
+		s.generate_normals()
+		result[key] = s.commit()
+		cost += counts[key]*300
+		if key in ["ground","asphalt","walls"]:
+			var shape:ConcavePolygonShape3D = result[key].create_trimesh_shape()
+			shape.backface_collision = true
+			shapes[key] = shape
+	return {"shapes":shapes,"meshes":result,"roads":roads,"cost":cost,"counts":counts}

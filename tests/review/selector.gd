@@ -67,10 +67,10 @@ func run():
 			root.add_child(menu)
 			menu.selected.connect(func(n): arrivals.append(n))
 			await process_frame
-			check(menu.find_children("*","Button",true,false).size()==EXPECTED.size(),"initial scenery only")
+			check(menu.find_children("*","Button",true,false).size()==1+EXPECTED.size(),"initial scenery only")
 			for next_area in ["Track","Seattle","Elko","Seattle","Missoula","Highway",area,area]:
 				click(target(next_area,-1))
-				check(menu.find_children("*","Button",true,false).size()==EXPECTED.size()+EXPECTED[next_area].size()+int(next_area!="Track"),"unexpected buttons")
+				check(menu.find_children("*","Button",true,false).size()==1+EXPECTED.size()+EXPECTED[next_area].size()+int(next_area!="Track"),"unexpected buttons")
 				for a in EXPECTED:
 					for k in EXPECTED[a]:
 						if a == next_area: target(k,1)

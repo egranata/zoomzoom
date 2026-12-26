@@ -27,6 +27,7 @@ const ARROWS := {"W":KEY_UP,"S":KEY_DOWN,"A":KEY_LEFT,"D":KEY_RIGHT}
 var menu
 var recording_args := PackedStringArray()
 var district
+var live := false
 var street_map
 var location: Label
 var location_help: Label
@@ -83,6 +84,7 @@ func show_menu() -> void:
 		node.queue_free()
 	car = null
 	district = null
+	live = false
 	has_stop = false
 	has_pavement = false
 	edge_notice_until = 0
@@ -151,7 +153,11 @@ func launch(args: PackedStringArray):
 	var world := Node3D.new()
 	world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(world)
-	if args.has("--elko") or args.has("--seattle"):
+	if menu and menu.world:
+		live = true
+		district = preload("res://live/district.gd").new(menu.world)
+		world.add_child(district)
+	elif args.has("--elko") or args.has("--seattle"):
 		var seattle := args.has("--seattle")
 		var slot := args.find("--approach")
 		if slot>=0:
@@ -353,6 +359,7 @@ func hud() -> void:
 		location_help = label(layer,Vector2(42,59),Vector2(387,26),14,"93e2eb","")
 		credit = label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
 		if district.stream.grid: credit.text = "© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP"
+		if live: credit.text = "OpenFreeMap  ·  © OpenMapTiles  ·  © OpenStreetMap contributors  ·  Mapzen elevation  ·  USDA NAIP"
 		if district.seattle: credit.text += "  ·  US Census Bureau"
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		credit.add_theme_constant_override("outline_size",4)
@@ -395,6 +402,9 @@ func update_hints() -> void:
 func _input(event: InputEvent) -> void:
 	if playback or not event is InputEventKey or not event.pressed or event.echo: return
 	var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
+	if code == KEY_F2 and live and running:
+		district.set_quality((district.quality+1)%3)
+		return
 	if code == KEY_F1 and running:
 		show_hints = not show_hints
 		update_hints()
@@ -502,6 +512,9 @@ func _physics_process(_delta: float) -> void:
 			if ticks%8 == 0 or last_lookup.distance_squared_to(p)>100:
 				location.text = street_map.road_label(p,-Vector2(car.basis.z.x,car.basis.z.z).normalized())
 				location_help.text = "Mapped roads end nearby" if street_map.near_edge(p) else "M   Map"
+				if live:
+					var detail:String = ["Auto","Low","High"][district.quality]
+					location_help.text = "M  Map    /    F2  %s    /    %s    /    %.1f MiB"%[detail,district.picture,district.transferred/1048576.]
 				if not street_map.inside(p):
 					location_help.text = "Beyond map   /   B to return to mapped area" if has_stop else "Beyond mapped roads"
 				if not Rect2(district.terrain_grid.bounds).grow(-180).has_point(p):
@@ -544,6 +557,18 @@ func _physics_process(_delta: float) -> void:
 		if ticks%60==0: record.flush()
 
 func _process(delta: float) -> void:
+	if live and running and blocked_at.is_finite():
+		if blocked_spawn and district.ready_to_drive:
+			blocked_at = Vector2(district.start.origin.x,district.start.origin.z)
+			if retry_scenery():
+				get_tree().paused = false
+				update_hints()
+		elif district.failure:
+			banner.text = str(district.failure).left(56)+"   /   Arrow to retry   /   Esc for menu"
+		elif not blocked_spawn and district.available(blocked_at):
+			banner.text = "Ready   /   Arrow to continue   /   Esc for menu"
+		else:
+			banner.text = "Preparing scenery…   /   Esc for menu"
 	if running and not get_tree().paused: view(delta)
 
 func view(delta: float) -> void:

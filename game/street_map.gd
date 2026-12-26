@@ -87,6 +87,7 @@ func cell(p: Vector2) -> Vector2i:
 	return Vector2i((p/CELL).floor())
 
 func inside(p: Vector2) -> bool:
+	if district.has_method("predicted"): return true
 	return coverage.has(Vector2i((p/district.data.tile_size).floor()))
 
 func near_edge(p: Vector2) -> bool:

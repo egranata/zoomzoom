@@ -50,6 +50,8 @@ var current := -1
 var available: Array
 var planner
 var offline_start := false
+static var last_world := {"lat":43.615,"lon":-116.2023,"photo":true,"quality":0}
+var world := {}
 
 func _ready():
 	layer = 30
@@ -71,7 +73,7 @@ func _ready():
 	label(left,"01    SCENERY",Vector2(56,38),15,MINT)
 	label(page,"02    STARTING POINT",Vector2(696,38),15,MINT)
 	label(left,"Choose scenery",Vector2(54,66),35,WHITE)
-	label(left,"Esc   Exit",Vector2(510,80),15,Color("adc4cc"))
+	button(left,"World","Explore coordinates",Vector2(370,66),Vector2(214,48)).pressed.connect(open_world)
 	var stream = preload("res://highway_stream.gd")
 	available = [true,not stream.catalog(false,true).spawns.is_empty(),
 		not stream.catalog(true).spawns.is_empty(),not stream.catalog().spawns.is_empty(),true]
@@ -174,6 +176,16 @@ func show_area(index: int):
 		label(row,entry[2],Vector2(66,43),14,Color("adc4cc"))
 		label(row,"›",Vector2(488,20),25,MINT)
 		row.pressed.connect(launch.bind(index,entry))
+
+func open_world():
+	if busy or planner and planner.job: return
+	for tab in tabs: tab.set_pressed_no_signal(false)
+	for child in choices.get_children():
+		choices.remove_child(child)
+		child.queue_free()
+	planner = preload("res://live/panel.gd").new()
+	choices.add_child(planner)
+	planner.setup(self)
 
 func plan_trip(index: int):
 	if busy or current!=index or planner: return

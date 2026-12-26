@@ -13,6 +13,13 @@ The corresponding machine-readable databases are freely available in [the source
 - The runtime databases in `game/m3/pack/` and `game/m3/elko/` contain JSON catalogs and UTF-8 JSON chunks with a `.bin` suffix. The separate `terrain.bin` files are graded elevation grids. See the [Montana](https://github.com/egranata/zoomzoom/blob/master/docs/geo/m3-us93.md) and [Nevada](https://github.com/egranata/zoomzoom/blob/master/docs/geo/m3-elko.md) format and rebuild guides.
 - OSM-derived data in other geographic fixtures, the graded height fields, overview maps and land-cover layers also carry OpenStreetMap attribution. Keep the ODbL notice and access to the corresponding databases with redistributions. When distributing modified databases, provide the matching machine-readable data under ODbL.
 
+## Optional runtime scenery
+
+- Vector features from [OpenFreeMap](https://openfreemap.org/) using [OpenMapTiles](https://openmaptiles.org/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under ODbL. The client extracts roads, building footprints, land use and land cover, projects the geometry and infers materials and widths. Source URLs, revision and response hashes accompany the generated database in each local tile. The public input reader is [source.py](game/live/source.py).
+- Elevation from [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). See the [per-source credits and terms](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), including USGS 3DEP, NASA SRTM and other sources depending on coverage.
+- US aerial observations from the [USDA NAIP ImageServer](https://naip-usdaonline.hub.arcgis.com/). The [USGS NAIP description](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) documents aerial coverage. The runtime measures colors, contrast and markings from orthophotos. Photographic pixels are kept in the local input cache. The game renders synthetic materials.
+- The optional reader uses a separately installed [Pillow](https://pillow.readthedocs.io/en/stable/about.html#license) library.
+
 ## Additional sources
 
 - Elevation from [USGS 3DEP](https://www.usgs.gov/3d-elevation-program). Ground and roof imagery, including [South Lake Union](reports/mercer.md) and [Elliott Bay](reports/seattle-views.md), from USDA NAIP via [The National Map](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer). The repository records [imagery requests and hashes](https://github.com/egranata/zoomzoom/blob/master/reports/m25/aerial.txt). Missoula boundaries use [US Census Bureau TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html).
