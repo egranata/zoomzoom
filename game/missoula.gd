@@ -85,7 +85,23 @@ func elevation(x: float,z: float) -> float:
 		return grade.dot(Vector2(x,z))
 	return terrain_grid.at(x,z)
 
+var custom_start := {}
+
+func locate(place:Dictionary) -> bool:
+	var geo = preload("res://places/geo.gd")
+	var p:Vector2 = geo.project(data.origin,place)
+	focus(p,true)
+	var ways:Array = data.roads.duplicate()
+	for band in stream.active.values(): ways.append_array(band.roads)
+	custom_start = geo.nearby(ways,p)
+	return not custom_start.is_empty()
+
 func spawn(index: int) -> Transform3D:
+	if custom_start:
+		var at:Vector2 = custom_start.point
+		var axis:Vector2 = custom_start.direction
+		focus(at,true)
+		return Transform3D(Basis(Vector3.UP,atan2(-axis.x,-axis.y)),Vector3(at.x,roads.deck_height(at,custom_start.road)+.55,at.y))
 	var p: Vector2 = start_points[index]
 	var d: Vector2 = directions[index]
 	focus(p,true)

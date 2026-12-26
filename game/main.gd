@@ -28,6 +28,7 @@ var menu
 var recording_args := PackedStringArray()
 var district
 var live := false
+var travel := {}
 var street_map
 var location: Label
 var location_help: Label
@@ -112,6 +113,8 @@ func show_menu() -> void:
 	add_child(menu)
 
 func choose(start: int):
+	travel = menu.options.duplicate()
+	if menu.offline_start: travel.online = false
 	approach = start%100 if start>=100 else maxi(0,start)
 	var trip := PackedStringArray(["--track" if start<0 else ("--seattle" if start>=200 else ("--elko" if start>=100 else "--missoula"))])
 	trip.append_array(recording_args)
@@ -192,6 +195,15 @@ func launch(args: PackedStringArray):
 		world.add_child(district)
 	else:
 		world.add_child(load("res://track.gd").new())
+	if district and not live and menu and menu.location and not menu.location.has("start"):
+		if not district.locate(menu.location):
+			world.remove_child(district)
+			district.queue_free()
+			var opts := travel.duplicate()
+			opts.merge(menu.location)
+			live = true
+			district = preload("res://live/district.gd").new(opts)
+			world.add_child(district)
 	car = load("res://car.gd").new()
 	if district:
 		if approach>=district.start_points.size():

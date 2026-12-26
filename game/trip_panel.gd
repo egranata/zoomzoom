@@ -28,7 +28,7 @@ func setup(menu, area: int):
 	store = preload("res://trip_store.gd").new(stream)
 	choices = store.plans()
 	ui.label(self,"Offline trips",Vector2(54,65),35,ui.WHITE)
-	_action("Back","‹   Starts",411,70,167,back.emit)
+	_action("Back","‹   Back",411,70,167,back.emit)
 	if choices.is_empty():
 		ui.label(self,"Regional catalog unavailable.",Vector2(56,155),17,MUTED)
 		return
@@ -149,7 +149,7 @@ func _prepare(refresh: bool):
 
 func _busy(active: bool):
 	for id in actions: actions[id].disabled = active and id!="Back"
-	actions.Back.text = "Cancel" if active else "‹   Starts"
+	actions.Back.text = "Cancel" if active else "‹   Back"
 	for tab in ui.tabs: tab.disabled = active or not ui.available[ui.tabs.find(tab)]
 	pick.disabled = active
 	disk.editable = not active
@@ -167,7 +167,7 @@ func _process(_delta):
 
 func leave():
 	if job: store.cancel()
-	else: ui.show_area(ui.current)
+	else: ui.back()
 
 func _exit_tree():
 	if job:

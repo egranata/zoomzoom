@@ -20,7 +20,10 @@ func run():
 	if game.menu:
 		var start_button := "Mercer" if "--mercer" in args else "Union"
 		if "--landmark" in args: start_button = args[args.find("--landmark")+1]
-		for id in ["Seattle",start_button]: game.menu.find_children(id,"Button",true,false)[0].pressed.emit()
+		var slot := ["Union","Lake","Fourth","Floating","Mercer","Needle","Wheel"].find(start_button)
+		assert(slot>=0)
+		game.menu.picker.fill(game.menu.items[slot])
+		game.menu.picker.submit()
 		for i in 5: await process_frame
 	var d = game.district
 	var car = game.car

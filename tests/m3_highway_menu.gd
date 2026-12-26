@@ -26,12 +26,10 @@ func run():
 	var starts := ["South","Hamilton","North","Polson"]
 	for i in starts.size():
 		for f in 5: await physics_frame
-		var tab = game.menu.find_children("Highway","Button",true,false)[0]
-		check(not tab.disabled,"US 93 available")
-		tab.pressed.emit()
-		var button = game.menu.find_children(starts[i],"Button",true,false)[0]
-		check(root.get_visible_rect().encloses(button.get_global_rect()),"button in viewport")
-		button.pressed.emit()
+		var place:Dictionary = game.menu.items[11+i]
+		check(place.start==12+i,"US 93 available")
+		game.menu.picker.fill(place)
+		game.menu.picker.submit()
 		for f in 12: await physics_frame
 		check(paused and "retry" in game.banner.text,"missing spawn pauses")
 		tap(KEY_UP)

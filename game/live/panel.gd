@@ -25,14 +25,12 @@ func setup(owner_menu):
 	name = "WorldPanel"
 	size = Vector2(640,720)
 	store = preload("res://trip_store.gd").new(preload("res://highway_stream.gd").new())
-	menu.label(self,"Explore coordinates",Vector2(54,65),35,menu.WHITE)
-	menu.label(self,"Start on a nearby road   /   Boise, Idaho example",Vector2(56,125),17,menu.MINT)
-	var last:Dictionary = menu.last_world
-	field("Latitude","Latitude",str(last.lat),56,166,250)
-	field("Longitude","Longitude",str(last.lon),326,166,250)
+	menu.label(self,"Settings",Vector2(54,65),35,menu.WHITE)
+	menu.label(self,"Downloads and generated scenery",Vector2(56,125),17,menu.MINT)
 	field("Disk","Shared disk · MiB",str(ceili(store.state().get("disk",67108864)/1048576.)),56,255,160)
-	field("Transfer","Trip transfer · MiB","32",236,255,160)
-	field("Memory","Scenery · MiB","384",416,255,160)
+	field("Transfer","Trip transfer · MiB",str(int(menu.options.transfer/1048576.)),236,255,160)
+	field("Memory","Scenery · MiB",str(int(menu.options.memory/1048576.)),416,255,160)
+	online.button_pressed = menu.picker.online.button_pressed
 	online.name = "Online"
 	online.text = "Allow public downloads"
 	online.position = Vector2(56,348)
@@ -41,11 +39,11 @@ func setup(owner_menu):
 	aerial.name = "Imagery"
 	aerial.text = "Use aerial evidence"
 	aerial.position = Vector2(56,392)
-	aerial.button_pressed = last.photo
+	aerial.button_pressed = menu.options.photo
 	add_child(aerial)
 	quality.name = "Quality"
 	for option in ["Automatic","Low","High"]: quality.add_item(option)
-	quality.select(last.quality)
+	quality.select(menu.options.quality)
 	quality.position = Vector2(373,365)
 	quality.size = Vector2(203,46)
 	add_child(quality)
@@ -53,22 +51,17 @@ func setup(owner_menu):
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.size = Vector2(520,102)
 	message.text = "Allow 1–6 MiB per tile. Public providers receive the area you visit. Leave downloads off for cached drives. Online generation requires Python 3 and Pillow."
-	var drive:Button = menu.button(self,"StartWorld","Start drive",Vector2(56,577),Vector2(250,51))
+	var drive:Button = menu.button(self,"Apply","Apply settings",Vector2(56,577),Vector2(250,51))
 	drive.add_theme_stylebox_override("normal",menu.style(Color("166556")))
 	drive.pressed.connect(launch)
 	menu.button(self,"Back","Cancel",Vector2(326,577),Vector2(250,51)).pressed.connect(leave)
 	menu.label(self,"OpenFreeMap  ·  OpenMapTiles  ·  OSM  ·  Mapzen  ·  USDA NAIP",Vector2(56,658),14,Color("adc4cc"))
 
 func leave():
-	if menu.planner==self and not menu.busy: menu.show_area(maxi(0,menu.current))
+	if menu.planner==self and not menu.busy: menu.back()
 
 func launch():
 	if menu.planner!=self or menu.busy: return
-	var lat:String = fields.Latitude.text.strip_edges()
-	var lon:String = fields.Longitude.text.strip_edges()
-	if not lat.is_valid_float() or not lon.is_valid_float() or not is_finite(float(lat)) or not is_finite(float(lon)) or absf(float(lat))>84 or absf(float(lon))>=180:
-		message.text = "Enter latitude within ±84° and longitude between −180° and 180°."
-		return
 	for id in ["Disk","Transfer","Memory"]:
 		var value:String = fields[id].text
 		if not value.is_valid_int() or int(value)<0 or int(value)>65536 or (id=="Memory" and int(value)<128):
@@ -78,8 +71,11 @@ func launch():
 	if not budget.ok:
 		message.text = budget.message
 		return
-	menu.last_world = {"lat":float(lat),"lon":float(lon),"photo":aerial.button_pressed,"quality":quality.selected}
-	menu.world = menu.last_world.duplicate()
-	menu.world.merge({"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled})
-	menu.busy = true
-	menu.selected.emit(300)
+	menu.options = {"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled}
+	var state:Dictionary = menu.Geo.prefs()
+	state.options = menu.options
+	if not menu.Geo.save(state):
+		message.text = "Unable to save settings."
+		return
+	menu.picker.online.button_pressed = menu.options.online
+	leave()

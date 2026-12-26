@@ -88,6 +88,18 @@ Prove this on an unprepared route starting with an empty cache and direct public
 
 [Runtime implementation and measurements](../reports/M37.md) and [independent review](../reports/review-m37.md) cover a coordinate start, direct provider requests, runtime generation, a Boise boundary drive, two offline repeats per imagery setting and street-level comparisons. Manual review is pending. Seamless handoff from the authored sets, photographic fidelity and the full M3 exit remain open.
 
+### M3.8 · Start from a location
+
+Use one location format for typed addresses, coordinates, suggested drives, recents and saved places. Prefer installed coverage and find an appropriate nearby road. Generate and cache new areas with permission. Keep settings and offline maps available. [Results](../reports/M38.md).
+
+### M3.9 · Cross coverage boundaries
+
+Predict and prepare missing surroundings while driving. Join generated roads and terrain to installed coverage, preserve vehicle state in both directions and repeat disconnected. Guard the car when the next area cannot be loaded.
+
+### M3.10 · Navigate to a second location
+
+Implement the GPS proposal above with the same location picker. Show route, maneuver and distance, support cancellation, arrival and rerouting, and use route information for scenery prefetch. Traffic-based ETA stays in M5.
+
 **M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
 
 ## M4 · Expand coverage and trip management

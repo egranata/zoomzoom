@@ -1,0 +1,111 @@
+extends RefCounted
+const Stream = preload("res://highway_stream.gd")
+const FILE := "user://places.json"
+static var index:Array = []
+static var regions := {}
+
+static func places() -> Array:
+	if index.is_empty(): index = JSON.parse_string(FileAccess.get_file_as_string("res://places/index.json"))
+	return index
+
+static func valid(p:Dictionary) -> bool:
+	if typeof(p.get("lat")) not in [TYPE_INT,TYPE_FLOAT] or typeof(p.get("lon")) not in [TYPE_INT,TYPE_FLOAT]: return false
+	if p.has("start"):
+		if typeof(p.start) not in [TYPE_INT,TYPE_FLOAT]: return false
+		var known := false
+		for candidate in places().slice(0,21):
+			if candidate.start==p.start and candidate.lat==p.lat and candidate.lon==p.lon: known = true
+		if not known: return false
+	return absf(p.lat)<=84 and absf(p.lon)<180 and p.get("label") is String and not p.label.is_empty()
+
+static func coordinates(lat:String,lon:String) -> Dictionary:
+	if not lat.is_valid_float() or not lon.is_valid_float(): return {}
+	var p := {"lat":float(lat),"lon":float(lon),"label":"%.6f, %.6f"%[float(lat),float(lon)]}
+	return p if valid(p) else {}
+
+static func prefs() -> Dictionary:
+	var state := {"recent":[],"saved":[],"search":{},"options":{"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
+	if FileAccess.file_exists(FILE):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+		if d is Dictionary:
+			for key in state:
+				if typeof(d.get(key))==typeof(state[key]):
+					if key=="options":
+						for k in state.options:
+							var value = d.options.get(k)
+							if typeof(value)==typeof(state.options[k]) or (typeof(state.options[k])==TYPE_INT and typeof(value)==TYPE_FLOAT): state.options[k] = value
+					elif key=="search": state.search = d.search
+					else: state[key] = d[key].filter(func(p): return p is Dictionary and valid(p))
+	state.options.quality = clampi(int(state.options.quality),0,2)
+	state.options.memory = clampi(int(state.options.memory),134217728,68719476736)
+	state.options.transfer = clampi(int(state.options.transfer),0,68719476736)
+	return state
+
+static func offline() -> bool:
+	var a := OS.get_cmdline_user_args()
+	return "--offline-cache" in a or "--prepared-only" in a
+
+static func save(state:Dictionary) -> bool:
+	var f := FileAccess.open(FILE+".tmp",FileAccess.WRITE)
+	if not f: return false
+	var ok := f.store_string(JSON.stringify(state,"",true,true))
+	f.close()
+	return ok and DirAccess.rename_absolute(FILE+".tmp",FILE)==OK
+
+static func remember(p:Dictionary,key:String) -> bool:
+	var state := prefs()
+	var items:Array = state[key]
+	for old in items:
+		if old.lat==p.lat and old.lon==p.lon:
+			items.erase(old)
+			if key=="saved": return save(state)
+			break
+	items.push_front(p)
+	if items.size()>50: items.pop_back()
+	return save(state)
+
+static func project(origin:Dictionary,p:Dictionary) -> Vector2:
+	return Vector2((p.lon-origin.lon)*origin.east_per_degree,(origin.lat-p.lat)*origin.north_per_degree)
+
+static func unproject(origin:Dictionary,p:Vector2) -> Dictionary:
+	return {"lat":origin.lat-p.y/origin.north_per_degree,"lon":origin.lon+p.x/origin.east_per_degree,"label":"Current location"}
+
+static func region(id:int) -> Dictionary:
+	if not regions.has(id):
+		var meta:Dictionary = Stream.catalog(id==100,id==200)
+		var cells := {}
+		for pair in meta.get("cells",[]): cells[Vector2i(pair[0],pair[1])] = true
+		var origin:Dictionary = meta.get("origin",{})
+		if id==0:
+			var city:Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://city.json"))
+			origin = city.origin
+			for pair in city.coverage.cells: cells[Vector2i(pair[0],pair[1])] = true
+		regions[id] = {"origin":origin,"cells":cells}
+	return regions[id]
+
+static func match_region(p:Dictionary) -> int:
+	for id in [200,100,0]:
+		var center:Vector2 = {200:Vector2(-122.336,47.623),100:Vector2(-115.763,40.833),0:Vector2(-114.039,46.837)}[id]
+		if center.distance_to(Vector2(p.lon,p.lat))>1.5: continue
+		var map := region(id)
+		if map.origin and map.cells.has(Vector2i((project(map.origin,p)/250.).floor())): return id
+	return 300
+
+static func nearby(roads:Array,at:Vector2,max_range:=240.) -> Dictionary:
+	var best := max_range
+	var hit := {}
+	for road in roads:
+		if road.tags.get("access","") in ["private","no"] or road.tags.has("tunnel"): continue
+		for i in range(1,road.points.size()):
+			var a := Vector2(road.points[i-1][0],road.points[i-1][1])
+			var b := Vector2(road.points[i][0],road.points[i][1])
+			var d := a.direction_to(b)
+			if d==Vector2.ZERO: continue
+			var pad := minf(4.,a.distance_to(b)*.4)
+			var q := Geometry2D.get_closest_point_to_segment(at,a+d*pad,b-d*pad)
+			var score := q.distance_to(at)+(25. if road.tags.highway=="service" else 0.)
+			if score>=best: continue
+			best = score
+			if road.get("forward",1)==0: d = -d
+			hit = {"point":q,"direction":d,"road":road.id}
+	return hit

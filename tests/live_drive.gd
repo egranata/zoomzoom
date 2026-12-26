@@ -20,15 +20,23 @@ func run():
 	# Let the desktop settle focus on the menu before a fast cached launch.
 	if DisplayServer.get_name()!="headless":
 		while Time.get_ticks_msec()-start_ms<5500: await process_frame
-	game.menu.open_world()
-	var panel = game.menu.planner
+	var panel = game.menu.picker
 	city = args[-1]
 	var sources := {"boise":[43.615,-116.2023],"missoula":[46.8701,-113.9896],"seattle":[47.6172,-122.3384],"elko":[40.8325,-115.7631]}
-	panel.fields.Latitude.text = str(sources[city][0])
-	panel.fields.Longitude.text = str(sources[city][1])
 	panel.online.button_pressed = "--online" in args
-	panel.aerial.button_pressed = "--vectors" not in args
-	panel.launch()
+	game.menu.options.photo = "--vectors" not in args
+	panel.by_position.button_pressed = true
+	panel.latitude.text = str(sources[city][0])
+	panel.longitude.text = str(sources[city][1])
+	if city=="boise":
+		panel.submit()
+	else:
+		# The historical comparison intentionally exercises the raw generator
+		# inside shipped coverage. Normal location starts prefer authored data.
+		game.menu.world = game.menu.options.duplicate()
+		game.menu.world.merge({"lat":sources[city][0],"lon":sources[city][1]})
+		game.menu.world.online = panel.online.button_pressed
+		game.menu.launch(300)
 	var d = game.district
 	if not d: return fail("Unable to start")
 	while paused:
