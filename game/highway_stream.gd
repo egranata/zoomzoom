@@ -15,6 +15,11 @@ static func catalog(nevada := false) -> Dictionary:
 	if nevada and preload("res://terrain_grid.gd").verified_samples(ELKO+"terrain.bin",meta.terrain).is_empty(): return empty
 	return meta
 
+# Optional drive diagnostics. Timings are collected by the main thread.
+var profiling := OS.get_cmdline_user_args().has("--profile-stream")
+var activation_usec := PackedInt64Array()
+var attempts := 0
+var attempt_lock := Mutex.new()
 var manifest: Dictionary
 var grid := false
 var boxes := {}
@@ -25,7 +30,7 @@ var workers := {}
 var required := {}
 var blocked_trees := {}
 var failed := {}
-var stats := {"hits":0,"repairs":0,"bytes":0,"mounts":0,"retired":0,"failed":0,"decode_usec":0}
+var stats := {"hits":0,"repairs":0,"write_failures":0,"bytes":0,"mounts":0,"retired":0,"failed":0,"decode_usec":0}
 
 func _init(nevada := false):
 	grid = nevada
@@ -57,6 +62,21 @@ func verified(path: String, spec: Dictionary) -> PackedByteArray:
 	if ctx.finish().hex_encode()!=spec.sha: return PackedByteArray()
 	return bytes
 
+# Buffered writes can report success before close fails. Reopen the staged
+# bytes before publishing. A cache failure must not invalidate a verified
+# in-memory chunk that is already available for the current drive.
+func persist(path: String, bytes: PackedByteArray, spec: Dictionary) -> bool:
+	var stage := ProjectSettings.globalize_path(path+"."+str(OS.get_process_id())+".tmp")
+	var f := FileAccess.open(stage,FileAccess.WRITE)
+	if not f: return false
+	var ok := f.store_buffer(bytes)
+	f.close()
+	if ok and not verified(stage,spec).is_empty():
+		if DirAccess.rename_absolute(stage,ProjectSettings.globalize_path(path))==OK:
+			return true
+	DirAccess.remove_absolute(stage)
+	return false
+
 # Only immutable source bytes cross the cache boundary. Never deserialize objects.
 func prepare(id: String, spec: Dictionary) -> Dictionary:
 	var path: String = CACHE+spec.sha+".bin"
@@ -67,17 +87,12 @@ func prepare(id: String, spec: Dictionary) -> Dictionary:
 		if offline: return {}
 		bytes = download(id,spec) if origin_port else verified((ELKO if grid else ROOT)+id+".bin",spec)
 		if bytes.is_empty(): return {}
-		var stage := path+"."+str(OS.get_process_id())+".tmp"
-		var f := FileAccess.open(stage,FileAccess.WRITE)
-		if f:
-			var ok := f.store_buffer(bytes)
-			f.close()
-			if ok: DirAccess.rename_absolute(ProjectSettings.globalize_path(stage),ProjectSettings.globalize_path(path))
+	var saved := hit or persist(path,bytes,spec)
 	var start := Time.get_ticks_usec()
 	var pack: Dictionary = JSON.parse_string(bytes.get_string_from_utf8())
 	for tile in pack.tiles:
 		tile.band = id
-	return {"pack":pack,"hit":hit,"repair":repair,"usec":Time.get_ticks_usec()-start}
+	return {"pack":pack,"hit":hit,"repair":repair and saved,"saved":saved,"usec":Time.get_ticks_usec()-start}
 
 func available(p: Vector2) -> bool:
 	var key := Vector2i((p/250).floor())
@@ -116,12 +131,15 @@ func update(district, pos: Vector2, immediate: bool):
 			stats.failed+=1
 			continue
 		failed.erase(id)
+		stats.write_failures+=int(not result.saved)
 		stats.hits+=int(result.hit)
 		stats.repairs+=int(result.repair)
 		stats.decode_usec+=result.usec
 		if not result.hit: stats.bytes+=int(manifest.bands[id].size)
 		active[id] = result.pack
+		var start := Time.get_ticks_usec() if profiling else 0
 		district.mount(id,result.pack)
+		if profiling: activation_usec.append(Time.get_ticks_usec()-start)
 		stats.mounts+=1
 
 func close():
@@ -130,6 +148,9 @@ func close():
 
 # Optional loopback origin for exercising cold drives without bundled strips.
 func download(id: String,spec: Dictionary) -> PackedByteArray:
+	attempt_lock.lock()
+	attempts+=1
+	attempt_lock.unlock()
 	var client := HTTPClient.new()
 	var empty := PackedByteArray()
 	if client.connect_to_host("127.0.0.1",origin_port)!=OK: return empty

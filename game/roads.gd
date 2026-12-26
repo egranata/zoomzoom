@@ -332,6 +332,19 @@ func deck_height(p: Vector2, id: String) -> float:
 		return maxf(deck,ground+raise_by)
 	return deck
 
+# Close the open sides of raised highway approaches down to the terrain.
+# Keep the bridge span clear for the roads below. Like the deck fascia,
+# these concrete faces are visual details, separate from the road collider.
+func _retaining_wall(a: Vector2, b: Vector2):
+	var p := _xyz(a)
+	var q := _xyz(b)
+	var low := Vector3(a.x,terrain.call(a.x,a.y)-.25,a.y)
+	var end := Vector3(b.x,terrain.call(b.x,b.y)-.25,b.y)
+	if maxf(p.y-low.y,q.y-end.y)<.32: return
+	var lip := Vector3.DOWN*.24
+	_face(p,q,q+lip,p+lip,Color("b3ada1"))
+	_face(p+lip,q+lip,end,low,Color("928a7a"))
+
 func _railing(a: Vector2,b: Vector2,n: Vector2,m: Vector2,w: float,has_walk: bool,station: float) -> void:
 	var width := w+(1.68 if has_walk else 0.0)
 	var p := _xyz(a+n*width)
@@ -606,6 +619,16 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 				continue
 			# Special cuts only apply to the curated Brooks junction.
 			var central := center.length() if missoula else INF
+			if region=="elko" and freeway and active_road:
+				var edge := half+1.2
+				if bridge:
+					if i==1 and j==0 and not _occupied(a,r.id,1.):
+						_retaining_wall(a-n*edge,a+n*edge)
+					if i==points.size()-1 and j==count-1 and not _occupied(b,r.id,1.):
+						_retaining_wall(b+m*edge,b-m*edge)
+				else:
+					_retaining_wall(a-n*edge,b-m*edge)
+					_retaining_wall(b+m*edge,a+n*edge)
 			if bridge:
 				var reach := half+(1.75 if sidewalk else (1.2 if has_shoulder else 0.0))
 				_face(_xyz(a-n*reach,-0.64),_xyz(a+n*reach,-0.64),_xyz(b+m*reach,-0.64),_xyz(b-m*reach,-0.64),Color("818580"))
@@ -669,6 +692,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 						walk_uv = Vector2(dash,dash+length/count)
 						_quad(walks,a+side_a*half,b+side_b*half,b+side_b*(half+1.75),a+side_a*(half+1.75),WALK)
 			dash += length/count
+	for node in r.get("stops",[]): _ramp_stop(r,node,half)
 	active_road = ""
 	section = 1
 	interval = 0
@@ -976,6 +1000,35 @@ func _render_sign(site: Vector2,forward: Vector2,id: String,lines: Array) -> voi
 		for k in [-1,1]:
 			_panel(arrow,Vector3(k*0.10,0.18,0),Vector3(0.1,0.32,0.03),IVORY)
 			arrow.get_child(-1).rotation.z = k*PI/4
+
+# Stop nodes on one-way ramps belong to the way's streamed render block.
+func _ramp_stop(road: Dictionary, node: String, half: float) -> void:
+	var i: int = road.nodes.find(node)
+	if i<1: return
+	var base := _v(road.points[i])
+	var forward := _v(road.points[i-1]).direction_to(base)
+	var right := -forward.orthogonal()
+	_stripe(base-right*(half-.15),base+right*(half-.15),.38)
+	var offset := _pole_offset(base,right,half)
+	if not is_finite(offset): return
+	var frame := _frame(base+right*offset,forward)
+	frame.name = "Stop_"+node
+	_pole(frame,0,2.25,.085)
+	for layer in 2:
+		var disc := CylinderMesh.new()
+		disc.radial_segments = 8
+		disc.height = .035
+		disc.top_radius = .52-.04*layer
+		disc.bottom_radius = disc.top_radius
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color.WHITE if layer==0 else Color("b51619")
+		disc.material = mat
+		var plate := MeshInstance3D.new()
+		plate.mesh = disc
+		plate.basis = Basis(Vector3.BACK,PI/8)*Basis(Vector3.RIGHT,PI/2)
+		plate.position = Vector3(0,2.25,.06+.04*layer)
+		frame.add_child(plate)
+	_label(frame,Vector3(0,2.25,.13),"STOP",.0038,Color.WHITE)
 
 func _limit_sign(post: Node3D, speed: String) -> void:
 	_pole(post,0,2.4,0.12)

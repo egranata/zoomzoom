@@ -27,5 +27,9 @@ func _initialize():
 		total+=int(stream.manifest.bands[id].size)
 		peak=maxi(peak,stream.active.size())
 	stream.close()
+	if stream.stats.write_failures:
+		printerr("Failed to persist ",stream.stats.write_failures," scenery objects")
+		quit(1)
+		return
 	print("Verified ",ids.size()," objects, ",total," bytes, peak ",peak,", elapsed ms ",Time.get_ticks_msec()-start," ",stream.stats)
 	quit(int(ids.is_empty() or peak>(12 if stream.grid else 5) or stream.stats.failed>0))

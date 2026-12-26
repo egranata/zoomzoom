@@ -6,9 +6,9 @@ Start `./drive.sh`, click **Elko, NV**, then choose one of four starting points.
 
 ## Coverage and behavior
 
-The [Elko source and build instructions](../docs/geo/m3-elko.md) cover the ten-mile disk and the two I-80 approaches. The coverage circle on the menu marks the disk. The bright line follows the interstate beyond it. The game uses a single projection across the region. It constructs road, building and vegetation geometry as you drive, using the same verified source cache as Montana. It retains the surrounding elevation raster and coarse horizon. The packaged version works without a server. Run `tools/m3/prepare.sh --elko` to populate all 73 grid objects in advance, then `tools/m3/prepare.sh --elko --offline-cache` to check the cache. The complete grid payload totals 5,623,703 bytes, excluding the terrain, textures, catalog and filesystem overhead.
+The [Elko source and build instructions](../docs/geo/m3-elko.md) cover the ten-mile disk and the two I-80 approaches. The coverage circle on the menu marks the disk. The bright line follows the interstate beyond it. The game uses a single projection across the region. It constructs road, building and vegetation geometry as you drive, using the same verified source cache as Montana. It retains the surrounding elevation raster and coarse horizon. The packaged version works without a server. Run `tools/m3/prepare.sh --elko` to populate all 73 grid objects in advance, then `tools/m3/prepare.sh --elko --offline-cache` to check the cache. The complete grid payload totals 5,624,015 bytes, excluding the terrain, textures, catalog and filesystem overhead.
 
-The renderer includes 14 interchange destination signs, 17 speed-change signs, separately modeled carriageways, bridge approaches, shoulders, graded tracks and a desert ground material with instanced sagebrush. It uses real elevation samples and mapped streets and structures. The downtown material and sign choices are interpretations. The water mask colors the ground, and the region has no modeled water physics. Beyond mapped roads the player can explore the available terrain and press B to return. The roads end beyond the tested approaches. The game does not fetch new US regions on demand.
+The renderer includes 14 interchange destination signs, 12 ramp stop signs, 17 speed-change signs, separately modeled carriageways, bridge approaches, shoulders, graded tracks and a desert ground material with instanced sagebrush. It uses real elevation samples and mapped streets and structures. The downtown material and sign choices are interpretations. The water mask colors the ground, and the region has no modeled water physics. Beyond mapped roads the player can explore the available terrain and press B to return. The roads end beyond the tested approaches. The game does not fetch new US regions on demand.
 
 ![Eastbound on I-80 in the Linux release](scenery/i80.png)
 
@@ -35,7 +35,7 @@ dist/Drive --disable-vsync --fixed-fps 60 --resolution 1920x1080 --script "$PWD/
 
 ### Open gates
 
-The approach runs, exit and entrance were separate drives. A single uninterrupted round trip with a legal turnaround and an off-road detour remains to be demonstrated. The wider M3 plan also includes Seattle, general geographic acquisition, rebasing, native disk limits and performance under adverse conditions.
+The original approach runs, exit and entrance were separate drives. The [M3.4 round trip](M34.md) follows them with a continuous drive through Elburz and back. The wider M3 plan also includes Seattle, general geographic acquisition, rebasing, native disk limits and performance under adverse conditions.
 
 ### Downtown streetscape update
 

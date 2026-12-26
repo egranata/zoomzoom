@@ -26,7 +26,7 @@ Browse scenery on the left. Switch as often as you like, then click a starting p
 | --- | --- |
 | Missoula | Start at Brooks & Reserve, visit the [North Higgins Xs](reports/scenery/crossings.png), or look inside [Hunter Bay Coffee](reports/scenery/coffee.png). |
 | [US 93](reports/M3-drive.md) | Head south from Lolo toward Hamilton or take the US 93 exit at Wye toward Polson. |
-| [Elko, NV](reports/M3-elko.md) | Follow I‑80 in either direction, take an exit, or start downtown on East Idaho Street. |
+| [Elko, NV](reports/M3-elko.md) | Follow I‑80 east to [Elburz at exit 317](reports/M34.md), cross under the freeway to head west, or start downtown on East Idaho Street. |
 | Test track | Practice handling, braking and reversing on a closed course. |
 
 On mapped drives, the gold line traces your recent route. The trip meter counts forward and reverse travel even with the map closed. Returning with **B** starts a new line and keeps your mileage. Holding **R** or choosing a new drive clears both.

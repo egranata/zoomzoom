@@ -29,11 +29,11 @@ The generator reuses cached `map.osm`. For a clean run supply `--cache DIRECTORY
 |---|---|
 |nevada-latest.osm.pbf|d176cbcc952e71832ebaa73b52229d7dfd119af148c7c51417b55150eb29ee7c|
 |map.osm|f26b1a94e63330c18695f7f55ffd0b2988bacb53e77ec286c94801a00d8f6727|
-|elko.json|77d54e21dee3dd2b1640dee551a18f2db6efcb2074c8898931d18e4a205ad7cb|
+|elko.json|cddd14feaa5bcace480ef4176f5de04919b73dd932c5447b25fa570242f4a57a|
 
 ## Data contract and limits
 
-The source shares the [city pack](../../tools/pack/CITY.md) road schema and tile ownership. String IDs identify source ways. When a way needs multiple disjoint pieces, later IDs append an Elko suffix and retain the original number in `osm_id`. OpenStreetMap supplies centerlines, directed travel, exit destinations, bridge tags and mapped lane counts. Widths, missing lanes and movement curves are estimates. Tracks use 4.6 m inferred width. Mapped service and private roads can appear. This scenery does not establish legal access or current road conditions.
+The source shares the [city pack](../../tools/pack/CITY.md) road schema and tile ownership. String IDs identify source ways. When a way needs multiple disjoint pieces, later IDs append an Elko suffix and retain the original number in `osm_id`. OpenStreetMap supplies centerlines, directed travel, exit destinations, bridge tags and mapped lane counts. One-way motorway links retain mapped stop nodes in travel order in the optional `stops` array. The importer excludes explicitly backward stops. The renderer infers the stop bar and right shoulder post from the approach tangent. Widths, missing lanes and movement curves are estimates. Tracks use 4.6 m inferred width. Mapped service and private roads can appear. This scenery does not establish legal access or current road conditions.
 
 * The eastbound arrays are `route`, `route_nodes`, `route_edges` and `route_roads`. The westbound arrays replace `route` with `west`. Each adjacent pair of points has an edge ID. The roads array for each direction collapses consecutive repetitions.
 * The source contains 3,750 road pieces, including 34 motorway links and 757 tracks, 5,448 shared-node junctions, 37 signal locations, 33 node-via turn restrictions and 256 inferred connectors. It includes 2,186 closed-way building footprints and 139 parking areas. Relation-only buildings are omitted.
@@ -51,7 +51,7 @@ Obtain the following four public USGS 3DEP one-arc-second tiles from [The Nation
 |n42w116|5e171fba4266526c27f6be2734d423b7df24be9ae6c2e621742acf96369b34c4|
 |n42w117|35e3dd9ad6a0668f6253357e24e2ec33edc6348fc88d5cd4a2b0dd789616d38e|
 
-From the repository root with Python and Pillow installed, run `python3 -m tools.m3.pack_elko` after building the source. Run `tools/export.sh` to repackage. The DEM1 height raster uses a 1,550 m vertical offset, a 40 m horizontal step and a 5 cm quantization step. It covers 70.4 by 64 km, including the horizon. SHA-256 of this checkpoint's raster is `b30a9202f55eba2b8e5c672f7fd82902171b0f8b373ad63beb42889d87658062`. The shared builder fits heights near roads to reduce sharp DEM artifacts.
+From the repository root with Python and Pillow installed, run `python3 -m tools.m3.pack_elko` after building the source. Run `tools/export.sh` to repackage. The DEM1 height raster uses a 1,550 m vertical offset, a 40 m horizontal step and a 5 cm quantization step. It covers 70.4 by 64 km, including the horizon. SHA-256 of this checkpoint's raster is `f1bb235812f3b22083ff0beb7fb12ed15f3c92b5763f3822242ec778c6b98c25`. The shared builder fits heights near roads to reduce sharp DEM artifacts. In Elko, the fit has full weight within 70 m of the sampled road positions and fades to the source elevation at 130 m. Montana retains its 200 m transition. See the [relief checks](../../reports/M34.md).
 
 The loadable map uses 4 km squares with signed x and z grid coordinates, floored toward negative infinity. Each owns 250 m tiles and references whole OSM ways. The loader mounts surrounding squares within 3.1 km and retires them beyond 4.6 km. A shared way stays active until its final reference is retired. Vegetation, rocks and surface water use a 10 m mask rasterized from the source polygons and river lines. Water is visual ground cover. Sagebrush instances use the tile coordinate as a stable seed and avoid the road index.
 

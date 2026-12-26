@@ -99,7 +99,7 @@ def build():
     OUT.mkdir(exist_ok=True)
     data=json.loads(INPUT.read_bytes())
     sample=dem(data['origin'],1550,41,116)
-    write_dem(OUT/'terrain.bin',BOUNDS,sample,fitted(data['roads'],sample))
+    write_dem(OUT/'terrain.bin',BOUNDS,sample,fitted(data['roads'],sample),blend_end=130)
     bake(data,OUT)
     overview(data)
     cover(data)

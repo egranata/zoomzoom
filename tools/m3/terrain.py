@@ -76,7 +76,7 @@ def main():
     write_dem(GAME/'m3/terrain.bin',BOUNDS,sample,grades,valley['corridor'])
 
 
-def write_dem(output,bounds,sample,grades,grid=None):
+def write_dem(output,bounds,sample,grades,grid=None,*,blend_end=200):
     if not grid:
         grid=dict(bounds=(1,1,0,0),spacing=STEP)
     left,top,right,bottom=grid['bounds']
@@ -91,7 +91,9 @@ def write_dem(output,bounds,sample,grades,grid=None):
                 h=sample(x,z)
                 if (x,z) in grades:
                     total,weight,dist=grades[x,z]
-                    t=min(1.,(200-math.sqrt(dist))/130)
+                    # Keep the full 70 m collision corridor. Fade out beyond
+                    # it before the fitted grade can flatten distant slopes.
+                    t=max(0.,min(1.,(blend_end-math.sqrt(dist))/(blend_end-70)))
                     h+=(total/weight-h)*t*t*(3-2*t)
             heights.append(round((h+500)*20))
     if sys.byteorder!='little':

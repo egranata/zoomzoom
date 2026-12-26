@@ -57,6 +57,8 @@ const NEW_STARTS = {
 }
 var pending := []
 var tile_offsets := {}
+var tile_usec := PackedInt64Array()
+var partial_usec := {}
 var last_focus := Vector2(INF,INF)
 var data: Dictionary
 var roads: Node3D
@@ -142,6 +144,7 @@ func _evict(pos: Vector2, radius: float) -> void:
 		node.queue_free()
 		resident.erase(key)
 		tile_offsets.erase(key)
+		partial_usec.erase(key)
 		unbuilt[key] = catalog[key]
 
 func trim_memory() -> void:
@@ -203,6 +206,17 @@ func build_tile(key: Vector2i) -> void:
 # Slice dense blocks in fixed order. Reprioritizing or teleporting never
 # discards committed geometry or leaves a partially filled SurfaceTool.
 func build_chunk(key: Vector2i) -> void:
+	var start := Time.get_ticks_usec() if stream.profiling else 0
+	_build_chunk(key)
+	if stream.profiling:
+		var elapsed: int = partial_usec.get(key,0)+Time.get_ticks_usec()-start
+		if unbuilt.has(key):
+			partial_usec[key] = elapsed
+		else:
+			tile_usec.append(elapsed)
+			partial_usec.erase(key)
+
+func _build_chunk(key: Vector2i) -> void:
 	if not resident.has(key):
 		var node := Node3D.new()
 		node.name = "Tile_%d_%d" % [key.x,key.y]

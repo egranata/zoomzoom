@@ -40,6 +40,7 @@ def extract(cache):
 
 
 def parse(xml,projection):
+    stops=set()
     coords, ways, signals, trees, rules = {},[],[],[],[]
     for _,obj in ET.iterparse(xml):
         if obj.tag not in ('node','way','relation'):
@@ -49,6 +50,8 @@ def parse(xml,projection):
         if obj.tag=='node':
             p=projection.local(float(obj.get('lon')),float(obj.get('lat')))
             coords[key]=p
+            if t.get('highway')=='stop' and t.get('direction')!='backward':
+                stops.add(key)
             if t.get('highway')=='traffic_signals':
                 signals.append(p)
             if t.get('natural')=='tree':
@@ -63,7 +66,7 @@ def parse(xml,projection):
             if {'from','to','via'}<=parts.keys() and parts['via'] in coords:
                 rules.append(dict(id=key,restriction=t['restriction'],**parts))
         obj.clear()
-    return coords,ways,signals,trees,rules
+    return coords,ways,signals,trees,rules,stops
 
 
 def disk_cells(projection,center,radius):
@@ -158,7 +161,7 @@ def build(cache):
     center=policy['center']
     p=Projection(center['lon'],center['lat'])
     xml=extract(cache)
-    coords,ways,signals,mapped,rules=parse(xml,p)
+    coords,ways,signals,mapped,rules,stops=parse(xml,p)
     origin=dict(id=center['osm_node'],lat=p.lat,lon=p.lon,east_per_degree=p.x,north_per_degree=p.z)
     data=dict(schema=1,tile_size=TILE,region='elko',origin=origin,source_sha256=digest(xml),
               attribution='© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright',
@@ -184,6 +187,10 @@ def build(cache):
         if road:
             for index,part in enumerate(pieces(refs,coords,cells)):
                 r=make_road(key,part,t,index,coords)
+                if t['highway']=='motorway_link' and t.get('oneway')=='yes':
+                    controls=[n for n in part[1:] if n in stops]
+                    if controls:
+                        r['stops']=controls
                 data['roads'].append(r)
                 for n in part:
                     aliases[key,n]=r['id']
