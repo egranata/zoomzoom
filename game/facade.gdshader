@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform sampler2D aerial : source_color, repeat_disable, filter_linear_mipmap;
 varying vec3 world;
 void vertex(){ world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz; }
 float hash(vec2 p){
@@ -70,6 +71,12 @@ void fragment(){
 		if(xy.y<.41) wall*=.58;
 		if(xy.y>height-.24) wall*=.34;
 	} else {
+		if(kind==7.){
+			vec2 uv=(world.xz+vec2(1500.,1700.))/3000.;
+			float roof_edge=max(abs(uv.x-.5),abs(uv.y-.5));
+			vec3 roof=texture(aerial,uv).rgb;
+			wall=mix(wall,roof,.78*(1.-smoothstep(.445,.5,roof_edge)));
+		}
 		wall*=.90+.13*hash(floor(world.xz*6.));
 	}
 	ALBEDO=wall;

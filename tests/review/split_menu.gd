@@ -5,7 +5,7 @@ extends SceneTree
 const AREAS := ["Missoula","Seattle","Elko","Highway","Track"]
 const ROWS := {
     "Missoula":["XXX","Coffee","Bridge","Brooks","Limits","Lolo"],
-    "Seattle":["Union","Lake","Fourth","Floating"],
+    "Seattle":["Union","Lake","Fourth","Floating","Mercer"],
     "Elko":["ElkoEast","ElkoWest","ElkoHills","ElkoCity"],
     "Highway":["South","Hamilton","North","Polson"],
     "Track":["Circuit"]

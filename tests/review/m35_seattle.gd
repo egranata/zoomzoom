@@ -1,7 +1,7 @@
 extends SceneTree
 
-const SPAWNS = ["Union","Lake","Fourth","Floating"]
-const FIXTURES = [Vector2(-188,326),Vector2(424,-689),Vector2(-85,1374),Vector2(4985,3666)]
+const SPAWNS = ["Union","Lake","Fourth","Floating","Mercer"]
+const FIXTURES = [Vector2(-188,326),Vector2(424,-689),Vector2(-85,1374),Vector2(4985,3666),Vector2(-36,-173)]
 var failures := 0
 var game
 
@@ -138,6 +138,6 @@ func run():
     if "--repair" in OS.get_cmdline_user_args():
         await select(0)
     else:
-        for i in [3,1,0,2]: await select(i)
+        for i in [3,1,4,0,2]: await select(i)
     print("Seattle failures ",failures)
     quit(int(failures>0))

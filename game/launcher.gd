@@ -26,7 +26,8 @@ const SEATTLE = [
 	["Union","South Lake Union","Westlake Avenue N  /  South toward Denny",200],
 	["Lake","Lakefront","Fairview Avenue N  /  Southwest",201],
 	["Fourth","Downtown","4th Avenue  /  Northwest",202],
-	["Floating","Lake Washington","I-90 floating bridge  /  Westbound",203]
+	["Floating","Lake Washington","I-90 floating bridge  /  Westbound",203],
+	["Mercer","Mercer Street","Eastbound  /  I-5 north and south ramps",204]
 ]
 const TRACK = [["Circuit","Test circuit","Closed course  /  Main straight",-1]]
 const MINT := Color("80f1c0")

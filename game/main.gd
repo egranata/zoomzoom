@@ -155,8 +155,8 @@ func launch(args: PackedStringArray):
 		var seattle := args.has("--seattle")
 		var slot := args.find("--approach")
 		if slot>=0:
-			if slot+1>=args.size() or args[slot+1] not in ["1","2","3","4"]:
-				fail("Select Seattle approach 1–4" if seattle else "Select Elko approach 1–4")
+			if slot+1>=args.size() or (args[slot+1] not in ["1","2","3","4"] and not (seattle and args[slot+1]=="5")):
+				fail("Select Seattle approach 1–5" if seattle else "Select Elko approach 1–4")
 				return
 			approach = int(args[slot+1])-1
 		district = load("res://missoula.gd").new(not seattle,seattle)

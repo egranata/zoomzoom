@@ -18,6 +18,11 @@ OUT = ROOT/'seattle'
 P = Projection(-122.336,47.623)
 BOUNDS = -9600,-14400,14400,17600
 SPAN = 1000
+# Mercer bores are modeled only for these reviewed centerlines. Other
+# tunnel interiors still need clearance and portal checks before activation.
+BORES = {'22768206':'7','22768212':'9'}
+GUIDES = {'22768205':'14','393047829':'5','402084479':'2','1483717350':'2'}
+
 
 
 def read():
@@ -37,9 +42,14 @@ def read():
                 trees.append(p)
         elif obj.tag == 'way':
             refs = [n.get('ref') for n in obj.findall('nd')]
-            if len(refs)>1 and t.get('highway') in AUTO and t.get('tunnel')=='yes':
+            if key in BORES or key in GUIDES:
+                if obj.get('version')!=(BORES|GUIDES)[key]:
+                    raise ValueError('Review changed Mercer alignment '+key)
+            if key in ('1456184508','1456184509') and t.get('access')=='no':
+                continue
+            if key not in BORES and len(refs)>1 and t.get('highway') in AUTO and t.get('tunnel')=='yes':
                 portals.update((refs[0],refs[-1]))
-            if len(refs)>1 and t.get('highway') in AUTO and t.get('area')!='yes' and t.get('tunnel','no')=='no':
+            if len(refs)>1 and t.get('highway') in AUTO and t.get('area')!='yes' and (t.get('tunnel','no')=='no' or key in BORES):
                 try:
                     road = street(obj,refs,coords)
                     if not road['lanes']:
@@ -49,6 +59,10 @@ def read():
                         if tag.get('k').startswith('lanes'):
                             obj.remove(tag)
                     road = street(obj,refs,coords)
+                if key in BORES:
+                    road['bore'] = True
+                if key in GUIDES:
+                    road['guide'] = True
                 roads.append(road)
             elif len(refs)>3 and refs[0]==refs[-1]:
                 pts = [coords[n] for n in refs[:-1]]
@@ -101,6 +115,16 @@ def terrain():
             i,j = int((lon-left)/dx), int((top-lat)/dy)
             h = sum(pixels[i+a,j+b] for a in (-1,0,1) for b in (-1,0,1))/9
             assert -50<h<600, (x,z,h)
+            # The coarse raster samples the hillside above the tunnels.
+            # Fit the lower ramp floor and taper back into the mapped slope.
+            if 280<x<1100 and -1100<z<840:
+                bend = max(0,-z-400)
+                east = 640 + min(320,bend*bend*.0012)
+                west = 280 + min(180,bend*.18)
+                w = max(0,min(1,(x-west)/160,(east+140-x)/140,
+                              (z+1100)/260,(840-z)/320))
+                floor = 24+.045*(min(x,520)-400)+.024*(z+260)
+                h += (floor-h)*w*w*(3-2*w)
             data.extend(struct.pack('<H',round((500+h)*20)))
     (OUT/'terrain.bin').write_bytes(data)
     return sha256(data).hexdigest()
@@ -142,9 +166,21 @@ def profiles(roads):
         if r['tags'].get('bridge','no')!='no':
             level = r['tags'].get('layer','1')
             minimum = 5.65*max(1,int(level) if level.isdigit() else 1)
+            # Lower the short exit overpass so its shoulder meets the
+            # adjacent westbound lane before the two centerlines converge.
+            if r["id"]=="22768210":
+                minimum = 5.1
             r['clearance'] = minimum
             for n in ns:
                 lift[n] = max(minimum,lift[n])
+        # Two overlying I-5 decks above the Mercer bores. Eastlake
+        # and Lakeview cross over the western portals at street level.
+        if r['id'] in ('402084473','4755256','107327846','533094634',
+                       '1372589694','332357213','51475824'):
+            level = 2 if r['id']=='402084473' else 1
+            r['clearance'] = level*5.65
+            for n in ns:
+                lift[n] = max(r['clearance'],lift[n])
         for a,b,p,q in zip(ns,ns[1:],r['points'],r['points'][1:]):
             drop = math.dist(p,q)*.085
             links[a].append((b,drop))
@@ -175,7 +211,8 @@ def bake():
     for (x,z),tile in tiles.items():
         packs[key(x*250,z*250)]['tiles'].append(tile)
     starts = [('6435402',353.217,True,1.75),('885733670',-645.339,True,3.5),
-              ('173554614',1411.435,False,0),('465797046',3698.68,False,1.75)]
+              ('173554614',1411.435,False,0),('465797046',3698.68,False,1.75),
+              ('331765682',-172.812,False,0)]
     spawns = []
     for way,z,reverse,offset in starts:
         r = next(r for r in roads if r['id']==way)
@@ -200,6 +237,27 @@ def bake():
         k = key(*j['point'])
         if k in packs:
             packs[k]['junctions'].append(j)
+    # Place trees only in clear, green right-of-way clusters in the
+    # aerial photo, away from pavement, roofs and existing mapped trees.
+    photo = Image.open(ROOT.parent/'art/slu.jpg')
+    mask = Image.new('1',(720,800))
+    pen = ImageDraw.Draw(mask)
+    for b in buildings:
+        if -900<b['points'][0][1]<500:
+            pen.polygon([(x,z+600) for x,z in b['points']],1)
+    for x,z in trees:
+        pen.ellipse((x-6,z+594,x+6,z+606),1)
+    for r in roads:
+        if any(0<x<850 and -650<z<300 for x,z in r['points']):
+            pen.line([(x,z+600) for x,z in r['points']],1,width=round(r['width']+11))
+    for x in range(160,660,8):
+        for z in range(-540,120,8):
+            if mask.getpixel((x,z+600)):
+                continue
+            rgb = [photo.getpixel((round((x+1500+i)*1.024),round((z+1700+j)*1.024)))
+                   for i in (-2,0,2) for j in (-2,0,2)]
+            if sum(g>r*1.12 and g>b*1.12 and 35<g<150 for r,g,b in rgb)>=7:
+                trees.append([x,z])
     blocked = set(blocked_trees(dict(trees=trees),roads))
     for x,z in trees:
         cell = x//250,z//250

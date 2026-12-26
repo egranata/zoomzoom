@@ -378,6 +378,67 @@ func _retaining_wall(a: Vector2, b: Vector2):
 	_face(p,q,q+lip,p+lip,Color("b3ada1"))
 	_face(p+lip,q+lip,end,low,Color("928a7a"))
 
+# Geometry follows the two curved OSM links. Build a continuous wall mesh
+# in the fixture batch with collision on both sides and on the soffit.
+func _tunnel_span(a: Vector2,b: Vector2,n: Vector2,m: Vector2,width: float,station: float):
+	var ceiling := Vector3.UP*4.85
+	var concrete := Color("a39e92")
+	var left := _xyz(a-n*width)
+	var right := _xyz(a+n*width)
+	var far_left := _xyz(b-m*width)
+	var far_right := _xyz(b+m*width)
+	for pair in [[left,far_left],[right,far_right]]:
+		var p: Vector3 = pair[0]
+		var q: Vector3 = pair[1]
+		_face(p,q,q+ceiling,p+ceiling,concrete)
+		barriers.append_array(PackedVector3Array([p,q,q+ceiling,p,q+ceiling,p+ceiling]))
+		var inset := (left+right-p*2).normalized()*.035
+		var stripe := Vector3.UP*1.16+inset
+		_face(p+stripe,q+stripe,q+stripe+Vector3.UP*.19,p+stripe+Vector3.UP*.19,Color("d2b66b"))
+	left += ceiling
+	right += ceiling
+	far_left += ceiling
+	far_right += ceiling
+	_face(left,right,far_right,far_left,Color("525455"))
+	_face(left+Vector3.UP*.4,far_left+Vector3.UP*.4,far_right+Vector3.UP*.4,right+Vector3.UP*.4,concrete)
+	barriers.append_array(PackedVector3Array([left,right,far_right,left,far_right,far_left]))
+	if floori(station/13.)!=floori((station+a.distance_to(b))/13.):
+		var light := (left+right)*.5-Vector3.UP*.12
+		var across := Vector3(n.x,0,n.y)*1.3
+		_shaft(light-across,light+across,.085,.085,Color("fff4cf"))
+
+func _mercer_guide(r: Dictionary):
+	var start := _v(r.points[0])
+	var end := _v(r.points[-1])
+	var forward := start.direction_to(end)
+	var frame := _frame(start.lerp(end,.42),forward)
+	frame.name = "Mercer_"+r.id
+	var half := float(r.width)*.5
+	var arms := half+1.65
+	var steel := Color("777f81")
+	for side in [-1,1]:
+		_panel(frame,Vector3(side*arms,4.,0),Vector3(.22,8.,.22),steel)
+	_panel(frame,Vector3(0,7.25,0),Vector3(arms*2,.34,.25),steel)
+	var signs: Array
+	match r.id:
+		"22768205": signs = [["I-5  NORTH","Everett"],["I-5  SOUTH","Portland"]]
+		"393047829": signs = [["Fairview Ave N","Left lanes"],["Mercer St","Seattle Center"]]
+		"402084479": signs = [["I-5  SOUTH","Portland"]]
+		_: signs = [["I-5  NORTH","Everett"]]
+	var width := minf(7.,2.*half/signs.size()-.25)
+	for i in signs.size():
+		var x := (float(i)-(signs.size()-1)*.5)*(width+.24)
+		_panel(frame,Vector3(x,7.1,.23),Vector3(width,2.45,.17),IVORY)
+		_panel(frame,Vector3(x,7.1,.33),Vector3(width-.14,2.31,.06),Color("096344"))
+		_label(frame,Vector3(x,7.56,.38),signs[i][0],.009,Color.WHITE)
+		_label(frame,Vector3(x,6.78,.38),signs[i][1],.009,Color.WHITE)
+		if r.id!="393047829":
+			for side in [-1,1]:
+				_panel(frame,Vector3(x+side*1.41,6.27,.39),Vector3(.085,.38,.05),IVORY)
+				for direction in [-1,1]:
+					_panel(frame,Vector3(x+side*1.41+.078*direction,6.14,.39),Vector3(.065,.24,.05),IVORY)
+					frame.get_child(-1).rotation.z = -.78*direction
+
 func _railing(a: Vector2,b: Vector2,n: Vector2,m: Vector2,w: float,has_walk: bool,station: float) -> void:
 	var width := w+(1.68 if has_walk else 0.0)
 	var p := _xyz(a+n*width)
@@ -438,6 +499,16 @@ func _index(a: Vector2, b: Vector2, radius: float, id: String, adding: bool) -> 
 			elif grid.has(key):
 				grid[key] = grid[key].filter(func(entry): return entry[3] != id)
 				if grid[key].is_empty(): grid.erase(key)
+
+# A merging lane may share a name with the mainline. Keep barriers on
+# stacked decks, but leave the opening clear where the pavements meet.
+func _merge_opening(p: Vector2, id: String) -> bool:
+	for edge in grid.get(_cell(p), []):
+		if edge[3] == id or not by_id[edge[3]].tags.highway.begins_with("motorway"): continue
+		var foot := Geometry2D.get_closest_point_to_segment(p,edge[0],edge[1])
+		if p.distance_to(foot) < edge[2]+1.5 and absf(deck_height(p,id)-deck_height(p,edge[3])) < 1.5:
+			return true
+	return false
 
 func _occupied(p: Vector2, id: String, gap := 0.5, lane_paint := false) -> bool:
 	for s in grid.get(_cell(p), []):
@@ -569,6 +640,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 	var points := cached_points
 	var offsets := cached_offsets
 	if points.is_empty():
+		if r.has("guide"): _mercer_guide(r)
 		for point in r.points:
 			var p := _v(point)
 			if points.is_empty() or points[-1].distance_to(p) > 0.01:
@@ -662,6 +734,8 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 				else:
 					_retaining_wall(a-n*edge,b-m*edge)
 					_retaining_wall(b+m*edge,a+n*edge)
+			if r.has("bore"):
+				_tunnel_span(a,b,n,m,half+1.2,dash)
 			if bridge:
 				var reach := half+(1.75 if sidewalk else (1.2 if has_shoulder else 0.0))
 				_face(_xyz(a-n*reach,-0.64),_xyz(a+n*reach,-0.64),_xyz(b+m*reach,-0.64),_xyz(b-m*reach,-0.64),Color("818580"))
@@ -708,7 +782,9 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 					if (major or corridor or r.tags.highway.ends_with("_link")) and not cross:
 						_stripe(a+side_a*(half-0.23),b+side_b*(half-0.23),0.13,YELLOW if divided and sign_value < 0 else IVORY)
 					if bridge:
-						_railing(a,b,side_a,side_b,half+(1.2 if has_shoulder and not sidewalk else 0.0),sidewalk,dash)
+						var offset := half+(1.2 if has_shoulder and not sidewalk else 0.0)
+						if region!="seattle" or not freeway or not _merge_opening(center+(side_a+side_b)*0.5*offset,r.id):
+							_railing(a,b,side_a,side_b,offset,sidewalk,dash)
 					if sidewalk and central > 27.0 and (not missoula or center.distance_to(Vector2(-3259,8869)) > 26) and (bridge or downtown or not highway or central<800 or r.tags.has("sidewalk") and r.tags.sidewalk != "no"):
 						if depot:
 							var curb_a := a+side_a*half

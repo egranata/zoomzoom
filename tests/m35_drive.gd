@@ -18,15 +18,16 @@ func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	if game.menu:
-		for id in ["Seattle","Union"]: game.menu.find_children(id,"Button",true,false)[0].pressed.emit()
+		for id in ["Seattle","Mercer" if "--mercer" in args else "Union"]: game.menu.find_children(id,"Button",true,false)[0].pressed.emit()
 		for i in 5: await process_frame
 	var d = game.district
 	var car = game.car
-	if not d.seattle:
+	if not d.seattle or "--return-ramp" in args:
 		var start := road.sample_baked_with_rotation(0)
 		var p := start.origin
 		d.focus(p,true)
-		car.start_transform = Transform3D(Basis(Vector3.UP,atan2(-start.x.x,-start.x.y)),Vector3(p.x,d.elevation(p.x,p.y)+.55,p.y))
+		var height: float = d.roads.deck_height(p,args[args.find("--return-ramp")+1]) if "--return-ramp" in args else d.elevation(p.x,p.y)
+		car.start_transform = Transform3D(Basis(Vector3.UP,atan2(-start.x.x,-start.x.y)),Vector3(p.x,height+.55,p.y))
 		car.recover()
 	for i in 25: await physics_frame
 	var contact := func(object): print("Contact ",object.get_path()," ",object.get_meta("surface","other")," ",car.position," ",car.speed_mps)

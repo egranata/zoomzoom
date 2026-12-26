@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D cover : repeat_disable, filter_linear_mipmap;
+uniform sampler2D aerial : source_color, repeat_disable, filter_linear_mipmap;
 varying vec3 world;
 
 void vertex() {
@@ -12,6 +13,11 @@ void fragment() {
 	vec3 mask = texture(cover,(p+vec2(9600.,14400.))/vec2(24000.,32000.)).rgb;
 	float grain = fract(52.982 * fract(dot(floor(p*4.),vec2(.06711,.00584))));
 	vec3 land = mix(vec3(.205,.205,.183), vec3(.083,.154,.049),mask.r);
+	// Low-pass the photo to suppress parked vehicles and source lane paint.
+	vec2 uv = (p+vec2(1500.,1700.))/3000.;
+	float edge = max(abs(uv.x-.5),abs(uv.y-.5));
+	vec3 cover_color = textureLod(aerial,uv,2.35).rgb;
+	land = mix(land,cover_color*1.25+vec3(.035),.84*(1.-smoothstep(.445,.5,edge)));
 	float water = smoothstep(.37,.65,mask.b);
 	float wave = sin(p.y*3.+sin(p.x*.8+TIME)+TIME*1.4)*cos(p.x*.41+p.y*1.5-TIME);
 	vec3 lake = mix(vec3(.018,.08,.105), vec3(.13,.25,.32),pow(1.-abs(dot(NORMAL,VIEW)),3.));

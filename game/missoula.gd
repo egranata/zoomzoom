@@ -107,6 +107,9 @@ func _ready() -> void:
 		terrain_grid.configure({},stream.source_root+"terrain.bin",stream.manifest.terrain)
 		if seattle:
 			ground.shader = load("res://sound.gdshader")
+			var aerial = load("res://art/slu.jpg")
+			ground.set_shader_parameter("aerial",aerial)
+			facade.set_shader_parameter("aerial",aerial)
 			ground.set_shader_parameter("cover",load("res://art/seattle_cover.png"))
 		else:
 			ground.shader = load("res://basin.gdshader")
@@ -470,7 +473,10 @@ func extrude(item: Dictionary,lot: bool) -> void:
 		return
 	if enhanced and not lot and item.id in Landmarks.STYLES:
 		Landmarks.new(self,details).decorate(item.id,top,center,h)
-	structures.set_uv2(Vector2.ZERO)
+	# Only low, flat roofs are reliable aerial targets. Tall buildings can
+	# lean out of their own footprints in overhead imagery.
+	var photo_roof := seattle and not lot and not pitched and h<26 and model.is_empty()
+	structures.set_uv2(Vector2(0,7) if photo_roof else Vector2.ZERO)
 	structures.set_uv(Vector2.ZERO)
 	for j in range(0,ids.size(),3):
 		tri(structures,top[ids[j]],top[ids[j+1]],top[ids[j+2]],cap)
