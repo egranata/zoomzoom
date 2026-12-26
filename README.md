@@ -68,7 +68,9 @@ To change destinations, open GPS again. **Esc** keeps the current route and **En
 
 Try **Downtown Elko** to **Jackpot, NV**. In GPS, enable **Allow online lookup and scenery downloads**, then choose **Preview route**. For a new long trip that leaves installed coverage, **Find road route** sends the start and destination coordinates to OSRM. GPS shows the route and the number of scenery tiles before any route preparation begins. Leave **Use vector scenery for this trip** checked for a smaller download. This changes scenery for the current driving session and preserves your saved imagery preference.
 
-Choose **Prepare full drive** and then **Start navigation**. Initial preparation can take several minutes. **Esc** cancels preparation and keeps completed downloads. For shorter local searches, **Try wider route** can load surrounding tiles when the first search cannot connect the roads.
+Choose **Prepare full drive** and then **Start navigation**. Initial preparation can take several minutes. **Esc** cancels preparation and keeps completed downloads. For a short trip near a tile boundary, choose **Check nearby roads** if the first preview cannot connect the streets. GPS checks the closest tiles for a detour before offering **Try wider route** for the surrounding area.
+
+In Glasgow, Montana, the drive from Eugene’s Pizza to Red Barn Gifts goes under the rail yard on 6th Street. Enable online scenery once to prepare the crossing or update older cached tiles from their stored map data. Saved offline trips retain their original roads. GPS favors through streets over tracks and service roads while keeping those roads available for access.
 
 To reuse the route offline, keep the same aerial setting, leave online access off and choose **Check cached drive** if prompted. The active route is protected from cache eviction until navigation ends. For more space adjust **Settings** before starting. Road connectivity, provider availability and your storage and transfer limits still apply. See [long drives and test results](reports/long-drives.md).
 

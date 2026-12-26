@@ -142,12 +142,17 @@ func road(seg:Array,base:Vector2):
 	var across := dir.orthogonal()
 	var obs: Dictionary = seg[5]
 	var kind: String = seg[3]
-	drape = kind in ["motorway","trunk","primary"]
+	var covered := bool(obs.get("underpass",false))
+	drape = covered or kind in ["motorway","trunk","primary"]
 	var origin := a+base
 	var end := b+base
-	roads.append({"name":seg[4],"points":[[origin.x,origin.y],[end.x,end.y]],"tags":{"highway":kind},"width":seg[2],"oneway":seg[6]})
+	var street := {"name":seg[4],"points":[[origin.x,origin.y],[end.x,end.y]],"tags":{"highway":kind},"width":seg[2],"oneway":seg[6]}
+	if covered:
+		street.tags.tunnel = "yes"
+		street.covered = true
+	roads.append(street)
 	var steps := maxi(1,ceili(a.distance_to(b)/5.))
-	if half>3 and kind not in ["motorway","trunk"]:
+	if not covered and half>3 and kind not in ["motorway","trunk"]:
 		for side in [-1,1]:
 			var edge:Vector2 = across*side*(half+1.1)
 			if a.distance_to(b)>14:
@@ -169,6 +174,11 @@ func road(seg:Array,base:Vector2):
 		var p := a.lerp(b,float(i)/steps)
 		var q := a.lerp(b,float(i+1)/steps)
 		strip("asphalt",p-dir*.38,q+dir*.38,across*half,.105,asphalt)
+		if covered:
+			var edge := across*(half+.5)
+			for side in [edge,-edge]:
+				quad("walls",xyz(p+side,-.3),xyz(q+side,-.3),xyz(q+side,5.2),xyz(p+side,5.2),Color("85827e"))
+			quad("walls",xyz(p+edge,5.2),xyz(q+edge,5.2),xyz(q-edge,5.2),xyz(p-edge,5.2),Color("565455"))
 		if half<4: continue
 		var lines: Array = obs.get("lines",[])
 		if obs.get("median",false):

@@ -60,7 +60,7 @@ func collect(key:Vector2i,settings:Dictionary,legacy:Dictionary={}) -> Dictionar
 	var scene := read(folder+"scene")
 	if scene.is_empty(): return {"error":"Invalid source result"}
 	if legacy:
-		if scene.get("land_version")!=1: return {"error":"No updated scenery"}
+		if scene.get("land_version")!=1 or scene.get("underpass_version")!=1: return {"error":"No updated scenery"}
 		return {"scene":scene,"raw":legacy.raw}
 	var raw := {}
 	for item in scene.inputs:
@@ -88,7 +88,7 @@ func acquire(key:Vector2i,settings:Dictionary) -> Dictionary:
 					hit = true
 					# Upgrade from verified bytes only when the importer is enabled.
 					# Offline playback and saved drives keep their exact source object.
-					if settings.online and not fixed.has(key) and not cached.has("land_version") and payload.get("raw",{}).has("vectors"):
+					if settings.online and not fixed.has(key) and cached.get("underpass_version")!=1 and payload.get("raw",{}).has("vectors"):
 						return upgrade(key,settings,link,payload)
 					return cached
 	if not settings.online: return {"error":"Outside cached coverage"}

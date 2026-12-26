@@ -462,24 +462,102 @@ def add_land(scene, rows, span):
     return scene
 
 
+def crosses(a,b,c,d):
+    def side(p,q,r):
+        return (q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0])
+    return side(a,b,c)*side(a,b,d)<0 and side(c,d,a)*side(c,d,b)<0
+
+
+def add_underpasses(scene, features, span):
+    # Only short straight spans with both portals in this tile. Render
+    # above the road surface, so stacked streets cannot share this model.
+    scene['underpass_version'] = 1
+    def open_road(t):
+        return not t.get('ramp') and all(t.get(k) in (None,'yes','public')
+            for k in ('access','vehicle','motor_vehicle','motorcar'))
+
+    ways = [(i,t,p) for layer,i,t,p in features if layer=='transportation']
+    tunnels = [(i,t,p) for i,t,p in ways if t.get('brunnel')=='tunnel'
+               and t.get('class') in ('primary','secondary','tertiary')
+               and t.get('layer')==-1 and len(p)==2 and open_road(t)]
+    if not tunnels:
+        return scene
+    rails, roads, approaches, links, names = [], [], set(), set(), {}
+    for i,t,path in ways:
+        kind = t.get('class')
+        edges = list(zip(path,path[1:]))
+        if kind=='rail' and t.get('brunnel')!='tunnel':
+            rails.extend(edges)
+        if kind not in WIDTHS:
+            continue
+        roads.extend(edges)
+        if t.get('brunnel') or not open_road(t):
+            continue
+        for a,b in edges:
+            if a!=b:
+                approaches.update(((kind,a),(kind,b)))
+                if math.dist(a,b)*span<=15:
+                    links.update(((kind,a,b),(kind,b,a)))
+    for layer,i,t,path in features:
+        if layer=='transportation_name':
+            names[i,t.get('class')] = t.get('name',t.get('ref',''))
+    candidates = []
+    for i,t,path in tunnels:
+        kind = t['class']
+        a,b = path
+        margin = (WIDTHS[kind]/2+1)/span
+        if not 0<math.dist(a,b)*span<=60 or any(
+                (kind,p) not in approaches or any(v<=margin or v>=1-margin for v in p) for p in path):
+            continue
+        if any(crosses(a,b,c,d) or min(math.dist(p,nearest(p,a,b)) for p in (c,d))<margin
+               or min(math.dist(p,nearest(p,c,d)) for p in path)<margin
+               for c,d in roads if c not in path and d not in path):
+            continue
+        def blocks(ring):
+            # Reject buildings touching the deck or enclosing a portal.
+            inside = False
+            for j,d in enumerate(ring):
+                c = ring[j-1]
+                if crosses(a,b,c,d) or min(math.dist(c,nearest(c,a,b)),
+                        *(math.dist(p,nearest(p,c,d)) for p in path))<=margin:
+                    return True
+                if (c[1]>a[1])!=(d[1]>a[1]) and a[0]<c[0]+(a[1]-c[1])*(d[0]-c[0])/(d[1]-c[1]):
+                    inside = not inside
+            return inside
+        if any(blocks(ring) for layer,_,_,ring in features if layer=='building'):
+            continue
+        candidates.append((i,t,path,any(crosses(a,b,c,d) for c,d in rails)))
+    for i,t,path,rail in candidates:
+        kind = t['class']
+        # Simplified rail lines can miss one span of a divided crossing.
+        if not rail and not (i and any(other==i and confirmed and attrs['class']==kind
+                and any((kind,p,q) in links for p in path for q in ends)
+                for other,attrs,ends,confirmed in candidates)):
+            continue
+        scene['roads'].append([*clip(*path),WIDTHS[kind],kind,names.get((i,kind),''),
+                               {'underpass':True},t.get('oneway',0)])
+    return scene
+
+
 def enrich(vector, scene, span):
-    if scene.get('land_version')==1:
+    if scene.get('underpass_version')==1:
         return scene
     if vector[:2]==b'\x1f\x8b':
         vector = gzip.GzipFile(fileobj=io.BytesIO(vector)).read(16000001)
     if len(vector)>16000000:
         raise ValueError('Oversize vector')
-    return add_land(scene,vectors(vector),span)
+    features = list(vectors(vector))
+    if scene.get('land_version')!=1:
+        add_land(scene,features,span)
+    return add_underpasses(scene,features,span)
 
 
 def generate(vector, photo, span):
     roads,buildings,cover = [],[],[]
     names = {}
-    land = []
-    for layer,ident,attrs,points in vectors(vector):
+    features = list(vectors(vector))
+    for layer,ident,attrs,points in features:
         kind = attrs.get('class','')
-        if layer in ('landcover','landuse','water','waterway','poi') or (layer=='transportation' and kind=='service'):
-            land.append((layer,ident,attrs,points))
         if layer=='transportation_name':
             for p in points:
                 names[p,kind] = attrs.get('name',attrs.get('ref',''))
@@ -523,7 +601,8 @@ def generate(vector, photo, span):
         center = tuple(int(sum(c)/len(item[0])*512) for c in zip(*item[0]))
         item.append(uses.getpixel(center))
     scene = dict(roads=roads,buildings=buildings,cover=cover, inferred=['facade','lane_width','storeys','furniture'])
-    return add_land(scene,land,span)
+    add_land(scene,features,span)
+    return add_underpasses(scene,features,span)
 
 
 def run(src,x,y,photos,version):

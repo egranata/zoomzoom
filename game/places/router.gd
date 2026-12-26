@@ -5,7 +5,7 @@ extends RefCounted
 class Streets extends AStar2D:
 	var edges := []
 	func _compute_cost(a:int,b:int) -> float:
-		return (edges[a].length+edges[b].length)*.5
+		return (edges[a].cost+edges[b].cost)*.5
 
 var graph := Streets.new()
 var outgoing := {}
@@ -56,8 +56,12 @@ func collect(roads:Array):
 						if absf(t[axis]-roundf(t[axis]/250.)*250.)<.01 and chart.installed(t-Vector2.RIGHT.rotated(axis*PI/2)*.5)!=chart.installed(t+Vector2.RIGHT.rotated(axis*PI/2)*.5):
 							seams[t] = {}
 			var segment := {"a":a,"b":b,"u":u,"v":v,"way":str(road.get("id",pieces.size())),"title":title,"f":forward,"r":back,"cuts":{}}
+			# Prefer through streets over dirt tracks and service alleys.
+			# Keep the latter reachable and report actual metres to GPS.
+			if tags.get("highway")=="track": segment.weight = 2.
+			elif tags.get("highway")=="service": segment.weight = 1.5
 			pieces.append(segment)
-			if not nodes and tags.get("highway") not in ["motorway","trunk"] and not tags.has("bridge"):
+			if not nodes and tags.get("highway") not in ["motorway","trunk"] and not tags.has("bridge") and not road.get("covered",false):
 				for endpoint in [u,v]: ends[endpoint] = ends.get(endpoint,0)+1
 				var box := Rect2(a,b-a).abs().grow(.65)
 				for x in range(floori(box.position.x/50.),floori(box.end.x/50.)+1):
@@ -101,7 +105,7 @@ func cut(hit:Dictionary,id):
 func edge(a:Vector2,b:Vector2,u,v,s:Dictionary):
 	var n := graph.edges.size()
 	graph.add_point(n,(a+b)*.5)
-	graph.edges.append({"a":a,"b":b,"u":u,"v":v,"way":s.way,"title":s.title,"length":a.distance_to(b)})
+	graph.edges.append({"a":a,"b":b,"u":u,"v":v,"way":s.way,"title":s.title,"cost":a.distance_to(b)*s.get("weight",1.)})
 	if not outgoing.has(u): outgoing[u] = []
 	outgoing[u].append(n)
 

@@ -38,6 +38,7 @@ var draft = DriveCache.new()
 var download:Thread
 var completed := 0
 var wider := false
+var fallback_cells := []
 var checked_route := {}
 var planning_bounds:Rect2
 const Highway = preload("res://places/highway.gd")
@@ -150,6 +151,7 @@ func abandon():
 	checked_route = {}
 	keys = []
 	wider = false
+	fallback_cells.clear()
 
 func invalidate():
 	queued_pin = {}
@@ -446,14 +448,24 @@ func finish_plan(result:Dictionary):
 		note.text = result.error
 		var gen = game.generator()
 		if not recalculating and gen and not wider and draft.protected:
+			if not fallback_cells:
+				for key in draft.protected:
+					for x in range(-1,2):
+						for y in range(-1,2):
+							var other:Vector2i = key+Vector2i(x,y)
+							if other not in fallback_cells and (not gen.chart or gen.chart.needed(other,gen.base(other),gen.span*1.1)):
+								fallback_cells.append(other)
+				# A local detour across a tile corner often needs only two
+				# neighbors. Keep the original ring for a second attempt.
+				var end := Geo.project(game.district.data.origin,candidate)
+				if not gen.chart and draft.protected.size()==1 and last_attempt.distance_to(end)<gen.span*.5:
+					var local := DriveCache.corridor(gen,PackedVector2Array([last_attempt,end]),minf(550.,gen.span*.35))
+					if offer(local):
+						prepare.text = "Check nearby roads"
+						note.text = "A detour may use nearby roads. "+note.text
+						return
 			wider = true
-			var cells := []
-			for key in draft.protected:
-				for x in range(-1,2):
-					for y in range(-1,2):
-						var other:Vector2i = key+Vector2i(x,y)
-						if other not in cells and (not gen.chart or gen.chart.needed(other,gen.base(other),gen.span*1.1)): cells.append(other)
-			if offer(cells):
+			if offer(fallback_cells):
 				prepare.text = "Try wider route"
 				note.text = "No connection yet. "+note.text
 		if recalculating:
