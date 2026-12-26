@@ -39,6 +39,7 @@ var stats := []
 var picture := ""
 var texture:Texture2D
 var requested := []
+var preparing_drive := false
 var route := PackedVector2Array()
 var forced := Vector2.INF
 
@@ -181,6 +182,7 @@ func _process(_delta:float):
 		job = null
 		next_update = 0
 		return
+	if preparing_drive: return
 	if not driver or Time.get_ticks_msec()<next_update: return
 	next_update = Time.get_ticks_msec()+150
 	if quality==0 and Time.get_ticks_msec()>next_quality:
@@ -276,6 +278,7 @@ func mount(key:Vector2i,tile:Dictionary):
 			if not inside.has_point(Vector2(point[0],point[1])):
 				tile.border.append(road)
 				break
+	tile.object = job.object if job else {}
 	tiles[key] = tile
 	tile.node = root
 	cost += tile.cost

@@ -52,7 +52,11 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 
 Press **G** or click **Set GPS**. Enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
 
-To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. For missing nearby scenery, choose **Prepare nearby roads**. With online access off, this uses only the cache. GPS works locally within [coverage limits](reports/M310.md). Traffic estimates are planned for M5.
+To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. Traffic estimates are planned for M5.
+
+For a longer drive, enable **Allow online lookup and scenery downloads** before previewing. If scenery is missing, choose **Prepare full drive**. GPS shows the tile count and remaining transfer allowance. It checks the roads along the calculated route, including detours. If the first search cannot connect the roads, **Try wider route** checks surrounding tiles. Press **Esc** to cancel and keep completed downloads.
+
+To reuse the route offline, keep the same aerial setting, leave online access off and choose **Check cached drive** if prompted. The active route is protected from cache eviction until navigation ends. For more space adjust **Settings** before starting. The current drive’s geographic bounds, road connectivity and storage limits still apply. See [whole-drive preparation](reports/drive-cache.md).
 
 ![GPS preview from South Lake Union to the Space Needle](reports/scenery/gps.png)
 

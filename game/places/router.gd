@@ -13,6 +13,8 @@ var rules := {}
 var pieces := []
 var seams := {}
 var raw_nodes := {}
+var ends := {}
+var raw_grid := {}
 var nearest := [{},{}]
 var targets := []
 var chart
@@ -54,10 +56,30 @@ func collect(roads:Array):
 							seams[t] = {}
 			var segment := {"a":a,"b":b,"u":u,"v":v,"way":str(road.get("id",pieces.size())),"title":title,"f":forward,"r":back,"cuts":{}}
 			pieces.append(segment)
+			if not nodes and tags.get("highway") not in ["motorway","trunk"] and not tags.has("bridge"):
+				for endpoint in [u,v]: ends[endpoint] = ends.get(endpoint,0)+1
+				var box := Rect2(a,b-a).abs().grow(.65)
+				for x in range(floori(box.position.x/50.),floori(box.end.x/50.)+1):
+					for y in range(floori(box.position.y/50.),floori(box.end.y/50.)+1):
+						var key := Vector2i(x,y)
+						if not raw_grid.has(key): raw_grid[key] = []
+						raw_grid[key].append(segment)
 			background.append(a)
 			background.append(b)
 			for k in 2:
 				consider(nearest[k],targets[k],segment)
+
+# Simplified vector tiles can drop the intermediate vertex where a side
+# street ends. Split only at a dangling endpoint, never at a crossing of
+# two through-segments or between separately identified prepared nodes.
+func join_ends():
+	for p in ends:
+		if ends[p]!=1: continue
+		var hit := {}
+		for s in raw_grid.get(Vector2i((p/50.).floor()),[]):
+			if p==s.u or p==s.v: continue
+			consider(hit,p,s)
+		if hit.get("distance",INF)<.65: cut(hit,p)
 
 func consider(hit:Dictionary,p:Vector2,s:Dictionary):
 	var q := Geometry2D.get_closest_point_to_segment(p,s.a,s.b)
@@ -104,6 +126,7 @@ func solve(start:Vector2,end:Vector2,groups:Array,restrictions:Array=[],frame=nu
 	for i in 2:
 		if nearest[i].get("distance",INF)>(90 if i==0 else 240):
 			return {"error":"No nearby mapped road at "+("the car." if i==0 else "the destination. Prepare more scenery or choose another point.")}
+	join_ends()
 	var aliases := {}
 	for p in seams:
 		for s in pieces:

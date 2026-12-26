@@ -8,6 +8,7 @@ var cancelled := false
 var used := 0
 var attempts := 0
 var hit := false
+var object := {}
 var folder: String
 
 func cancel():
@@ -70,6 +71,7 @@ func acquire(key:Vector2i,settings:Dictionary) -> Dictionary:
 				var current := int(Time.get_date_dict_from_system().year)
 				var recent := year==0 or (year<=current and year>=current-4)
 				if recent and (not settings.version or settings.version==cached.get("version")) and cached.get("x")==key.x and cached.get("y")==key.y:
+					object = index
 					hit = true
 					return cached
 	if not settings.online: return {"error":"Outside cached coverage"}
@@ -93,6 +95,7 @@ func acquire(key:Vector2i,settings:Dictionary) -> Dictionary:
 	var text := JSON.stringify(spec)
 	var buf := text.to_utf8_buffer()
 	if not stream.write_verified(link,buf,{"size":buf.size(),"sha":text.sha256_text()}): return {"error":"Cache index write failed"}
+	object = spec
 	return bundle.scene
 
 func run(key:Vector2i,settings:Dictionary,base:Vector2) -> Dictionary:

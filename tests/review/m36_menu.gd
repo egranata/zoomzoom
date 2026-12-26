@@ -48,11 +48,12 @@ func wait_for(id: String):
 	check(ready(id),"timeout "+id)
 
 func menu():
-	await click("Track")
-	check(not ready("PrepareTrip"),"track offers a geographic plan")
-	for area in ["Elko","Highway","Seattle"]:
-		await click(area)
-		await click("PrepareTrip")
+	check(ready("Track") and not find("TripPanel"),"track launch mixed with the regional planner")
+	for index in [2,0,1]:
+		await click("Offline")
+		var area:String=["Montana","Seattle","Elko"][index]
+		await click("Region"+str(index))
+		check(game.menu.current==index and not ready("Track"),"wrong region for "+area)
 		check(find("TripPanel")!=null,"expected planner for "+area)
 		for control in ["Plans","Disk","Transfer","ApplyBudget","Back","Prepare","Refresh","Rollback","Unpin"]:
 			var node = find(control)
@@ -85,13 +86,13 @@ func cancel():
 	var end := Time.get_ticks_msec()+3000
 	while panel.store.stream.attempts<1 and Time.get_ticks_msec()<end:
 		await process_frame
-	check(not ready("Track") and not ready("Prepare"),"launch or submit while busy")
+	check(not ready("Region0") and not ready("Prepare") and not ready("DriveOffline"),"launch or submit while busy")
 	await click("Back")
 	await wait_for("Prepare")
-	check(not ready("DriveOffline") and ready("Track"),"cancel left the wrong control state")
+	check(not ready("DriveOffline") and ready("Region0"),"cancel left the wrong control state")
 	check("Cancel" in panel.notice.text,"cancellation not reported")
 	await click("Back")
-	check(not game.running and not find("TripPanel"),"cancel left settings orphaned")
+	check(not game.running and ready("Track") and not find("TripPanel"),"cancel left settings orphaned")
 
 func drive():
 	# Keep controls from a previous region until their deferred destruction.
@@ -99,13 +100,11 @@ func drive():
 	var stale = find("DriveOffline")
 	var release = find("Unpin")
 	game.menu.show_area(2)
-	game.menu.plan_trip(2)
 	stale.pressed.emit()
 	check(not game.running,"stale Seattle drive launched under Elko")
 	if failures: return
 	release.pressed.emit()
-	await click("Seattle")
-	await click("PrepareTrip")
+	await click("Region1")
 	await wait_for("DriveOffline")
 	if failures: return
 	await click("DriveOffline")
@@ -125,19 +124,22 @@ func drive():
 	check(game.car.surface=="asphalt" and d.stream.attempts==0 and d.stream.stats.bytes==0,"left pavement, attempted or fetched data")
 
 func montana(create: bool):
-	for region in ["Highway","Missoula"]:
-		await click(region)
-		await click("PrepareTrip")
+	# The single Montana tab contains both city and highway options.
+	for pass_number in 2:
+		if pass_number: await click("Region2")
+		await click("Region0")
 		var picker = find("Plans")
 		if not picker:
 			check(false,"no Montana plans")
 			return
 		var title: String = picker.get_item_text(picker.selected)
-		var expected := "Missoula to Hamilton" if create and region=="Highway" else "Brooks through Lolo"
-		print(region," ",title)
-		check(expected in title,"unexpected Montana selection")
+		var highway := false
+		for i in picker.item_count:
+			if "Missoula to Hamilton" in picker.get_item_text(i): highway = true
+		print("Montana ",title)
+		check(highway and "Brooks through Lolo" in title,"missing highway or wrong Montana selection")
 		if not create:
-			check(ready("DriveOffline"),"missing common pin under "+region)
+			check(ready("DriveOffline"),"missing Montana pin after a region switch")
 	if create:
 		await click("Prepare")
 		await wait_for("DriveOffline")

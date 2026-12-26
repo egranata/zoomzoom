@@ -7,6 +7,29 @@ const INDEX := ROOT+"trips.json"
 const MIB := 1048576
 const DEFAULT_DISK := 64*MIB
 static var writer := Mutex.new()
+# Transient reservations cover both the current drive and a replacement
+# preview. The disk files remain regular cache entries after release.
+static var reservations := {}
+
+static func release(owner_id:int):
+	writer.lock()
+	reservations.erase(owner_id)
+	writer.unlock()
+
+static func reserve(owner_id:int,spec:Dictionary,cache,link:String) -> bool:
+	writer.lock()
+	var index = JSON.parse_string(FileAccess.get_file_as_string(link)) if FileAccess.file_exists(link) else null
+	if (not index is Dictionary or not index.get("sha") is String
+			or typeof(index.get("size")) not in [TYPE_INT,TYPE_FLOAT]
+			or index.sha!=spec.sha or index.size!=spec.size
+			or cache.verified(ROOT+spec.sha+".bin",spec).is_empty()):
+		writer.unlock()
+		return false
+	if not reservations.has(owner_id): reservations[owner_id] = {}
+	reservations[owner_id][spec.sha] = spec.size
+	writer.unlock()
+	return true
+
 var stream
 var region: String
 var catalog_sha: String
@@ -148,6 +171,7 @@ func _inventory() -> Dictionary:
 # in the user directory are outside this cache's ownership.
 func _fit(data: Dictionary, incoming: Dictionary) -> bool:
 	var keep := _pins(data)
+	for held in reservations.values(): keep.merge(held)
 	keep.merge(incoming,true)
 	var objects := _inventory()
 	var candidates := []
@@ -225,6 +249,7 @@ func _prepare(plan: Dictionary, disk: int, transfer: int, refresh: bool) -> Dict
 	if needed>transfer: return _result(false,"Transfer limit exceeded. Increase it or choose less coverage.")
 	if stream.offline and needed: return _result(false,"Offline. Reconnect to prepare missing or refreshed data.")
 	var keep := _pins(data)
+	for held in reservations.values(): keep.merge(held)
 	keep.merge(info.objects)
 	if _size(keep)>disk: return _result(false,"Need %d bytes including existing pins. Increase disk or release a trip."%_size(keep))
 	# Verify the whole batch before evicting anything. The largest shipped

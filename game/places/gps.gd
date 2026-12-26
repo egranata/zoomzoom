@@ -28,6 +28,14 @@ var reroutes := 0
 var next_fix := 0
 var missed := 0
 var keys := []
+const DriveCache = preload("res://places/drive_cache.gd")
+var drive = DriveCache.new()
+var draft = DriveCache.new()
+var download:Thread
+var completed := 0
+var wider := false
+var checked_route := {}
+var planning_bounds:Rect2
 
 func setup(host):
 	game = host
@@ -67,7 +75,7 @@ func setup(host):
 	begin = button(panel,"Navigate","Start navigation",Vector2(668,598),Vector2(258,54))
 	begin.add_theme_stylebox_override("normal",style(Color("146959")))
 	begin.pressed.connect(accept)
-	prepare = button(panel,"Prepare","Prepare nearby roads",begin.position,begin.size)
+	prepare = button(panel,"Prepare","Prepare full drive",begin.position,begin.size)
 	prepare.pressed.connect(load_missing)
 	cancel = button(panel,"Cancel","End navigation",Vector2(62,598),Vector2(249,54))
 	cancel.pressed.connect(stop)
@@ -92,10 +100,20 @@ func open():
 	preview.queue_redraw()
 	picker.address.grab_focus()
 
+func abandon():
+	preparing = false
+	if download:
+		draft.current.cancel()
+	else:
+		draft.release()
+		if game.generator(): game.generator().preparing_drive = false
+	checked_route = {}
+	keys = []
+	wider = false
+
 func invalidate():
 	if worker: discarded = true
-	preparing = false
-	if game.generator(): game.generator().requested = []
+	abandon()
 	pending = {}
 	candidate = {}
 	begin.hide()
@@ -107,8 +125,6 @@ func close():
 	if not panel.visible: return
 	if worker: discarded = true
 	picker.clear_result()
-	preparing = false
-	if game.generator(): game.generator().requested = []
 	panel.hide()
 	get_tree().paused = false
 	game.pressed = ""
@@ -116,6 +132,7 @@ func close():
 	game.update_hints()
 
 func clear():
+	drive.release()
 	route = {}
 	destination = {}
 	game.street_map.route = PackedVector2Array()
@@ -146,43 +163,59 @@ func corridor(start:Vector2,end:Vector2) -> Dictionary:
 	return {"stream":stream,"bands":bands,"root":stream.source_root,"offline":stream.offline or stream.pinned_only or stream.origin_port!=0}
 
 func plan(place:Dictionary,reroute:=false):
-	if worker or preparing:
+	if worker or preparing or download:
 		note.text = "Finishing the previous request. Please try again in a moment."
 		return
 	if not Geo.valid(place): return
+	if not reroute: abandon()
 	begin.hide()
 	prepare.hide()
 	pending = {}
 	candidate = place
 	preview.queue_redraw()
 	var start := position2()
-	var d = game.district
-	var end := Geo.project(d.data.origin,place)
+	var end := Geo.project(game.district.data.origin,place)
 	var gen = game.generator()
 	var frame = gen.chart if gen else null
-	keys = []
-	if start.distance_to(end)>15000:
-		if reroute: guidance.text = "Outside local GPS range · Change destination"
-		note.text = "Outside local GPS coverage (15 km). Start a new drive closer to this destination."
+	planning_bounds = Rect2(game.district.terrain_grid.bounds).grow(-40.)
+	if frame: planning_bounds = planning_bounds.grow(50000.)
+	if not planning_bounds.has_point(end):
+		if reroute: guidance.text = "Outside GPS coverage · Change destination"
+		note.text = "Outside this drive’s scenery coverage. Start a new drive closer to this destination."
 		return
-	if gen and not (frame and frame.installed(start) and frame.installed(end)):
-		var count := maxi(1,ceili(start.distance_to(end)/75.))
-		for i in range(count+1):
-			var p := start.lerp(end,float(i)/count)
-			if frame and frame.installed(p): continue
-			var key:Vector2i = gen.cell(p)
-			if not gen.tiles.has(key) and key not in keys: keys.append(key)
-		if keys and not reroute:
-			if start.distance_to(end)>gen.span*1.45:
-				note.text = "Beyond nearby scenery. Drive closer before preparing this route."
-				return
-			note.text = "Prepare %d missing map tiles with the current budget. Downloads require online access."%keys.size()
-			prepare.show()
-			return
+	if gen and not reroute and not (frame and frame.installed(start) and frame.installed(end)):
+		if offer(DriveCache.corridor(gen,PackedVector2Array([start,end]))): return
+	calculate(reroute)
+
+func offer(cells:Array) -> bool:
+	var gen = game.generator()
+	keys = []
+	for key in cells:
+		if draft.protected.has(key): continue
+		if gen.tiles.has(key) and draft.retain(gen,key,gen.tiles[key].get("object",{})):
+			draft.roads[key] = gen.tiles[key].roads
+			continue
+		keys.append(key)
+	if keys.is_empty(): return false
+	var allowance:float = gen.settings.transfer/1048576.
+	note.text = "%d tiles to check  ·  %.1f MiB transfer left\nAllow roughly 1–6 MiB per uncached tile. Cached tiles are reused."%[keys.size(),allowance]
+	prepare.text = "Prepare full drive" if picker.online.button_pressed else "Check cached drive"
+	prepare.show()
+	return true
+
+func calculate(reroute:bool):
+	var start := position2()
+	var d = game.district
+	var end := Geo.project(d.data.origin,candidate)
+	var gen = game.generator()
+	var frame = gen.chart if gen else null
 	var groups := [d.data.roads]
 	for pack in d.stream.active.values(): groups.append(pack.roads)
 	if gen:
+		var remote:Dictionary = drive.roads if reroute else draft.roads
 		for tile in gen.tiles.values(): groups.append(tile.roads)
+		for key in remote:
+			if not gen.tiles.has(key): groups.append(remote[key])
 	var source := {} if game.live else corridor(start,end)
 	last_attempt = start
 	discarded = false
@@ -197,32 +230,91 @@ func plan(place:Dictionary,reroute:=false):
 
 func load_missing():
 	var gen = game.generator()
-	if not gen or not keys: return
-	gen.settings.online = picker.online.button_pressed and not Geo.offline()
-	gen.failed.clear()
-	gen.failure = ""
-	gen.requested = keys.duplicate()
-	gen.next_update = 0
+	if not gen or not keys or download or preparing: return
+	gen.preparing_drive = true
+	completed = 0
 	preparing = true
 	prepare.hide()
-	note.text = "Preparing nearby roads…"
+	note.text = "Waiting for the current scenery request…"
+
+func failed(message:String):
+	preparing = false
+	game.generator().preparing_drive = false
+	note.text = message+". Check settings or retry. Finished tiles stay cached."
+	prepare.show()
+	prepare.text = "Retry preparation"
+
+func advance():
+	var gen = game.generator()
+	if download:
+		if download.is_alive(): return
+		var tile:Dictionary = download.wait_to_finish()
+		download = null
+		draft.account(gen)
+		if not preparing:
+			abandon()
+			return
+		var error:String = draft.add(gen,keys[completed],tile)
+		if error:
+			failed(error)
+			return
+		completed += 1
+	if not preparing or gen.thread: return
+	while completed<keys.size() and draft.protected.has(keys[completed]): completed += 1
+	if completed==keys.size():
+		preparing = false
+		gen.preparing_drive = false
+		if checked_route:
+			var result := checked_route
+			checked_route = {}
+			finish_plan(result)
+		else: calculate(false)
+		return
+	var key:Vector2i = keys[completed]
+	note.text = "Preparing tile %d of %d   ·   %.1f MiB left\nEsc cancels preparation and keeps cached tiles."%[completed+1,keys.size(),gen.settings.transfer/1048576.]
+	download = Thread.new()
+	if download.start(draft.start(gen,key,picker.online.button_pressed and not Geo.offline()))!=OK:
+		download = null
+		failed("Cannot start scenery worker")
 
 func finish_plan(result:Dictionary):
 	if discarded: return
 	if result.has("error"):
 		note.text = result.error
+		var gen = game.generator()
+		if not recalculating and gen and not wider and draft.protected:
+			wider = true
+			var cells := []
+			for key in draft.protected:
+				for x in range(-1,2):
+					for y in range(-1,2):
+						var other:Vector2i = key+Vector2i(x,y)
+						if other not in cells and (not gen.chart or gen.chart.needed(other,gen.base(other),gen.span*1.1)): cells.append(other)
+			if offer(cells):
+				prepare.text = "Try wider route"
+				note.text = "No connection yet. "+note.text
 		if recalculating:
 			guidance.text = "Off route · No route from here\nContinue to a mapped road or change GPS"
 			if game.generator(): game.generator().route = PackedVector2Array()
 			game.street_map.route = PackedVector2Array()
 			game.street_map.ink.queue_redraw()
 		return
+	if not recalculating and game.generator():
+		for point in result.points:
+			if not planning_bounds.has_point(point):
+				note.text = "This route leaves the drive’s scenery coverage."
+				return
+		if offer(DriveCache.corridor(game.generator(),result.points)):
+			checked_route = result
+			return
 	pending = result
 	if recalculating:
 		reroutes += 1
 		accept()
 		return
 	note.text = "%s\n%s drive   ·   %s from the destination"%[str(candidate.label).left(70),distance(result.length),distance(result.snap)]
+	if draft.protected:
+		note.text += "\nDrive ready · %d scenery tiles cached"%draft.protected.size()
 	begin.show()
 	preview.queue_redraw()
 
@@ -239,6 +331,9 @@ func accept():
 	guidance.show()
 	launch.text = "GPS   G"
 	if panel.visible:
+		drive.release()
+		drive = draft
+		draft = DriveCache.new()
 		if game.generator(): game.generator().settings.online = picker.online.button_pressed and not Geo.offline()
 		Geo.remember(destination,"recent")
 		close()
@@ -304,19 +399,7 @@ func _process(_delta:float):
 		job = null
 		worker = null
 		finish_plan(result)
-	if preparing:
-		var gen = game.generator()
-		for key in keys:
-			if gen.failed.has(key):
-				note.text = gen.failed[key]+". Check download settings or try another destination."
-				gen.requested = []
-				preparing = false
-				prepare.show()
-				return
-			if not gen.tiles.has(key): return
-		gen.requested = []
-		preparing = false
-		plan(candidate)
+	if preparing or download: advance()
 	if get_tree().paused or not route or worker or game.ticks<next_fix: return
 	next_fix = game.ticks+8
 	update(position2())
@@ -361,4 +444,9 @@ func draw_map():
 	preview.draw_circle(goal*scale_factor+offset,7,Color("ff837d"))
 
 func _exit_tree():
+	if download:
+		draft.current.cancel()
+		download.wait_to_finish()
+	draft.release()
+	drive.release()
 	if worker: worker.wait_to_finish()
