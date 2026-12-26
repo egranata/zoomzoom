@@ -29,7 +29,7 @@ with TemporaryDirectory() as tmp:
             time.sleep(.1)
         assert win
         time.sleep(1.5)
-        for x,y in [(330,170),(170,278)]:
+        for x,y in [(455,214),(960,172)]:
             for event in [protocol.event.MotionNotify,protocol.event.ButtonPress,protocol.event.ButtonRelease]:
                 win.send_event(event(time=X.CurrentTime,root=root,window=win,child=X.NONE,
                     root_x=0,root_y=0,event_x=x,event_y=y,state=0,same_screen=1,

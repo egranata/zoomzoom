@@ -20,7 +20,7 @@ To rebuild after pulling changes, run `tools/bootstrap.sh`, then `tools/export.s
 
 ## Choose a drive
 
-Click a scenery tab, then click a starting point in the list or on the map.
+Browse scenery on the left. Switch as often as you like, then click a starting point on the right or a matching map marker to drive.
 
 | Scenery | Try this drive |
 | --- | --- |
