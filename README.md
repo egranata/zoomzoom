@@ -32,6 +32,8 @@ Choose scenery on the left to see its starting points on the right. Switch scene
 | [Seattle](reports/M35.md) | Cross Denny Way from South Lake Union, explore Fairview Avenue and downtown, or drive west on the Lake Washington floating bridge to the tunnel limit. |
 | Test track | Practice handling, braking and reversing on a closed course. |
 
+If the car rolls over or stays on its side, it automatically returns upright near its last stable position. The trip meter is preserved. Hold **R** to restart from the original starting point instead.
+
 On mapped drives, the gold line traces your recent route. The trip meter counts forward and reverse travel even with the map closed. Returning with **B** starts a new line and keeps your mileage. Holding **R** or choosing a new drive clears both.
 
 The game builds nearby scenery as you drive. Roads and terrain use real geographic data. Buildings, vegetation and road details include estimates. Outside mapped areas, you can keep exploring the surrounding terrain or return with **B**. This is a simulation, unsuitable for navigation.

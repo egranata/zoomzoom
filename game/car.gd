@@ -29,6 +29,9 @@ var cruise_active := false
 var cruise_speed := 0.0
 var cruise_force := 0.0
 var manual_power := false
+# Keep a little braking room behind the most recent grounded pose.
+var safe_poses: Array[Transform3D] = []
+var side_time := 0.0
 var reset_pending := false
 var reset_target: Transform3D
 var query := PhysicsRayQueryParameters3D.new()
@@ -68,10 +71,19 @@ func recover() -> void:
 	recover_at(start_transform)
 
 func recover_at(target: Transform3D) -> void:
+	safe_poses.clear()
+	side_time = 0.
 	reset_target = target
 	sleeping = false
 	cancel_cruise()
 	reset_pending = true
+
+func rollover_target(dt: float) -> Variant:
+	if reset_pending: return null
+	# An inverted car needs immediate help. Allow brief two-wheel bumps.
+	side_time = side_time+dt if basis.y.y<.42 else 0.
+	if basis.y.y>0 and side_time<.35: return null
+	return start_transform if safe_poses.is_empty() else safe_poses.front()
 
 func command(w: bool, s: bool, a: bool, d: bool, handbrake: bool) -> void:
 	parking = handbrake
@@ -102,6 +114,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 		gear = 1
+		turn = 0.
+		parking = false
+		manual_power = false
 		throttle = 0
 		brake = 0
 		steer = 0
@@ -192,5 +207,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		wheel_data.append({"y": clampf(TYRE - dist, -0.39, -0.08), "load": load,
 			"slip": slip, "force": tire.length(), "surface": material})
 	surface = "air" if touching == 0 else ("dirt" if on_dirt * 2 >= touching else "asphalt")
+	if touching==4 and pose.basis.y.y>.96 and state.angular_velocity.length()<1.5:
+		if safe_poses.is_empty() or safe_poses.back().origin.distance_to(pose.origin)>4.0:
+			var upright := Basis(Vector3.UP,atan2(-forward.x,-forward.z))
+			safe_poses.append(Transform3D(upright,pose.origin+Vector3.UP*.14))
+			if safe_poses.size()>3: safe_poses.pop_front()
 	# Reference 60 mph cruise uses about 11.75 kW at the wheels.
 	fuel_used_l += dt * (0.75 / 3600.0 + power / 7100000.0)

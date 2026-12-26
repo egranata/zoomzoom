@@ -459,6 +459,16 @@ func _physics_process(_delta: float) -> void:
 	# Command files use P as a pause toggle. Live Escape is a menu action.
 	if playback and not blocked_at.is_finite() and "P" in keys and not "P" in previous:
 		get_tree().paused = not get_tree().paused
+	if not get_tree().paused:
+		var target = car.rollover_target(_delta)
+		if target!=null:
+			if district:
+				if not local_stop(target): guard_scenery(Vector2(target.origin.x,target.origin.z))
+			else:
+				car.recover_at(target)
+				heading = -target.basis.z
+				turn_signal = 0
+				recovery = 0
 	if district and not get_tree().paused:
 		var at := Vector2(car.position.x,car.position.z)
 		if not car.reset_pending: street_map.record_point(at)
