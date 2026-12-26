@@ -74,6 +74,14 @@ Route from the vehicle to a reachable road near the confirmed waypoint, respecti
 
 Test offline lookup and guidance after a restart, duplicate place names, a waypoint beyond coverage, a detour across a tile boundary and arrival from either direction. Defer traffic-based ETA validation until M5.
 
+### M3.7 · Generate scenery on demand from raw public data
+
+As a driver approaches an unprepared area, predict reachable roads and off-road directions using speed, measured acquisition and build times, and a safety margin. With online access enabled, fetch the smallest available public vector, elevation and land-cover inputs. Verify source versions, attribution and coverage, generate tiles in background workers, and cache both inputs and reusable results within the driver's transfer, memory and disk budgets. Reuse the M3.6 preparation pipeline. Require no manual preprocessing or dedicated game server. If a regional download exceeds the available budget, show the estimate and wait for a budget change or cancellation. Cancel obsolete work after a detour.
+
+Use one visual standard across regions. Preserve mapped geometry, grades and collision at every quality setting. Use measured heights and licensed material references where available, then deterministic regional estimates for missing detail. Mark inferred features and avoid inventing business identities. Spend the rendering budget on visible nearby façades, street furniture and vegetation. Simplify distant features and refine them smoothly on approach. Offer automatic and fixed quality settings. Speed changes the lookahead distance. Authored landmarks remain optional overlays on the same baseline.
+
+Prove this on an unprepared route starting with an empty cache and direct public sources. Include a high-speed approach, an unexpected turn, a slow or unavailable source and a disconnected repeat. Measure distance ahead, bytes, build time, frame stalls and peak memory. Stop safely on verified pavement and offer retry or return if generation falls behind. Compare matching street-level views in Missoula, Elko and Seattle with enhancements disabled and enabled. Check that changing quality or crossing a boundary preserves alignment and collision.
+
 **M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
 
 ## M4 · Expand coverage and trip management
