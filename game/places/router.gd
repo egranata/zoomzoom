@@ -33,7 +33,7 @@ func collect(roads:Array):
 	for road in roads:
 		var tags:Dictionary = road.get("tags",{})
 		if tags.get("motorcar",tags.get("motor_vehicle",tags.get("vehicle",tags.get("access","")))) in ["no","private"]: continue
-		if tags.get("highway") in ["footway","steps","cycleway","pedestrian","path","construction","proposed"] or tags.get("tunnel")=="yes": continue
+		if tags.get("highway") in ["footway","steps","cycleway","pedestrian","path","construction","proposed"] or (tags.get("tunnel")=="yes" and not road.get("covered",false)): continue
 		var nodes:Array = road.get("nodes",[])
 		var one = road.get("oneway",tags.get("oneway",1 if tags.get("junction")=="roundabout" else 0))
 		var forward:bool = road.get("forward",1)>0 and one not in [-1,"-1"]

@@ -44,6 +44,8 @@ When driving out of installed coverage, nearby scenery loads automatically with 
 
 New areas require Python 3.9 or later and Pillow installed for the system Python. On Fedora use `sudo dnf install python3-pillow`. Keep `source.py` beside the exported executable. Prepared drives work without this optional reader. See [runtime scenery](reports/M37.md) for coverage, costs, screenshots and known gaps.
 
+The [SR 520 crossing](reports/regional-links.md) connects Seattle to the Eastside. GPS can take this route even for some trips south of the bridge. Several other tunnels remain closed. Refresh older pinned Seattle maps to get the new crossing.
+
 For a pinned drive, open **Offline maps**, select a region, choose a route or area and check the storage and transfer estimates. Select **Prepare and pin**. After restarting, open **Offline maps** in the same region and choose **Drive offline**. It uses the pinned start even if you preview another trip. Missoula and US 93 share a pin. See [offline trips and measured coverage](reports/M36.md) for limits and rollback.
 
 Open **Offline maps → Storage** to see current packs, rollback copies and saved trips together. **Verify files** checks their contents offline. **Clear unused scenery** removes unprotected cache files after confirmation. Unpinned drives may need new downloads. See the [storage guide](reports/pack-manager.md) for shared files and recovery.

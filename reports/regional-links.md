@@ -1,0 +1,42 @@
+# M4.6 · Lake Washington and station access
+
+The earlier [inventory](coverage-inventory.md) counted 21,437 Seattle ways outside the largest connected group. One component contained 20,485 ways around Bellevue. The importer had dropped public roads tagged as tunnels, including short covered parts of SR 520.
+
+## Crossing Lake Washington
+
+The Seattle pack now includes 19 one-way segments along SR 520 and its ramps plus the Island Crest Way exit on Mercer Island. All use original road nodes. A covered section opens only when the corresponding geometry is mounted. The portal stop remains active on older pinned maps. The Seattle catalog changed to `59cb55061778dd367d57464ee0d5d92e989498bac58b0e9f85d274fa7f767bb9`. The terrain, cell mask, start positions and portal list are unchanged.
+
+Roads crossing over a lid receive estimated clearance and shared approach heights. At Montlake the merging ramp has an opening in the side wall. GPS includes the northern crossing, the I-405 approach and the East Channel route when planning between shores. The [independent review](review-m46.md) includes legacy snapshot tests and two GPS failures found and fixed during review.
+
+The new inventory counted 943 Seattle ways outside the main component and 35 ramp ways with a loose end. Montana has one such ramp leading to private access and Elko has none. The [endpoint trace](ramp-review.md) accounts for all 42 original ends. Opening a bore requires a usable surface and clearance from other roads or buildings. The count of connected ways alone cannot establish driveability.
+
+The [station checks](forecourts.md) cover the seven flagged entrances in Montana and Nevada. The remaining three tagged fuel stores kept their walls. The service-line distance flag still describes the underlying data because adding an apron does not create a new named road or change access permission.
+
+## Verification
+
+Run from the repository root. The repair generator requires the original Seattle extract in `.deps/geo` and osmium. The Seattle bake runs this step automatically. Reapplying to the same snapshot produced identical files.
+
+```bash
+PYTHONPATH=tools python3 -B -m m3.lids
+python3 -B tools/coverage_audit.py
+python3 -B tools/ramp_review.py --check
+python3 -B tests/streets.py
+bash tools/export.sh
+export XDG_DATA_HOME=$(mktemp -d)
+for mode in "" --offline-cache; do
+    for direction in east west; do
+        dist/Drive --headless --fixed-fps 60 --script "$PWD/tests/lake_drive.gd" -- --menu "--$direction" $mode
+    done
+done
+```
+
+The Linux Godot 4.5.1 export used the default compact and automatic detail. The script entered coordinates just beyond the portals, accepted in-game GPS guidance and steered toward the route with a speed target of 19 m/s. There was no randomized input. The test ends within four metres of the goal.
+
+Both initial directions stopped near Medina where the DEM rose steeply from the lake. Blending the bridge approaches onto a common deck fixed the stops. The eastbound car then lost wheel contact for 15 frames near 92nd Avenue. Extending the road profile over the short DEM crest and applying it to the unraised road meshes eliminated that failure.
+
+| Drive | GPS distance | Peak speed | Maximum centerline offset | Air / dirt samples |
+| --- | ---: | ---: | ---: | ---: |
+| East | 4.4 mi | 24.87 m/s | 0.47 m | 0 / 0 |
+| West | 4.4 mi | 26.39 m/s | 2.50 m | 0 / 0 |
+
+Both directions repeated after a disconnected restart with identical results and zero scenery requests. These are simulated driving checks. The deck heights are estimates. High-speed ride quality, real-world survey accuracy, and complete regional coverage remain open.

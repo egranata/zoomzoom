@@ -357,10 +357,11 @@ func check_terrain(at: Vector2, back: bool) -> void:
 		return
 	if not guard_scenery(at): return
 	if district.seattle:
-		# Tunnel interiors have no collision mesh yet. Stop on the approach.
+		# Old pinned bands and unsurveyed tunnels still need the approach stop.
 		var forward := -Vector2(car.basis.z.x,car.basis.z.z)
 		for pair in district.stream.manifest.get("portals",[]):
 			var end := Vector2(pair[1][0],pair[1][1])
+			if district.roads.open_portals.has(end): continue
 			var axis := Vector2(pair[0][0],pair[0][1]).direction_to(end)
 			var ahead := (end-at).dot(axis)
 			if ahead>0 and ahead<20 and absf((end-at).cross(axis))<9 and forward.dot(axis)>.8 and car.speed_mps>0:

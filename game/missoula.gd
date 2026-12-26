@@ -543,6 +543,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	if lot:
 		parking_stripes(footprint)
 		return
+	if preload("res://forecourts.gd").build(self,item,top,center): return
 	if enhanced and item.id in ["1226018240","1226018241","1226018270","1226018271"]:
 		canopy(top,center,business)
 		return

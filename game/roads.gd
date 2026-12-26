@@ -25,6 +25,7 @@ var bulbs := {}
 var current := {}
 var approaches := []
 var by_id := {}
+var open_portals := {}
 var ends := {}
 var pavement: Array[ShaderMaterial] = []
 var fixtures := SurfaceTool.new()
@@ -316,11 +317,21 @@ func _profile(r: Dictionary) -> void:
 					if _v(adjacent.points[side]).distance_to(endpoint)<145:
 						todo.append(adjacent.nodes[side])
 
+# The DEM follows the lake bed up the steep Medina shoreline. Blend
+# both carriageways and their merging ramps onto one approach deck.
+const MEDINA := ["540527769","738066017","566433355","411940573","566433357",
+	"413207137","459077547","566433356","566433359"]
+
 func deck_height(p: Vector2, id: String) -> float:
 	var ground: float = terrain.call(p.x,p.y)
 	if region=="seattle":
 		var road: Dictionary = by_id.get(id,{})
-		if not road.has("lift"): return ground
+		# East of the 92nd Avenue crossing the DEM drops over a short
+		# diagonal. Carry the eastbound deck through that crest.
+		if p.x>8930. and id in ["290255685","913036484","913036483","290255687"]:
+			var profile := lerpf(51.7,45.8,smoothstep(8965.,9070.,p.x))
+			return lerpf(ground,maxf(ground,profile),smoothstep(8930.,8965.,p.x))
+		if not road.has("lift") and not road.has("lid_lift"): return ground
 		var nearest := INF
 		var minimum: float = road.get("clearance",0.)
 		var rise := minimum
@@ -331,7 +342,12 @@ func deck_height(p: Vector2, id: String) -> float:
 			var distance := foot.distance_squared_to(p)
 			if distance<nearest:
 				nearest = distance
-				rise = maxf(minimum,maxf(road.lift[i-1]-a.distance_to(foot)*.085,road.lift[i]-b.distance_to(foot)*.085))
+				rise = minimum
+				if road.has("lift"):
+					rise = maxf(minimum,maxf(road.lift[i-1]-a.distance_to(foot)*.085,road.lift[i]-b.distance_to(foot)*.085))
+				if road.has("lid_lift"):
+					var t := a.distance_to(foot)/maxf(.001,a.distance_to(b))
+					rise = maxf(rise,lerpf(road.lid_lift[i-1],road.lid_lift[i],t))
 			a = b
 		# The I-5 deck profile tapers as far as Fifth. At street level all
 		# overlapping pavement must use the same plane across the full lane
@@ -340,6 +356,9 @@ func deck_height(p: Vector2, id: String) -> float:
 			var across := absf(p.x-314.2-(p.y-1829.594)*.61)
 			var blend := smoothstep(1450.,1550.,p.y)*(1.-smoothstep(2316.,2330.,p.y))
 			rise *= lerpf(1.,smoothstep(14.,85.,across),blend)
+		if p.x>6350. and p.x<7270. and id in MEDINA:
+			var deck_y := lerpf(10.65,42.35,smoothstep(6350.,7180.,p.x))
+			return lerpf(maxf(ground+rise,deck_y),ground+rise,smoothstep(7190.,7270.,p.x))
 		return ground+rise
 	var deck := ground
 	if elevated.has(id):
@@ -387,7 +406,7 @@ func _retaining_wall(a: Vector2, b: Vector2):
 
 # Geometry follows the two curved OSM links. Build a continuous wall mesh
 # in the fixture batch with collision on both sides and on the soffit.
-func _tunnel_span(a: Vector2,b: Vector2,n: Vector2,m: Vector2,width: float,station: float):
+func _tunnel_span(way:Dictionary,a: Vector2,b: Vector2,n: Vector2,m: Vector2,width: float,station: float):
 	var ceiling := Vector3.UP*4.85
 	var concrete := Color("a39e92")
 	var left := _xyz(a-n*width)
@@ -397,6 +416,8 @@ func _tunnel_span(a: Vector2,b: Vector2,n: Vector2,m: Vector2,width: float,stati
 	for pair in [[left,far_left],[right,far_right]]:
 		var p: Vector3 = pair[0]
 		var q: Vector3 = pair[1]
+		# Leave the ramp merge clear inside the Montlake lid.
+		if way.get("covered",false) and _merge_opening(Vector2(p.x+q.x,p.z+q.z)*.5,way.id): continue
 		_face(p,q,q+ceiling,p+ceiling,concrete)
 		barriers.append_array(PackedVector3Array([p,q,q+ceiling,p,q+ceiling,p+ceiling]))
 		var inset := (left+right-p*2).normalized()*.035
@@ -632,7 +653,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 	var bridge := elevated.has(r.id)
 	var surface: String = r.tags.get("surface","")
 	var unpaved: bool = region=="elko" and not bridge and (surface in ["dirt","unpaved","gravel","compacted","ground","sand"] or (r.tags.highway=="track" and surface.is_empty()))
-	active_road = r.id if bridge or r.has("lift") or approaches_90.has(r.id) else ""
+	active_road = r.id if region=="seattle" or bridge or r.has("lift") or approaches_90.has(r.id) else ""
 	var downtown := _downtown(_v(r.points[0]))
 	var half := float(r.width) / 2.0
 	var lanes := int(r.lanes)
@@ -742,7 +763,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 					_retaining_wall(a-n*edge,b-m*edge)
 					_retaining_wall(b+m*edge,a+n*edge)
 			if r.has("bore"):
-				_tunnel_span(a,b,n,m,half+1.2,dash)
+				_tunnel_span(r,a,b,n,m,half+1.2,dash)
 			if bridge:
 				var reach := half+(1.75 if sidewalk else (1.2 if has_shoulder else 0.0))
 				_face(_xyz(a-n*reach,-0.64),_xyz(a+n*reach,-0.64),_xyz(b+m*reach,-0.64),_xyz(b-m*reach,-0.64),Color("818580"))
@@ -1401,6 +1422,10 @@ var signal_refs := {}
 var base_approaches := {}
 
 func _index_way(r: Dictionary, adding: bool) -> void:
+	if r.get("covered",false):
+		var mouth := _v(r.points[0])
+		if adding: open_portals[mouth] = true
+		else: open_portals.erase(mouth)
 	if adding: by_id[r.id] = r
 	else: by_id.erase(r.id)
 	for k in [0,-1]:

@@ -195,6 +195,18 @@ func stop():
 func corridor(start:Vector2,end:Vector2) -> Dictionary:
 	var stream = game.district.stream
 	var bands := {}
+	# A straight corridor between shores can miss the entire SR 520
+	# crossing. Include the approaches without loading the whole city.
+	var detour := PackedVector2Array()
+	if stream.city and minf(start.x,end.x)<6100. and maxf(start.x,end.x)>6100.:
+		var west := start if start.x<end.x else end
+		var east := end if start.x<end.x else start
+		detour = PackedVector2Array([west,Vector2(1600,west.y),Vector2(1150,-2150),
+			Vector2(10800,-2120),Vector2(11100,east.y)])
+		if east.y>3500. and east.x<10500.:
+			# Mercer Island can reach the crossing via the East Channel.
+			detour.append_array(PackedVector2Array([Vector2(11980,4320),Vector2(10500,4810)]))
+		detour.append(east)
 	for id in stream.manifest.bands:
 		if stream.active.has(id) or (stream.pinned_only and not stream.allowed.has(id)): continue
 		# Include all of Elko. The next interchange on eastbound I-80 can
@@ -202,7 +214,13 @@ func corridor(start:Vector2,end:Vector2) -> Dictionary:
 		if stream.city:
 			var box:Rect2 = stream.boxes[id]
 			var center := box.get_center()
-			if center.distance_to(Geometry2D.get_closest_point_to_segment(center,start,end))>box.size.length()*.5+950.: continue
+			var margin := box.size.length()*.5+950.
+			var near := center.distance_to(Geometry2D.get_closest_point_to_segment(center,start,end))<=margin
+			for i in range(1,detour.size()):
+				if center.distance_to(Geometry2D.get_closest_point_to_segment(center,detour[i-1],detour[i]))<=margin:
+					near = true
+					break
+			if not near: continue
 		elif not stream.grid:
 			var y := float(id)*float(stream.manifest.span)
 			if y>maxf(start.y,end.y)+950. or y+stream.manifest.span<minf(start.y,end.y)-950.: continue

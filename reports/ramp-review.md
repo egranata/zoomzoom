@@ -1,0 +1,74 @@
+# M4.6 · Ramp endpoint review
+
+The [prior inventory](coverage-inventory.md) found 41 ramp ways with degree-one endpoints. There were 42 such ends because Seattle way 1067912206 had two. Statewide OpenStreetMap data identifies a continuation at every end. The city extract alone missed the continuations of two ways at the north edge.
+
+| Finding | Ends | Disposition |
+| --- | ---: | --- |
+| Tunnel | 35 | Five joined through three source ways. Thirty await grade, crossing or portal work. |
+| Building passage | 2 | Both meet a building footprint. Opening the route requires verified ground-level clearance. |
+| Outside installed cells | 4 | Two on the northern I-405 edge, two on the southern SR 509 edge. No artificial edge junctions. |
+| Restricted continuation | 1 | Humdinger Lane in Montana is private on the source snapshot. Retain access restrictions. |
+
+Five ends now join across SR 520 links 424807773 and 1249280748 and the Island Crest Way exit 160643778 on Mercer Island. The remaining flags affect 36 ways. They include ramps with additional unmodeled tunnel segments beyond the first portal. A graph edge across a missing bore alone would let GPS direct the driver into terrain, another carriageway or a building.
+
+## Reproduce the trace
+
+Run `python3 -B tools/ramp_review.py --check` from the repository root with osmium-tool and the pinned Geofabrik PBFs in `.deps/geo` or specify `--cache`. The script checks the Washington and Montana SHA-256 values in `SOURCES`, replays the M4.5 tunnel exclusion except for the two Mercer Street bores, derives loose ends from shared node IDs and uses `osmium getparents` to identify adjacent ways. It reports the ramp continuation where a service way also joins. It checks that newly joined ends use that same source way and rejects new loose ramp ends. This tests topology independently of the visual overlay. It does not establish clearance or turn legality.
+
+## Drive and direction check
+
+```bash
+export XDG_DATA_HOME=$(mktemp -d)
+for mode in "" --offline-cache; do
+    .deps/godot --headless --path game --fixed-fps 60 --script "$PWD/tests/ramp_review_drive.gd" -- --menu $mode
+done
+```
+
+The default compact started 24 m before the westbound bore and followed the public one-way exit through its mapped portals, stopping the test 20 m beyond the far portal. Both runs recorded 159.37 m of longitudinal progress at up to 12.79 m/s, 0.47 m maximum lateral error and zero dirt, airborne samples or network requests. The isolated three-way router initially rejected the forward route because all tunnels were excluded. After the reviewed crossing exception it returned a 161.19 m route to the target 22 m past the bore and rejected reverse travel in both runs.
+
+## Source way IDs
+
+| Region | Ramp | Endpoint node | Next or previous source way | Reason | Current topology |
+| --- | --- | --- | --- | --- | --- |
+| Seattle | 1029251075 | 698418510 | 679646110 | outside cells | unjoined |
+| Seattle | 1067912206 | 9804013460 | 4637363 | tunnel | unjoined |
+| Seattle | 1067912206 | 9804013461 | 1067912205 | tunnel | unjoined |
+| Seattle | 1165641298 | 1835833513 | 30617899 | tunnel | unjoined |
+| Seattle | 1179848485 | 10958213943 | 1249280748 | tunnel | joined |
+| Seattle | 14382132 | 5875079852 | 621898610 | tunnel | unjoined |
+| Seattle | 160634175 | 1727193290 | 160643778 | tunnel | joined |
+| Seattle | 160634196 | 1726883001 | 160634187 | tunnel | unjoined |
+| Seattle | 160640906 | 1726882961 | 160640896 | tunnel | unjoined |
+| Seattle | 160643780 | 1726893695 | 160643778 | tunnel | joined |
+| Seattle | 160643782 | 308994069 | 160634187 | tunnel | unjoined |
+| Seattle | 171121251 | 1822049809 | 106927268 | tunnel | unjoined |
+| Seattle | 174582796 | 6985001240 | 746395735 | outside cells | unjoined |
+| Seattle | 243738295 | 5296760192 | 548597249 | tunnel | unjoined |
+| Seattle | 30617902 | 288919725 | 966771537 | tunnel | unjoined |
+| Seattle | 31884808 | 30234557 | 31884787 | tunnel | unjoined |
+| Seattle | 344287120 | 1727193275 | 160640896 | tunnel | unjoined |
+| Seattle | 428064426 | 4272135141 | 6337786 | outside cells | unjoined |
+| Seattle | 428227916 | 1822049816 | 171121268 | tunnel | unjoined |
+| Seattle | 428239630 | 9116433566 | 986179115 | outside cells | unjoined |
+| Seattle | 437530484 | 30102552 | 4810356 | tunnel | unjoined |
+| Seattle | 439148783 | 30078788 | 4722412 | tunnel | unjoined |
+| Seattle | 439148787 | 30078800 | 4722415 | tunnel | unjoined |
+| Seattle | 4636141 | 29464212 | 424807773 | tunnel | joined |
+| Seattle | 4637359 | 29484803 | 4637363 | tunnel | unjoined |
+| Seattle | 4722416 | 30078802 | 4722415 | tunnel | unjoined |
+| Seattle | 4725280 | 30102557 | 4810356 | tunnel | unjoined |
+| Seattle | 4729715 | 30078790 | 4722412 | tunnel | unjoined |
+| Seattle | 4744405 | 30234556 | 31884787 | tunnel | unjoined |
+| Seattle | 4744413 | 30234624 | 4744435 | tunnel | unjoined |
+| Seattle | 4744417 | 30234507 | 4744435 | tunnel | unjoined |
+| Seattle | 4810376 | 30888242 | 4810379 | tunnel | unjoined |
+| Seattle | 4848619 | 29484817 | 1067912205 | tunnel | unjoined |
+| Seattle | 531647128 | 1726883195 | 42856600 | tunnel | unjoined |
+| Seattle | 561381711 | 10958213939 | 1249280748 | tunnel | joined |
+| Seattle | 608799189 | 5767180632 | 608799188 | building passage | unjoined |
+| Seattle | 621898611 | 2516561450 | 621898610 | tunnel | unjoined |
+| Seattle | 635713741 | 6211924167 | 635718966 | tunnel | unjoined |
+| Seattle | 96260967 | 1115816551 | 106927268 | tunnel | unjoined |
+| Seattle | 96260970 | 1115816566 | 96260963 | tunnel | unjoined |
+| Seattle | 98239862 | 1136502915 | 223565743 | building passage | unjoined |
+| Montana | 1541091922 | 14029486745 | 5801206 | restricted | unjoined |
