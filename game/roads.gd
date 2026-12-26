@@ -530,9 +530,9 @@ func _index(a: Vector2, b: Vector2, radius: float, id: String, adding: bool) -> 
 
 # A merging lane may share a name with the mainline. Keep barriers on
 # stacked decks, but leave the opening clear where the pavements meet.
-func _merge_opening(p: Vector2, id: String) -> bool:
+func _merge_opening(p: Vector2, id: String, motorway_only:=true) -> bool:
 	for edge in grid.get(_cell(p), []):
-		if edge[3] == id or not by_id[edge[3]].tags.highway.begins_with("motorway"): continue
+		if edge[3] == id or (motorway_only and not by_id[edge[3]].tags.highway.begins_with("motorway")): continue
 		var foot := Geometry2D.get_closest_point_to_segment(p,edge[0],edge[1])
 		if p.distance_to(foot) < edge[2]+1.5 and absf(deck_height(p,id)-deck_height(p,edge[3])) < 1.5:
 			return true
@@ -661,7 +661,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 	var divided: bool = r.tags.highway in ["trunk","primary","motorway"] and lanes >= 2 and (int(r.backward)==0 or int(r.forward)==0)
 	var major := lanes >= 3 or divided
 	var highway: bool = r.tags.highway in ["trunk","primary"]
-	var has_shoulder: bool = divided or freeway or (highway and r.tags.get("shoulder")=="yes")
+	var has_shoulder: bool = not r.has("east_shift") and (divided or freeway or (highway and r.tags.get("shoulder")=="yes"))
 	var corridor: bool = freeway or highway and ("US 93" in r.tags.get("ref","") or "US 12" in r.tags.get("ref",""))
 	if bridge and not freeway: sidewalk = true
 	var dash := phase_metres
@@ -710,6 +710,11 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 			var u := float(j+1)/count
 			var a := start.lerp(end,t)
 			var b := start.lerp(end,u)
+			# The Bellevue underpass runs beside 114th on the same plane.
+			# Keep the source nodes for routing, fit the bore between streets.
+			if r.has("east_shift"):
+				a.x += r.east_shift
+				b.x += r.east_shift
 			var n := offsets[i-1].lerp(offsets[i],t)
 			var m := offsets[i-1].lerp(offsets[i],u)
 			# North Higgins splits into two one-way approaches by the depot.
@@ -763,7 +768,7 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 					_retaining_wall(a-n*edge,b-m*edge)
 					_retaining_wall(b+m*edge,a+n*edge)
 			if r.has("bore"):
-				_tunnel_span(r,a,b,n,m,half+1.2,dash)
+				_tunnel_span(r,a,b,n,m,half+(1.2 if has_shoulder else 0.),dash)
 			if bridge:
 				var reach := half+(1.75 if sidewalk else (1.2 if has_shoulder else 0.0))
 				_face(_xyz(a-n*reach,-0.64),_xyz(a+n*reach,-0.64),_xyz(b+m*reach,-0.64),_xyz(b-m*reach,-0.64),Color("818580"))
@@ -811,7 +816,8 @@ func _road(r: Dictionary, deadline := 0) -> bool:
 						_stripe(a+side_a*(half-0.23),b+side_b*(half-0.23),0.13,YELLOW if divided and sign_value < 0 else IVORY)
 					if bridge:
 						var offset := half+(1.2 if has_shoulder and not sidewalk else 0.0)
-						if region!="seattle" or not freeway or not _merge_opening(center+(side_a+side_b)*0.5*offset,r.id):
+						var rail := offset+(1.68 if sidewalk else 0.)
+						if region!="seattle" or not _merge_opening(center+(side_a+side_b)*0.5*rail,r.id,false):
 							_railing(a,b,side_a,side_b,offset,sidewalk,dash)
 					if sidewalk and central > 27.0 and (not missoula or center.distance_to(Vector2(-3259,8869)) > 26) and (bridge or downtown or not highway or central<800 or r.tags.has("sidewalk") and r.tags.sidewalk != "no"):
 						if depot:

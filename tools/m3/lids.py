@@ -1,4 +1,4 @@
-"""Add reviewed covered SR 520 carriageways and one Mercer Island exit to Seattle."""
+"""Restore reviewed covered carriageways and interchange ramps to Seattle."""
 from collections import defaultdict
 import gzip
 from hashlib import sha256
@@ -21,12 +21,15 @@ WAYS = set("""
 566433353 413192318 289155700 826002197 826002196 290255690
 289155716 310013767 290255685 310013768 913036486 913036484
 913036483 913036485 160643778
+4722412 4722415 30617899 966771537 4810356 621898610 160634187
 """.split())
-# Cross streets on top of the four lids, including ramp overpasses.
+# Cross streets on top of the lids, including ramp overpasses.
 UPPER = set("""
 1036136085 1249280749 1173093074 540575274 1179848484 1249280746
 29599112 310187445 6484027 268823336 289155753 622495341 1106677692
 370101730 460436705 370101731 566445541 305515006 622484113
+8165855 39707693 398813069 728981253 49394439 879681128 1507620853
+398440293 364419111
 """.split())
 
 
@@ -52,6 +55,9 @@ def extract():
             raise ValueError(w.get('id'))
         road = street(w,[n.get('ref') for n in w.findall('nd')],coords)
         road.update(bore=True, covered=True)
+        # The inferred two-lane envelope must fit beside 114th Avenue.
+        if road['id']=='30617899':
+            road.update(width=6.4, east_shift=.75)
         records[road['id']] = road
     if records.keys()!=WAYS:
         raise ValueError('Incomplete extract')
@@ -78,6 +84,12 @@ def profiles(roads,bores):
     links = defaultdict(list)
     height = {}
     for key,r in roads.items():
+        # Keep the service divergence level with I-90 across the full
+        # shared pavement. Independent shortest paths tilt their overlap.
+        if key in ('879681128','1507620853'):
+            for n,(x,z) in zip(r['nodes'],r['points']):
+                if 1876<x<1930:
+                    height[n] = 6.2
         for i,(a,b) in enumerate(zip(r['points'],r['points'][1:])):
             u,v = r['nodes'][i:i+2]
             fall = math.dist(a,b)*.065
@@ -121,7 +133,9 @@ def apply(folder=OUT):
     # Limit the working set to the covers and adjoining bands.
     for key,spec in catalog['bands'].items():
         x,z = map(int,key.split('_'))
-        if not (1<=x<=10 and -4<=z<=0 or 7<=x<=9 and 3<=z<=5):
+        if not (1<=x<=10 and -4<=z<=0 or 6<=x<=9 and 2<=z<=5
+                or 0<=x<=3 and -8<=z<=-6 or 0<=x<=3 and 2<=z<=5
+                or 9<=x<=12 and -1<=z<=2):
             continue
         blob = (folder/(key+'.bin')).read_bytes()
         if sha256(blob).hexdigest()!=spec['sha']:

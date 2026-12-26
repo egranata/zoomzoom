@@ -124,6 +124,8 @@ Expand tested starts and arbitrary road selection across the three sets, add sav
 
 **M4.6 · [Reconnect the Eastside and open fuel forecourts](../reports/regional-links.md)**. Restore the SR 520 crossing, route across Lake Washington and validate access to all seven flagged canopies. See the [ramp trace](../reports/ramp-review.md), [fuel checks](../reports/forecourts.md) and [independent review](../reports/review-m46.md).
 
+**M4.6b · [Short ramp repairs](../reports/ramp-review.md)**. Restore twelve more ramp endpoints across six drives and check adjacent and overhead roads for obstructions. See the [independent review](../reports/review-m46b.md).
+
 **Exit** when all three regions pass coverage audits, an exported client can prepare and extend trips from supported sources without a dedicated game server, and prepared areas work disconnected. Check snapshot migration and rollback on an existing installation.
 
 ## M5 · Share the road

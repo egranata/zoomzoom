@@ -40,3 +40,11 @@ Both initial directions stopped near Medina where the DEM rose steeply from the 
 | West | 4.4 mi | 26.39 m/s | 2.50 m | 0 / 0 |
 
 Both directions repeated after a disconnected restart with identical results and zero scenery requests. These are simulated driving checks. The deck heights are estimates. High-speed ride quality, real-world survey accuracy, and complete regional coverage remain open.
+
+## M4.6b · Short ramps and adjacent streets
+
+Seven additional covered ways restored twelve more endpoints. Seattle catalog `42a6938f51594b92baf5ed9cd5c511f0d48d62384fb9e11dec88f6247503d245` has 936 road records outside the largest undirected group, down from 943 after M4.6. That measure does not guarantee a legal route in either direction. The [endpoint trace and driving results](ramp-review.md) account for all 42 original flags.
+
+The Bellevue bore uses a 6.4 m pavement without shoulders, shifted 0.75 m east for rendering and collision while preserving GPS nodes. At Beacon Hill the adjacent service lane shares the freeway profile. Seattle bridge rails now leave openings at streets on the same level. See the [independent clearance checks](review-m46b.md).
+
+The exported game repeated all six drives from a fresh data directory and then with `--offline-cache` using `dist/Drive --headless --fixed-fps 60 --script "$PWD/tests/short_ramps.gd" -- --menu`. Both passes finished with zero failures, dirt samples, airborne samples or provider requests.
