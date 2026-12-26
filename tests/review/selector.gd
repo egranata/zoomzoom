@@ -60,34 +60,35 @@ func run():
 	await process_frame
 	print("Testing ",root.get_visible_rect())
 	var count := 0
-	for suffix in ["","Pin","Dot"]:
-		for area in EXPECTED:
-			for id in EXPECTED[area]:
-				arrivals.clear()
-				menu = load("res://launcher.gd").new()
-				root.add_child(menu)
-				menu.selected.connect(func(n): arrivals.append(n))
-				await process_frame
-				for next_area in ["Track","Seattle","Elko","Seattle","Missoula","Highway",area,area]:
-					click(target(next_area,-1))
-					for a in EXPECTED:
-						for k in EXPECTED[a]:
-							if a == next_area: target(k,1)
-							else: check(lookup(k)==null,"stale choice "+k+" in "+next_area)
-				var at := target(id+suffix,1 if suffix.is_empty() else -1)
-				click(at,MOUSE_BUTTON_RIGHT)
-				pointer(at,true)
-				pointer(Vector2.ONE,false)
-				click(Vector2.ONE)
-				for i in 3: await process_frame
-				check(arrivals.is_empty(),"premature launch "+id)
-				click(at)
-				click(at)
-				click(target("Track",-1))
-				for i in 4: await process_frame
-				check(arrivals==[EXPECTED[area][id]],"selection "+id+suffix+" received "+str(arrivals))
-				menu.queue_free()
-				await process_frame
-				count += 1
+	for area in EXPECTED:
+		for id in EXPECTED[area]:
+			arrivals.clear()
+			menu = load("res://launcher.gd").new()
+			root.add_child(menu)
+			menu.selected.connect(func(n): arrivals.append(n))
+			await process_frame
+			check(menu.find_children("*","Button",true,false).size()==EXPECTED.size(),"initial scenery only")
+			for next_area in ["Track","Seattle","Elko","Seattle","Missoula","Highway",area,area]:
+				click(target(next_area,-1))
+				check(menu.find_children("*","Button",true,false).size()==EXPECTED.size()+EXPECTED[next_area].size(),"unexpected buttons")
+				for a in EXPECTED:
+					for k in EXPECTED[a]:
+						if a == next_area: target(k,1)
+						else: check(lookup(k)==null,"stale choice "+k+" in "+next_area)
+			var at := target(id,1)
+			click(at,MOUSE_BUTTON_RIGHT)
+			pointer(at,true)
+			pointer(Vector2.ONE,false)
+			click(Vector2.ONE)
+			for i in 3: await process_frame
+			check(arrivals.is_empty(),"premature launch "+id)
+			click(at)
+			click(at)
+			click(target("Track",-1))
+			for i in 4: await process_frame
+			check(arrivals==[EXPECTED[area][id]],"selection "+id+" received "+str(arrivals))
+			menu.queue_free()
+			await process_frame
+			count += 1
 	print("Selector cases ",count," failures ",failures)
 	quit(int(failures>0))

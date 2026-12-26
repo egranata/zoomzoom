@@ -77,7 +77,7 @@ func test_preview(selected:String):
 
 func begin():
     var id_to_click:=OS.get_cmdline_user_args()[-1]
-    var selected:=id_to_click.trim_suffix("Pin").trim_suffix("Dot")
+    var selected:=id_to_click
     var before:=Time.get_ticks_msec()
     game=load("res://main.tscn").instantiate()
     root.add_child(game)

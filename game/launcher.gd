@@ -1,41 +1,49 @@
 extends CanvasLayer
 
 signal selected(start: int)
-# Name, title, direction, spawn index, map location, label anchor.
+# Name, title, direction, spawn index.
 const STARTS = [
-	["XXX","North Higgins","Crossings  /  The four Xs",10,Vector2(534,87),Vector2(593,65)],
-	["Coffee","Hunter Bay Coffee","Toole Avenue  /  Westbound",11,Vector2(504,74),Vector2(307,46)],
-	["Bridge","Beartracks Bridge","Across the Clark Fork  /  Northbound",7,Vector2(520,120),Vector2(575,169)],
-	["Brooks","Brooks & Reserve","Brooks Street  /  Northeast",0,Vector2(383,262),Vector2(460,260)],
-	["Limits","Missoula city limits","US 93  /  Entering from the south",9,Vector2(352,278),Vector2(130,326)],
-	["Lolo","Lolo","US 93  /  North toward Missoula",5,Vector2(260,662),Vector2(300,598)]
+	["XXX","North Higgins","Crossings  /  The four Xs",10],
+	["Coffee","Hunter Bay Coffee","Toole Avenue  /  Westbound",11],
+	["Bridge","Beartracks Bridge","Across the Clark Fork  /  Northbound",7],
+	["Brooks","Brooks & Reserve","Brooks Street  /  Northeast",0],
+	["Limits","Missoula city limits","US 93  /  Entering from the south",9],
+	["Lolo","Lolo","US 93  /  North toward Missoula",5]
 ]
 const HIGHWAY = [
-	["South","South of Lolo","US 93  /  South to Hamilton",12,Vector2(392,458),Vector2(480,485)],
-	["Hamilton","Hamilton","US 93  /  Entering from the north",13,Vector2(370,646),Vector2(131,596)],
-	["North","West of Missoula","I-90  /  West to US 93 and Polson",14,Vector2(384,368),Vector2(125,310)],
-	["Polson","Polson","US 93  /  Westbound approach",15,Vector2(372,64),Vector2(468,75)]
+	["South","South of Lolo","US 93  /  South to Hamilton",12],
+	["Hamilton","Hamilton","US 93  /  Entering from the north",13],
+	["North","West of Missoula","I-90  /  West to US 93 and Polson",14],
+	["Polson","Polson","US 93  /  Westbound approach",15]
 ]
 const NEVADA = [
-	["ElkoEast","I-80 eastbound","West approach  /  Toward Elko",100,Vector2(107,558),Vector2(40,458)],
-	["ElkoWest","I-80 westbound","East approach  /  Toward Elko",101,Vector2(667,165),Vector2(555,77)],
-	["ElkoHills","East of Elko","I-80  /  Into the hills",102,Vector2(450,278),Vector2(497,243)],
-	["ElkoCity","Downtown Elko","City streets  /  Northeast",103,Vector2(389,361),Vector2(174,299)]
+	["ElkoEast","I-80 eastbound","West approach  /  Toward Elko",100],
+	["ElkoWest","I-80 westbound","East approach  /  Toward Elko",101],
+	["ElkoHills","East of Elko","I-80  /  Into the hills",102],
+	["ElkoCity","Downtown Elko","City streets  /  Northeast",103]
 ]
 const SEATTLE = [
-	["Union","South Lake Union","Westlake Avenue N  /  South toward Denny",200,Vector2(381,376),Vector2(125,294)],
-	["Lake","Lakefront","Fairview Avenue N  /  Southwest",201,Vector2(411,326),Vector2(472,212)],
-	["Fourth","Downtown","4th Avenue  /  Northwest",202,Vector2(386,429),Vector2(146,488)],
-	["Floating","Lake Washington","I-90 floating bridge  /  Westbound",203,Vector2(639,543),Vector2(536,602)]
+	["Union","South Lake Union","Westlake Avenue N  /  South toward Denny",200],
+	["Lake","Lakefront","Fairview Avenue N  /  Southwest",201],
+	["Fourth","Downtown","4th Avenue  /  Northwest",202],
+	["Floating","Lake Washington","I-90 floating bridge  /  Westbound",203]
 ]
-const TRACK = [["Circuit","Test circuit","Closed course  /  Main straight",-1,Vector2(295,360),Vector2(345,337)]]
+const TRACK = [["Circuit","Test circuit","Closed course  /  Main straight",-1]]
 const MINT := Color("80f1c0")
 const WHITE := Color("f4fafb")
 var page := Control.new()
 var choices := Control.new()
-var preview := Control.new()
+
 var busy := false
-var tabs := []
+const AREAS = [
+	["Missoula","Missoula","Montana",STARTS,preload("res://art/overview.svg")],
+	["Seattle","Seattle","Washington",SEATTLE,preload("res://art/seattle.png")],
+	["Elko","Elko","Nevada",NEVADA,preload("res://art/elko.svg")],
+	["Highway","US 93","Montana",HIGHWAY,preload("res://art/highway.svg")],
+	["Track","Test track","Closed course",TRACK,null]
+]
+var tabs: Array[Button] = []
+var current := -1
 
 func _ready():
 	layer = 30
@@ -47,39 +55,61 @@ func _ready():
 	page.size = Vector2(1280,720)
 	get_viewport().size_changed.connect(fit)
 	fit()
-	var divider := ColorRect.new()
-	divider.color = Color("264954")
-	divider.position = Vector2(639,40)
-	divider.size = Vector2(2,640)
-	page.add_child(divider)
-	label(page,"01    SCENERY",Vector2(56,38),15,MINT)
+	var left := ColorRect.new()
+	left.color = Color("0f242e")
+	left.size = Vector2(640,720)
+	page.add_child(left)
+	choices.position = Vector2(640,0)
+	choices.size = Vector2(640,720)
+	page.add_child(choices)
+	label(left,"01    SCENERY",Vector2(56,38),15,MINT)
 	label(page,"02    STARTING POINT",Vector2(696,38),15,MINT)
-	label(page,"Choose a drive",Vector2(54,66),35,WHITE)
-	label(page,"Esc   Exit",Vector2(512,80),15,Color("adc4cc"))
-	for i in 5:
-		var slot: int = [0,0,1,2,1][i]
-		var lower := i==1 or i==2
-		var width := 258 if lower else 168
-		var tab := button(page,["Missoula","Highway","Track","Elko","Seattle"][i],
-			["Missoula","US 93","Test track","Elko, NV","Seattle"][i],
-			Vector2(56+(width+12)*slot,190 if lower else 132),Vector2(width,48))
+	label(left,"Choose scenery",Vector2(54,66),35,WHITE)
+	label(left,"Esc   Exit",Vector2(510,80),15,Color("adc4cc"))
+	var stream = preload("res://highway_stream.gd")
+	var available := [true,not stream.catalog(false,true).spawns.is_empty(),
+		not stream.catalog(true).spawns.is_empty(),not stream.catalog().spawns.is_empty(),true]
+	for i in AREAS.size():
+		var area: Array = AREAS[i]
+		var tab := button(left,area[0],"",Vector2(56,132+108*i),Vector2(528,96))
 		tab.toggle_mode = true
+		tab.disabled = not available[i]
+		if tab.disabled:
+			tab.modulate = Color("81949a")
+			tab.tooltip_text = area[1]+" scenery catalog unavailable"
+		var active := style(Color("193f43"))
+		active.set_border_width_all(2)
+		active.border_color = MINT
+		tab.add_theme_stylebox_override("pressed",active)
+		tab.add_theme_stylebox_override("hover_pressed",active)
 		tab.pressed.connect(show_area.bind(i))
 		tabs.append(tab)
-	if preload("res://highway_stream.gd").catalog().spawns.is_empty():
-		tabs[1].disabled = true
-		tabs[1].tooltip_text = "US 93 scenery catalog unavailable"
-	if preload("res://highway_stream.gd").catalog(true).spawns.is_empty():
-		tabs[3].disabled = true
-		tabs[3].tooltip_text = "Elko scenery catalog unavailable"
-	if preload("res://highway_stream.gd").catalog(false,true).spawns.is_empty():
-		tabs[4].disabled = true
-		tabs[4].tooltip_text = "Seattle scenery catalog unavailable"
-	preview.position = Vector2(94,254)
-	preview.scale = Vector2.ONE*.58
-	page.add_child(preview)
-	page.add_child(choices)
-	show_area(0)
+		if area[4]:
+			var map := TextureRect.new()
+			map.texture = area[4]
+			map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			map.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			map.position = Vector2(12,10)
+			map.size = Vector2(112,76)
+			map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tab.add_child(map)
+		else:
+			var circuit := Line2D.new()
+			circuit.width = 5
+			circuit.default_color = MINT
+			for k in 64:
+				var t := TAU*k/64.
+				circuit.add_point(Vector2(68+24*cos(t)+(20 if cos(t)>0 else -20),48+24*sin(t)))
+			circuit.closed = true
+			tab.add_child(circuit)
+		label(tab,area[1],Vector2(146,17),22,WHITE)
+		label(tab,area[2],Vector2(146,54),15,Color("adc4cc"))
+		var count: int = area[3].size()
+		label(tab,"%d start%s"%[count,"s" if count!=1 else ""],Vector2(400,37),15,MINT)
+		label(tab,"›",Vector2(488,30),25,MINT)
+	label(left,"© OpenStreetMap contributors   ·   openstreetmap.org/copyright",Vector2(56,681),13,Color("98b9bf"))
+	label(choices,"Choose a starting point",Vector2(54,66),35,WHITE)
+	label(choices,"Select scenery on the left to see its starting points.",Vector2(56,143),18,Color("adc4cc"))
 
 func fit():
 	var viewport := get_viewport().get_visible_rect().size
@@ -110,90 +140,32 @@ func button(host: Control, id: String, words: String, at: Vector2, extent: Vecto
 	b.text = words
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",16)
-	for state in ["normal","hover","pressed","hover_pressed"]:
-		var active: bool = "pressed" in state
-		b.add_theme_stylebox_override(state,style(MINT if active else Color("264954" if state=="hover" else "142e39")))
-		b.add_theme_color_override("font_"+state+"_color",Color("092821") if active else WHITE)
+	for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+		b.add_theme_stylebox_override(state,style(Color("193f43" if "pressed" in state else "264954" if state=="hover" else "173441")))
 	host.add_child(b)
 	return b
 
 func show_area(index: int):
 	if busy: return
-	for i in tabs.size(): tabs[i].button_pressed = i==index
-	for host in [choices,preview]:
-		for child in host.get_children():
-			host.remove_child(child)
-			child.queue_free()
-	label(choices,tabs[index].text,Vector2(694,66),35,WHITE)
-	if index!=2:
-		label(choices,"© OpenStreetMap contributors   ·   openstreetmap.org/copyright",Vector2(94,681),13,Color("98b9bf"))
-	if index!=2:
-		var overview := TextureRect.new()
-		overview.texture = preload("res://art/overview.svg") if index==0 else preload("res://art/highway.svg")
-		if index==3: overview.texture = preload("res://art/elko.svg")
-		if index==4: overview.texture = preload("res://art/seattle.png")
-		overview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		overview.size = Vector2(780,720)
-		overview.position = Vector2.ZERO
-		preview.add_child(overview)
-		if index==3:
-			label(preview,"E L K O",Vector2(416,371),18,WHITE)
-			label(preview,"I-80",Vector2(203,513),15,MINT)
-			label(preview,"I-80",Vector2(521,151),15,MINT)
-			label(preview,"5 mi",Vector2(46,632),14,Color("adc4cc"))
-		elif index==4:
-			label(preview,"S E A T T L E",Vector2(246,404),18,WHITE)
-			label(preview,"I-90",Vector2(503,549),16,MINT)
-		elif index==0:
-			label(preview,"M I S S O U L A",Vector2(274,166),18,Color("deeeea"))
-			label(preview,"US  93",Vector2(162,470),14,Color("b0c8c9"))
-		else:
-			label(preview,"M I S S O U L A",Vector2(457,397),17,Color("deeeea"))
-			label(preview,"US  93",Vector2(411,148),14,MINT)
-			label(preview,"US  93",Vector2(403,563),14,MINT)
-			label(preview,"10 mi",Vector2(46,632),14,Color("adc4cc"))
-		label(preview,"N  ↑",Vector2(715,24),17,WHITE)
-	else:
-		var line := Line2D.new()
-		line.width = 24
-		line.default_color = Color("547782")
-		for i in 65:
-			var a := TAU*i/64.
-			line.add_point(Vector2(390+95*cos(a),360+95*sin(a)+(144 if i<=32 else -144)))
-		line.closed = true
-		preview.add_child(line)
-	var entries: Array = [STARTS,HIGHWAY,TRACK,NEVADA,SEATTLE][index]
+	current = index
+	for i in tabs.size(): tabs[i].set_pressed_no_signal(i==index)
+	for child in choices.get_children():
+		choices.remove_child(child)
+		child.queue_free()
+	var area: Array = AREAS[index]
+	label(choices,area[1],Vector2(54,66),35,WHITE)
+	var entries: Array = area[3]
 	for i in entries.size():
 		var entry: Array = entries[i]
-		var row := button(choices,entry[0],"",Vector2(696,132+92*i),Vector2(528,80))
-		label(row,"ABCDEF"[i],Vector2(22,28),16,MINT)
+		var row := button(choices,entry[0],"",Vector2(56,132+92*i),Vector2(528,80))
+		label(row,"%02d"%(i+1),Vector2(22,28),16,MINT)
 		label(row,entry[1],Vector2(66,12),19,WHITE)
 		label(row,entry[2],Vector2(66,43),14,Color("adc4cc"))
 		label(row,"›",Vector2(488,20),25,MINT)
-		row.pressed.connect(launch.bind(entry))
-		var leader := Line2D.new()
-		leader.width = 1.8
-		leader.default_color = MINT
-		leader.points = PackedVector2Array([entry[4],entry[5]+Vector2(24,20)])
-		preview.add_child(leader)
-		var dot := Polygon2D.new()
-		for k in 20: dot.polygon = dot.polygon + PackedVector2Array([Vector2.RIGHT.rotated(k*TAU/20)*6])
-		dot.position = entry[4]
-		dot.color = MINT
-		preview.add_child(dot)
-		var hit := button(preview,entry[0]+"Dot","",entry[4]-Vector2(12,12),Vector2(24,24))
-		for state in ["normal","hover","pressed"]: hit.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		hit.tooltip_text = entry[1]
-		hit.pressed.connect(launch.bind(entry))
-		var pin := button(preview,entry[0]+"Pin","%s   %s"%["ABCDEF"[i],entry[1]],entry[5],Vector2(192,44))
-		pin.add_theme_font_size_override("font_size",16)
-		pin.add_theme_stylebox_override("normal",style(Color("071b24")))
-		pin.pressed.connect(launch.bind(entry))
-		row.mouse_entered.connect(func(): pin.modulate = MINT)
-		row.mouse_exited.connect(func(): pin.modulate = Color.WHITE)
+		row.pressed.connect(launch.bind(index,entry))
 
-func launch(entry: Array):
-	if busy: return
+func launch(index: int, entry: Array):
+	if busy or current!=index: return
 	busy = true
 	var veil := ColorRect.new()
 	veil.color = Color("081820ec")

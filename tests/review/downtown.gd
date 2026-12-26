@@ -62,7 +62,7 @@ func begin():
 	await wait_ticks(6)
 	game = current_scene
 	var first := []
-	for start in ["ElkoCityPin","ElkoHills","Brooks","ElkoCity"]:
+	for start in ["ElkoCity","ElkoHills","Brooks","ElkoCity"]:
 		await choose("Missoula" if start=="Brooks" else "Elko")
 		await choose(start)
 		await wait_ticks(35)

@@ -20,7 +20,9 @@ To rebuild after pulling changes, run `tools/bootstrap.sh`, then `tools/export.s
 
 ## Choose a drive
 
-Browse scenery on the left. Switch as often as you like, then click a starting point on the right or a matching map marker to drive.
+Choose scenery on the left to see its starting points on the right. Switch scenery as often as you like. Only clicking a starting point begins a drive.
+
+![Seattle selected in the two-column start menu](reports/scenery/start-menu.png)
 
 | Scenery | Try this drive |
 | --- | --- |

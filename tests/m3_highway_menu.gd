@@ -23,7 +23,7 @@ func tap(key: Key):
 func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
-	var starts := ["South","HamiltonPin","NorthDot","PolsonPin"]
+	var starts := ["South","Hamilton","North","Polson"]
 	for i in starts.size():
 		for f in 5: await physics_frame
 		var tab = game.menu.find_children("Highway","Button",true,false)[0]
