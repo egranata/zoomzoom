@@ -333,6 +333,13 @@ func deck_height(p: Vector2, id: String) -> float:
 				nearest = distance
 				rise = maxf(minimum,maxf(road.lift[i-1]-a.distance_to(foot)*.085,road.lift[i]-b.distance_to(foot)*.085))
 			a = b
+		# The I-5 deck profile tapers as far as Fifth. At street level all
+		# overlapping pavement must use the same plane across the full lane
+		# width, including each crossing road and the signal markings.
+		if minimum==0. and p.y>1450 and p.y<2330:
+			var across := absf(p.x-314.2-(p.y-1829.594)*.61)
+			var blend := smoothstep(1450.,1550.,p.y)*(1.-smoothstep(2316.,2330.,p.y))
+			rise *= lerpf(1.,smoothstep(14.,85.,across),blend)
 		return ground+rise
 	var deck := ground
 	if elevated.has(id):

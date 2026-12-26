@@ -27,8 +27,16 @@ func _ready() -> void:
 			face(parts,middle+v+d,middle+v-d,middle+.83*v-.73*d+rise,middle+.83*v+.73*d+rise,Color("253947"))
 			face(parts,middle+w+z,middle-w+z,middle-.83*w+.73*z+rise,middle+.83*w+.73*z+rise,Color("2c4350"))
 			for j in [-1.,1.]:
-				box(parts,Vector3(.83*s,.27,1.39*j),Vector3(.24,.54,.57),rubber)
-				box(parts,Vector3(.95*s,.27,1.39*j),Vector3(.04,.32,.33),Color("89898c"))
+				if get_parent().seattle:
+					tire(parts,Vector3(.84*s,.32,1.39*j),s)
+				else:
+					box(parts,Vector3(.83*s,.27,1.39*j),Vector3(.24,.54,.57),rubber)
+					box(parts,Vector3(.95*s,.27,1.39*j),Vector3(.04,.32,.33),Color("89898c"))
+			if get_parent().seattle:
+				box(parts,Vector3(0,.47,2.21*s),Vector3(.47,.21,.035),Color("e3dfcc"))
+				box(parts,Vector3(0,.31,2.22*s),Vector3(1.8,.12,.05),rubber)
+				box(parts,Vector3(.96*s,.99,-.62),Vector3(.23,.12,.2),coat)
+				box(parts,Vector3(.91*s,.77,.43),Vector3(.06,.05,.25),Color("bebec2"))
 			box(parts,Vector3(.62*s,.66,2.21),Vector3(.45,.16,.04),Color("ad2123"))
 			box(parts,Vector3(.62*s,.66,-2.21),Vector3(.45,.16,.04),Color("ebe7cd"))
 		box(parts,middle+rise,Vector3(1.53,.095,depth*.76),coat)
@@ -52,6 +60,16 @@ func _ready() -> void:
 					var key := Vector2i(x,y)
 					if not clearance.has(key): clearance[key]=[]
 					clearance[key].append([a,b,pad])
+
+func tire(st: SurfaceTool, p: Vector3, side: float):
+	var lip := p+Vector3.RIGHT*.12*side
+	for i in 14:
+		var a := Vector3.UP.rotated(Vector3.RIGHT,i*TAU/14.)
+		var b := Vector3.UP.rotated(Vector3.RIGHT,(i+1)*TAU/14.)
+		var black := Color("171b20")
+		face(st,p+a*.32,p+b*.32,lip+b*.32,lip+a*.32,black)
+		face(st,lip+a*.32,lip+b*.32,lip+b*.19,lip+a*.19,black)
+		face(st,lip+a*.19,lip+b*.19,lip+b*.045,lip+a*.045,Color("a3a6a9") if i%2 else Color("434547"))
 
 func face(st: SurfaceTool,a: Vector3,b: Vector3,c: Vector3,d: Vector3,tone: Color):
 	st.set_color(tone)

@@ -111,6 +111,14 @@ func _ready() -> void:
 			ground.set_shader_parameter("aerial",aerial)
 			facade.set_shader_parameter("aerial",aerial)
 			ground.set_shader_parameter("cover",load("res://art/seattle_cover.png"))
+			var bay = load("res://art/elliott.jpg")
+			ground.set_shader_parameter("bay",bay)
+			facade.set_shader_parameter("bay",bay)
+			facade.set_shader_parameter("sky_photo",load("res://art/clouds.hdr"))
+			if enhanced:
+				var icons = preload("res://seattle_icons.gd").new()
+				add_child(icons)
+				icons.assemble(self)
 		else:
 			ground.shader = load("res://basin.gdshader")
 			ground.set_shader_parameter("land",load("res://art/elko_cover.png"))
@@ -370,6 +378,7 @@ func canopy(top: PackedVector3Array,center: Vector3,brand: String) -> void:
 
 func extrude(item: Dictionary,lot: bool) -> void:
 	if enhanced and not lot and item.id=="822785942": return
+	if seattle and enhanced and not lot and item.id in ["12903132","166910699"]: return
 	var footprint := PackedVector2Array()
 	var top := PackedVector3Array()
 	var roof := -INF
@@ -460,8 +469,22 @@ func extrude(item: Dictionary,lot: bool) -> void:
 		paint = Color("d2cdbc") if model=="armory" else Color("8e4028")
 		h = 11.5 if model=="armory" else 6.2
 		pitched = false
-	var glass := seattle and not lot and h>=18 and not home
+	var urban := seattle and enhanced and not lot and not model and (
+		Rect2(-1100,-325,1480,995).has_point(Vector2(center.x,center.z)) or
+		Rect2(-680,1460,530,735).has_point(Vector2(center.x,center.z)))
+	var tower: bool = item.has("tower")
+	if urban:
+		# Separate storefront podiums, masonry lofts and glazed towers.
+		# OSM component ways above podiums share their ground plan.
+		if item.id=="161587742":
+			h = 10.2
+			business = "MoPOP"
+		if home and h>=10: pitched = false
+		accent = Color(["265053","354251","694334","274356","91372a"][seed_id%5])
+		if business.begins_with("Amazon.com "): business = business.trim_prefix("Amazon.com ")
+	var glass: bool = seattle and not lot and (h>=18 and not home or urban and (h>=24 or item.id=="161587742"))
 	if glass: paint = Color(["718188","acb5b7","56626a"][seed_id%3])
+	if urban and glass: paint = Color(["497079","71808b","345766","657475","879698"][seed_id%5])
 	roof += h
 	center.y = roof
 	for p in footprint:
@@ -518,9 +541,37 @@ func extrude(item: Dictionary,lot: bool) -> void:
 			sign_normal = normal
 		var columns := maxf(1,roundf(length/(3.2 if home or historic else 4.5)))
 		var bottom := minf(roof-h-2,minf(elevation(a.x,a.z),elevation(b.x,b.z))-1)
+		if tower: bottom = roof-h+4.5
+		if urban and length>4. and not blank:
+			var stone := Color("c0bcb1") if not glass else Color("6e8288")
+			var rim := normal*.23
+			panel(a+rim,b+rim,.38,stone)
+			quad(details,a,b,b+rim,a+rim,stone)
+			if glass:
+				columns = maxf(1,roundf(length/2.25))
+				for bay in range(0,int(columns),3):
+					var anchor := a.lerp(b,bay/columns)
+					var fin := anchor+normal*.39
+					panel(anchor,fin,h,stone.darkened(.23))
+					panel(fin,fin+u*.16,h,stone.lightened(.24))
+			if not tower and length>=7 and h>5:
+				var grade := elevation(middle.x,middle.z)
+				var canopy_top := minf(roof-.6,grade+4.15)
+				var l := Vector3(a.x,canopy_top,a.z)+normal*.06
+				var r := Vector3(b.x,canopy_top,b.z)+normal*.06
+				var overhang := normal*(1.45 if glass else .72)
+				quad(details,l,r,r+overhang,l+overhang,Color("5b7378"))
+				panel(l+overhang,r+overhang,.19,accent)
+				var bays := maxi(2,roundi(length/4))
+				for k in bays:
+					var pier := l.lerp(r,float(k)/bays)
+					panel(pier,pier+u*.28,canopy_top-bottom,stone)
+					panel(pier,pier+u*(length/bays),.54,accent)
 		var fall := roof-bottom
 		structures.set_color(paint)
-		structures.set_uv2(Vector2(h,6 if glass else 3 if blank or length<1.5 else (1 if home else (5 if shop else (4 if historic else 2)))))
+		var style := 6 if glass else 3 if blank or length<1.5 else (1 if home else (5 if shop else (4 if historic else 2)))
+		if urban and length>1.5 and not blank: style = 8 if glass else 9
+		structures.set_uv2(Vector2(h,style))
 		for uv in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(1,1),Vector2(0,1),Vector2(0,0)]:
 			structures.set_uv(Vector2(uv.x*columns,h-uv.y*fall))
 			structures.add_vertex(a.lerp(b,uv.x)-up*uv.y*fall)
@@ -540,6 +591,20 @@ func extrude(item: Dictionary,lot: bool) -> void:
 			if h<10:
 				panel(a+face-up*.43,b+face-up*.43,1.29,accent)
 			panel(a+face-up*(h-.54),b+face-up*(h-.54),.55,paint.darkened(.52))
+	if urban and not tower and sign_width>=6 and h>5.5 and not blank:
+		var storefront := sign_location+sign_normal*.12
+		storefront.y = elevation(storefront.x,storefront.z)
+		if business:
+			lettering(business,storefront+Vector3.UP*3.85,sign_normal,sign_width*.83,.60,Color("fff1cf"))
+		var right := sign_normal.cross(Vector3.UP)
+		var door_top := storefront+Vector3.UP*2.94
+		panel(door_top-right*1.56,door_top+right*1.56,3.02,Color("1f292a"))
+		for side in [-1,1]:
+			var d: Vector3 = right*side
+			panel(door_top+d*.06+sign_normal*.03,door_top+d*1.46+sign_normal*.03,2.75,Color("43616a"))
+			var knob := door_top+d*.22+sign_normal*.06-Vector3.UP*1.46
+			panel(knob,knob+d*.044,.52,Color("dcdcd9"))
+		return
 	if shop and sign_width>=4 and sign_normal.dot(front)>.45:
 		shopfront(sign_location-Vector3.UP*h,sign_normal,sign_width,accent,seed_id,business)
 		return

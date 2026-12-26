@@ -1,6 +1,8 @@
 """Turn the Seattle complete-ways extract into reproducible city chunks."""
 from collections import defaultdict
 import gzip
+import json
+from pathlib import Path
 from hashlib import sha256
 import math
 import pickle
@@ -126,6 +128,23 @@ def terrain():
                 floor = 24+.045*(min(x,520)-400)+.024*(z+260)
                 h += (floor-h)*w*w*(3-2*w)
             data.extend(struct.pack('<H',round((500+h)*20)))
+    # Remove isolated DEM ridges along the steep downtown part of Fifth.
+    # Smooth the triangular grid itself so wheels and terrain agree at seams.
+    original = bytes(data)
+    stride = (x1-x0)//40+1
+    for z in range(1360,2600,40):
+        for x in range(-160,1000,40):
+            distance = abs(x-314.2-(z-1829.594)*.61)
+            weight = min(1,(200-distance)/110,(z-1360)/160,(2600-z)/160)
+            if weight<=0:
+                continue
+            index = 24+2*((z-z0)//40*stride+(x-x0)//40)
+            def sample(i,j):
+                return struct.unpack_from('<H',original,index+2*(j*stride+i))[0]
+            kernel = [1,4,6,4,1]
+            avg = sum(a*b*sample(i-2,j-2) for i,a in enumerate(kernel)
+                      for j,b in enumerate(kernel))/256
+            struct.pack_into('<H',data,index,round(sample(0,0)*(1-weight)+avg*weight))
     (OUT/'terrain.bin').write_bytes(data)
     return sha256(data).hexdigest()
 
@@ -201,6 +220,43 @@ def profiles(roads):
             r['lift'] = heights
 
 
+def street_trees(trees, buildings, roads):
+    """Infer planted verges on the reviewed streets, leaving all junctions open."""
+    occupied = Image.new('1',(2100,3000))
+    pen = ImageDraw.Draw(occupied)
+    for b in buildings:
+        x,z = b['points'][0]
+        if -1800<x<900 and -900<z<2700:
+            pts = [(x+1500,z+600) for x,z in b['points']]
+            pen.polygon(pts,1)
+            pen.line(pts+[pts[0]],1,width=5)
+    def reserve(x,z):
+        pen.ellipse((x+1491,z+591,x+1509,z+609),1)
+    for x,z in trees:
+        reserve(x,z)
+    corridors = {'Mercer Street','Westlake Avenue North','Fairview Avenue North',
+                 'Denny Way','Republican Street','5th Avenue North','Alaskan Way',
+                 'Terry Avenue North','Harrison Street','Thomas Street','John Street'}
+    for r in roads:
+        if r['name'] not in corridors or r.get('clearance'):
+            continue
+        for (x,z),(u,v) in zip(r['points'],r['points'][1:]):
+            length = math.hypot(u-x,v-z)
+            if length<28:
+                continue
+            for side in (-1,1):
+                shift = (r['width']/2+2.7)*side/length
+                for station in range(14 if side==1 else 19,int(length)-10,19):
+                    a = round(x+(u-x)*station/length-(v-z)*shift,2)
+                    b = round(z+(v-z)*station/length+(u-x)*shift,2)
+                    if not (-1110<a<340 and -295<b<545 or
+                            r['name']=='Alaskan Way' and 1450<b<2150 and a>-650):
+                        continue
+                    if not occupied.getpixel((round(a+1500),round(b+600))):
+                        trees.append([a,b])
+                        reserve(a,b)
+
+
 def bake():
     OUT.mkdir(exist_ok=True)
     signals,trees,roads,parks,buildings,lots = pickle.load(open(CACHE/'city.pickle','rb'))
@@ -212,7 +268,8 @@ def bake():
         packs[key(x*250,z*250)]['tiles'].append(tile)
     starts = [('6435402',353.217,True,1.75),('885733670',-645.339,True,3.5),
               ('173554614',1411.435,False,0),('465797046',3698.68,False,1.75),
-              ('331765682',-172.812,False,0)]
+              ('331765682',-172.812,False,0),
+              ('1168929305',-16.922,False,1.75),('1166041039',1746.696,True,1.75)]
     spawns = []
     for way,z,reverse,offset in starts:
         r = next(r for r in roads if r['id']==way)
@@ -258,11 +315,13 @@ def bake():
                    for i in (-2,0,2) for j in (-2,0,2)]
             if sum(g>r*1.12 and g>b*1.12 and 35<g<150 for r,g,b in rgb)>=7:
                 trees.append([x,z])
+    street_trees(trees, buildings, roads)
     blocked = set(blocked_trees(dict(trees=trees),roads))
     for x,z in trees:
         cell = x//250,z//250
         if cell in tiles and (x,z) not in blocked:
             tiles[cell]['trees'].append([x,z])
+    buildings.extend(json.loads(Path(__file__).with_name("seattle_parts.json").read_text()))
     heroes = {'25985380':('22','armory'),'49747361':('11','boats')}
     for kind,items in [('buildings',buildings),('parking',lots)]:
         for item in items:

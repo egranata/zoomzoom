@@ -211,6 +211,10 @@ func build(ids: Array, suffix: String, tile: Node3D) -> void:
 			species = COTTONWOOD
 			scale_y *= .84
 			width *= .71
+		if district.seattle and base.x>-1110 and base.x<340 and base.z>-295 and base.z<2150:
+			species = COTTONWOOD
+			scale_y *= .77
+			width *= .79
 		var rotation := Basis(Vector3.UP,rng.randf_range(0,TAU))
 		poses[species].append(Transform3D(rotation.scaled_local(Vector3(width,scale_y,width)),base))
 		colors[species].append(Color("e9ecff").lerp(Color("ffedb0"),rng.randf()))

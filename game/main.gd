@@ -155,8 +155,8 @@ func launch(args: PackedStringArray):
 		var seattle := args.has("--seattle")
 		var slot := args.find("--approach")
 		if slot>=0:
-			if slot+1>=args.size() or (args[slot+1] not in ["1","2","3","4"] and not (seattle and args[slot+1]=="5")):
-				fail("Select Seattle approach 1–5" if seattle else "Select Elko approach 1–4")
+			if slot+1>=args.size() or (args[slot+1] not in ["1","2","3","4"] and not (seattle and args[slot+1] in ["5","6","7"])):
+				fail("Select Seattle approach 1–7" if seattle else "Select Elko approach 1–4")
 				return
 			approach = int(args[slot+1])-1
 		district = load("res://missoula.gd").new(not seattle,seattle)
@@ -557,14 +557,25 @@ func view(delta: float) -> void:
 		camera.look_at_from_position(target+(Vector3(4.9,.34,12.8) if coffee else Vector3(4.8,.32,6.6)),target)
 		return
 	camera.fov = 58 if overhead else 65
-	var eye := pos - heading*6.9 + Vector3.UP*2.85
+	var gaze := heading
+	var pitch := 0.
+	var back := 6.9
+	if not overhead and district and district.seattle and district.enhanced and approach in [5,6]:
+		# Brief establishing angle. Blend back into the normal chase view
+		# as the car leaves the landmark start, without changing steering.
+		var weight := 1.-smoothstep(0.,35.,pos.distance_to(car.start_transform.origin))
+		gaze = heading.rotated(Vector3.UP,weight*(-.31 if approach==5 else -.76))
+		pitch = weight*(3.10 if approach==5 else 1.8)
+		back += weight*3.1
+		if approach==5: camera.fov += weight*8.
+	var eye := pos - gaze*back + Vector3.UP*2.85
 	if overhead:
 		eye = pos + Vector3.UP*23 - heading*5
 	else:
 		var query := PhysicsRayQueryParameters3D.create(pos+Vector3.UP,eye,1,[car.get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
 		if hit: eye = hit.position + hit.normal*.25
-	camera.look_at_from_position(eye,pos+heading*(4 if overhead else 3)+Vector3.UP*.36)
+	camera.look_at_from_position(eye,pos+gaze*(4 if overhead else 3)+Vector3.UP*(.36+pitch))
 
 func finish() -> void:
 	running = false

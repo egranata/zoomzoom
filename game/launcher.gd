@@ -27,7 +27,9 @@ const SEATTLE = [
 	["Lake","Lakefront","Fairview Avenue N  /  Southwest",201],
 	["Fourth","Downtown","4th Avenue  /  Northwest",202],
 	["Floating","Lake Washington","I-90 floating bridge  /  Westbound",203],
-	["Mercer","Mercer Street","Eastbound  /  I-5 north and south ramps",204]
+	["Mercer","Mercer Street","Eastbound  /  I-5 north and south ramps",204],
+	["Needle","Space Needle","5th Avenue N  /  South toward Seattle Center",205],
+	["Wheel","Seattle Great Wheel","Alaskan Way  /  South toward Pier 57",206]
 ]
 const TRACK = [["Circuit","Test circuit","Closed course  /  Main straight",-1]]
 const MINT := Color("80f1c0")
@@ -156,9 +158,10 @@ func show_area(index: int):
 	var area: Array = AREAS[index]
 	label(choices,area[1],Vector2(54,66),35,WHITE)
 	var entries: Array = area[3]
+	var pitch := 80 if entries.size()>6 else 92
 	for i in entries.size():
 		var entry: Array = entries[i]
-		var row := button(choices,entry[0],"",Vector2(56,132+92*i),Vector2(528,80))
+		var row := button(choices,entry[0],"",Vector2(56,132+pitch*i),Vector2(528,mini(80,pitch-9)))
 		label(row,"%02d"%(i+1),Vector2(22,28),16,MINT)
 		label(row,entry[1],Vector2(66,12),19,WHITE)
 		label(row,entry[2],Vector2(66,43),14,Color("adc4cc"))

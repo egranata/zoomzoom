@@ -29,7 +29,7 @@ Choose scenery on the left to see its starting points on the right. Switch scene
 | Missoula | Start at Brooks & Reserve, visit the [North Higgins Xs](reports/scenery/crossings.png), or look inside [Hunter Bay Coffee](reports/scenery/coffee.png). |
 | [US 93](reports/M3-drive.md) | Head south from Lolo toward Hamilton or take the US 93 exit at Wye toward Polson. |
 | [Elko, NV](reports/M3-elko.md) | Follow I‑80 east to [Elburz at exit 317](reports/M34.md), cross under the freeway to head west, or start downtown on East Idaho Street. |
-| [Seattle](reports/M35.md) | Take [Mercer Street to I-5](reports/mercer.md), cross Denny Way from South Lake Union, explore Fairview Avenue and downtown, or drive west on the Lake Washington floating bridge to the tunnel limit. |
+| [Seattle](reports/M35.md) | Start at the [Space Needle or Great Wheel](reports/seattle-views.md), take [Mercer Street to I-5](reports/mercer.md), cross Denny Way from South Lake Union, explore Fairview Avenue and downtown, or drive west on the Lake Washington floating bridge to the tunnel limit. |
 | Test track | Practice handling, braking and reversing on a closed course. |
 
 If the car rolls over or stays on its side, it automatically returns upright near its last stable position. The trip meter is preserved. Hold **R** to restart from the original starting point instead.

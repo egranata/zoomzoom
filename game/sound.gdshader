@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D cover : repeat_disable, filter_linear_mipmap;
+uniform sampler2D bay : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D aerial : source_color, repeat_disable, filter_linear_mipmap;
 varying vec3 world;
 
@@ -18,6 +19,9 @@ void fragment() {
 	float edge = max(abs(uv.x-.5),abs(uv.y-.5));
 	vec3 cover_color = textureLod(aerial,uv,2.35).rgb;
 	land = mix(land,cover_color*1.25+vec3(.035),.84*(1.-smoothstep(.445,.5,edge)));
+	vec2 bay_uv = (p+vec2(1500.,-200.))/3000.;
+	float blend = 1.-smoothstep(.44,.5,max(abs(bay_uv.x-.5),abs(bay_uv.y-.5)));
+	land = mix(land,textureLod(bay,bay_uv,2.35).rgb*1.25+vec3(.035),.84*blend);
 	float water = smoothstep(.37,.65,mask.b);
 	float wave = sin(p.y*3.+sin(p.x*.8+TIME)+TIME*1.4)*cos(p.x*.41+p.y*1.5-TIME);
 	vec3 lake = mix(vec3(.018,.08,.105), vec3(.13,.25,.32),pow(1.-abs(dot(NORMAL,VIEW)),3.));

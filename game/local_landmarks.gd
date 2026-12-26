@@ -35,6 +35,9 @@ func build(district: Node3D, landmark: String) -> void:
 		_toole()
 	else:
 		push_error("Unknown landmark "+landmark)
+	_flush()
+
+func _flush(distance := 680., parent: Node3D = self) -> void:
 	for kind in batches:
 		var batch: Array = batches[kind]
 		var multi := MultiMesh.new()
@@ -80,8 +83,9 @@ func build(district: Node3D, landmark: String) -> void:
 			view.material_override = finish
 		else:
 			view.material_override = mat
-		view.visibility_range_end = 680
-		add_child(view)
+		view.visibility_range_end_margin = 35
+		view.visibility_range_end = distance
+		parent.add_child(view)
 	batches.clear()
 
 func _box(x: float,y: float,z: float,w: float,h: float,d: float,color: Color,
