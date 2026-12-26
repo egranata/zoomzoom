@@ -331,6 +331,12 @@ func deck_height(p: Vector2, id: String) -> float:
 		if p.x>8930. and id in ["290255685","913036484","913036483","290255687"]:
 			var profile := lerpf(51.7,45.8,smoothstep(8965.,9070.,p.x))
 			return lerpf(ground,maxf(ground,profile),smoothstep(8930.,8965.,p.x))
+		if road.has("stack_lift"):
+			# A common offset keeps neighboring lanes and elevated decks
+			# aligned even when their centerlines have different sampling.
+			var span: Array = road.stack_lift
+			var site := Vector2(clampf(p.x,span[0],span[1]),span[2])
+			ground += 6.2*(1.-smoothstep(78.,190.,p.distance_to(site)))
 		if not road.has("lift") and not road.has("lid_lift"): return ground
 		var nearest := INF
 		var minimum: float = road.get("clearance",0.)

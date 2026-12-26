@@ -21,6 +21,7 @@ WAYS = set("""
 566433353 413192318 289155700 826002197 826002196 290255690
 289155716 310013767 290255685 310013768 913036486 913036484
 913036483 913036485 160643778
+4637363 1067912205 4744435 31884787
 4722412 4722415 30617899 966771537 4810356 621898610 160634187
 """.split())
 # Cross streets on top of the lids, including ramp overpasses.
@@ -133,7 +134,7 @@ def apply(folder=OUT):
     # Limit the working set to the covers and adjoining bands.
     for key,spec in catalog['bands'].items():
         x,z = map(int,key.split('_'))
-        if not (1<=x<=10 and -4<=z<=0 or 6<=x<=9 and 2<=z<=5
+        if not (-1<=x<=10 and -4<=z<=0 or 10<=x<=12 and 3<=z<=6 or 6<=x<=9 and 2<=z<=5
                 or 0<=x<=3 and -8<=z<=-6 or 0<=x<=3 and 2<=z<=5
                 or 9<=x<=12 and -1<=z<=2):
             continue
@@ -145,8 +146,23 @@ def apply(folder=OUT):
         for r in pack['roads']:
             if r['id'] not in WAYS:
                 r.pop('lid_lift',None)
+                r.pop('stack_lift',None)
                 roads[r['id']] = r
     profiles(roads,bores)
+    # Move all upper levels together. Exclude the lower approaches and
+    # the short open-air link between the two Roanoke bores. Extend the
+    # plateau west along Roanoke so the fade avoids the existing steep hill.
+    for west,east,z,lower in [
+        (945,1030,-2210,{'4637359','1067912206','4848619'}),
+        (12130,12130,4745,{'4744413','4744417','4744405','31884808'}),
+    ]:
+        for key,r in roads.items():
+            if key in lower:
+                continue
+            radius = 190 + r['width']/2 + 5
+            if any(overlaps(a,b,(west,z),(east,z),radius)
+                   for a,b in zip(r['points'],r['points'][1:])):
+                r['stack_lift'] = [west,east,z]
     for key,pack in packs.items():
         pack['roads'] = [roads[r['id']] for r in pack['roads'] if r['id'] not in WAYS]
         for r in bores.values():

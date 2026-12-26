@@ -48,3 +48,36 @@ Seven additional covered ways restored twelve more endpoints. Seattle catalog `4
 The Bellevue bore uses a 6.4 m pavement without shoulders, shifted 0.75 m east for rendering and collision while preserving GPS nodes. At Beacon Hill the adjacent service lane shares the freeway profile. Seattle bridge rails now leave openings at streets on the same level. See the [independent clearance checks](review-m46b.md).
 
 The exported game repeated all six drives from a fresh data directory and then with `--offline-cache` using `dist/Drive --headless --fixed-fps 60 --script "$PWD/tests/short_ramps.gd" -- --menu`. Both passes finished with zero failures, dirt samples, airborne samples or provider requests.
+
+## M4.6c · Stacked interchanges
+
+Seattle catalog `94bf52b110a4f70de31af151fc3ddac7591f2aa48ab0a9a652f01910f25fc62e` restores three one-way drives through four covered sections. Way 1067912206 remains open to the sky between the two Roanoke tunnels. At I-90/I-405, both lower ramps stay on the terrain surface. An additional 6.2 m of height for the upper roads tapers away between 78 and 190 m from the interchange core. All upper roads use the same offset at any given location to preserve the clearance between decks and avoid steps where adjacent lanes merge.
+
+The first attempt applied a separate slope along each road. That reduced the clearance at one crossing over I-5 to about a metre. Raising those crossings still left obstacles along adjacent lanes and steep grades on East Roanoke Street. Extending a common plateau west over the steep approach resolved the remaining grade regressions. The [independent comparison](review-m46c.md) measured 57,680 samples within 310 m of the two interchanges. There were no new flags. The 363 flags also present on the previous map still need investigation.
+
+### Outstanding access
+
+The [source trace](ramp-review.md) lists every remaining ramp end. Four lie at coverage boundaries and one leads to private property. Ten lead into omitted tunnels and two into building passages. For example, ramp 160640896 runs alongside the missing four-lane I-90 tunnel 160637562 on Mercer Island. Their eastern portal centers are only about 9.5 m apart. The estimated pavement widths total 17.5 m before shoulders and walls. Separate full-width tunnel meshes would overlap. The ramp needs a shared cross-section or verified narrower geometry. These connections remain unavailable in GPS.
+
+### Final regression checks
+
+The final inventory counts 935 Seattle road records outside the largest connected group. Reapplying the bake left the catalog unchanged. The coverage audit, ramp trace and four street tests passed. The exported client passed nine short ramp drives and nine fuel access legs on each run with zero failures. The earlier crossing and lane scans passed again with 9,859 and 12,176 samples respectively.
+
+```bash
+set -e
+PYTHONPATH=tools python3 -B -m m3.lids
+python3 -B tools/coverage_audit.py
+python3 -B tools/ramp_review.py --check
+python3 -B tests/streets.py
+bash tools/export.sh
+export XDG_DATA_HOME=$(mktemp -d)
+for test in review/m46b_parallel review/m46b_lanes review/m46_corridor; do
+    dist/Drive --headless --fixed-fps 60 --script "$PWD/tests/$test.gd" -- --menu
+done
+for test in short_ramps forecourts; do
+    export XDG_DATA_HOME=$(mktemp -d)
+    for mode in "" --offline-cache; do
+        dist/Drive --headless --fixed-fps 60 --script "$PWD/tests/$test.gd" -- --menu $mode
+    done
+done
+```

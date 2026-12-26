@@ -11,7 +11,10 @@ const RUNS = [
 	[Vector2(11031,915),"1165641298","30617899","966771537","30617902"],
 	[Vector2(1965,3488),"437530484","4810356","4725280"],
 	[Vector2(7357,3712),"621898611","621898610","14382132"],
-	[Vector2(7785,3956),"160643782","160634187","160634196"]
+	[Vector2(7785,3956),"160643782","160634187","160634196"],
+	[Vector2(979,-2294),"4637359","4637363","1067912206","1067912205","4848619"],
+	[Vector2(12184,4801),"4744413","4744435","4744417"],
+	[Vector2(12102,4690),"4744405","31884787","31884808"]
 ]
 
 func _initialize(): run.call_deferred()
@@ -44,15 +47,20 @@ func drive(game,ids:Array) -> String:
 	var ways := []
 	var entry := 0.
 	var exit := 0.
+	var covered := 0.
 	for id in ids:
 		var road:Dictionary = district.roads.by_id.get(id,{})
 		if not road or not road.forward or road.backward: return "missing one-way "+id
 		if ways and ways[-1].nodes[-1]!=road.nodes[0]: return "disconnected "+id
-		if id!=ids[0] and id!=ids[-1] and not road.get("covered"): return "not covered "+id
+		if id=="1067912206":
+			if road.get("covered") or road.get("bore"): return "unexpected roof between portals"
+		elif id!=ids[0] and id!=ids[-1] and not road.get("covered"): return "not covered "+id
+		var before := route.get_baked_length()
 		if id==ids[-1]: exit = route.get_baked_length()
 		for j in range(int(not ways.is_empty()),road.points.size()):
 			var p:Array = road.points[j]
 			route.add_point(Vector2(p[0],p[1]))
+		if road.get("covered"): covered += route.get_baked_length()-before
 		ways.append(road)
 		if id==ids[0]: entry = route.get_baked_length()
 	var start := entry-20.
@@ -92,7 +100,7 @@ func drive(game,ids:Array) -> String:
 		if car.surface=="air": air+=1
 		elif car.surface!="asphalt": dirt+=1
 		if s>=stop:
-			print(ids[1]," travelled ",s-start," covered ",exit-entry," peak ",peak," max lateral ",worst," max step ",step," dirt ",dirt," air ",air," requests ",district.stream.attempts)
+			print(ids[1]," travelled ",s-start," covered ",covered," peak ",peak," max lateral ",worst," max step ",step," dirt ",dirt," air ",air," requests ",district.stream.attempts)
 			if dirt or air or district.stream.attempts: return "pavement or offline failure"
 			return ""
 		var heading := -Vector2(car.basis.z.x,car.basis.z.z).normalized()
