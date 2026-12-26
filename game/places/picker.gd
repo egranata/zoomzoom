@@ -1,5 +1,6 @@
 extends Control
 
+signal edited
 signal chosen(place:Dictionary)
 const Geo = preload("res://places/geo.gd")
 static var last_request := -2000
@@ -83,6 +84,7 @@ func edit(field:LineEdit,id:String,hint:String,x:int,y:int,w:int):
 	add_child(field)
 
 func clear_result():
+	edited.emit()
 	if search:
 		search.cancel_request()
 		search.queue_free()
@@ -122,6 +124,7 @@ func favorite():
 	else: notice.text = "Could not save this place."
 
 func select_result(i:int):
+	edited.emit()
 	if i>=0 and i<matches.size():
 		chosen_place = matches[i]
 		update_star()

@@ -98,7 +98,7 @@ Predict and prepare missing surroundings while driving. Join generated roads and
 
 ### M3.10 · Navigate to a second location
 
-Implement the GPS proposal above with the same location picker. Show route, maneuver and distance, support cancellation, arrival and rerouting, and use route information for scenery prefetch. Traffic-based ETA stays in M5.
+Implement the GPS proposal above with the same location picker. Show route, maneuver and distance, support cancellation, arrival and rerouting, and use route information for scenery prefetch. Traffic-based ETA stays in M5. [Local GPS implementation and coverage](../reports/M310.md) and [independent review](../reports/review-m310.md).
 
 **M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
 

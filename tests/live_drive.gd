@@ -43,6 +43,20 @@ func run():
 		await process_frame
 		if d.failure or Time.get_ticks_msec()-start_ms>90000: return fail("Load "+d.failure)
 	var start:Vector3 = game.car.position
+	if "--gps" in args:
+		var g = game.gps
+		g.open()
+		var at := Vector2(start.x,start.z)
+		var goal := at+Vector2(1.,.70).normalized()*575.
+		var place := preload("res://places/geo.gd").unproject(d.data.origin,goal)
+		g.plan(place)
+		if g.prepare.visible: g.load_missing()
+		var limit := Time.get_ticks_msec()+50000
+		while (g.worker or g.preparing) and Time.get_ticks_msec()<limit: await process_frame
+		if not g.pending: return fail("GPS "+g.note.text)
+		print("GPS ",g.note.text," start ",at," end ",goal)
+		g.accept()
+		if not g.destination or g.remaining>700: return fail("GPS detour")
 	var peak := 0.
 	var samples := []
 	var max_step := 0.
@@ -101,6 +115,8 @@ func run():
 		if p.z>d.span+25:
 			crossed = true
 			break
+	if "--gps" in args and (game.gps.destination or not "Arrived" in game.gps.guidance.text):
+		return fail(game.gps.guidance.text)
 	d.close()
 	if "--online" not in args and (d.attempts or d.transferred): return fail("Offline request")
 	print("DRIVE ",city," position ",start," distance ",start.distance_to(last_p)," peak ",peak," pause_ms ",paused_ms," holds ",holds," max_step ",max_step," air ",air," dirt ",dirt," calls ",d.attempts," bytes ",d.transferred," max frame ms ",worst," path ",samples)

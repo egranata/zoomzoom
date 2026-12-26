@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends "res://places/ui.gd"
 
 signal selected(start:int)
 const Geo = preload("res://places/geo.gd")
@@ -152,32 +152,3 @@ func fit():
 	var viewport := get_viewport().get_visible_rect().size
 	page.scale = Vector2.ONE*minf(viewport.x/1280.,viewport.y/720.)
 	page.position = (viewport-page.size*page.scale)*.5
-
-func label(host: Control, words: String, at: Vector2, pixels: int, tint: Color) -> Label:
-	var item := Label.new()
-	item.position = at
-	item.text = words
-	item.add_theme_color_override("font_color",tint)
-	item.add_theme_font_size_override("font_size",pixels)
-	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	host.add_child(item)
-	return item
-
-func style(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(9)
-	return box
-
-func button(host: Control, id: String, words: String, at: Vector2, extent: Vector2) -> Button:
-	var b := Button.new()
-	b.name = id
-	b.position = at
-	b.size = extent
-	b.text = words
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size",16)
-	for state in ["normal","hover","pressed","hover_pressed","disabled"]:
-		b.add_theme_stylebox_override(state,style(Color("193f43" if "pressed" in state else "264954" if state=="hover" else "173441")))
-	host.add_child(b)
-	return b

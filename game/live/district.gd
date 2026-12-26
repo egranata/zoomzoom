@@ -38,6 +38,8 @@ var cache
 var stats := []
 var picture := ""
 var texture:Texture2D
+var requested := []
+var route := PackedVector2Array()
 var forced := Vector2.INF
 
 func _init(options:Dictionary):
@@ -146,6 +148,17 @@ func predicted(p:Vector2,velocity:Vector2) -> Array:
 			if dist>maxf(180.,ahead*.62) and near_end>ahead*.42 and not exits.has(key): continue
 			keys.append(key)
 			scores[key] = dist if dist<30 else dist+near_end*.7-(70 if exits.has(key) else 0)
+	# Prioritize upcoming route bends, even if they leave the velocity ray.
+	for point in route:
+		if point.distance_to(p)>ahead: break
+		var k := cell(point)
+		if tiles.has(k) or (chart and chart.installed(point)): continue
+		if not scores.has(k): keys.append(k)
+		scores[k] = minf(scores.get(k,INF),point.distance_to(p)*.5)
+	for k in requested:
+		if not tiles.has(k) and not scores.has(k):
+			keys.append(k)
+			scores[k] = INF
 	keys.sort_custom(func(a,b):return scores[a]<scores[b])
 	return keys
 

@@ -29,6 +29,7 @@ var recording_args := PackedStringArray()
 var district
 var live := false
 var travel := {}
+var gps
 var street_map
 var location: Label
 var location_help: Label
@@ -92,6 +93,7 @@ func show_menu() -> void:
 	blocked_at = Vector2.INF
 	tunnel_end = false
 	blocked_spawn = false
+	gps = null
 	street_map = null
 	camera = null
 	compact = null
@@ -413,6 +415,10 @@ func hud() -> void:
 	banner = label(layer,Vector2(0,77),Vector2(1280,60),28,"ffffff","")
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_constant_override("outline_size",7)
+	if district and not playback:
+		gps = preload("res://places/gps.gd").new()
+		add_child(gps)
+		gps.setup(self)
 	update_hints()
 
 func update_hints() -> void:
@@ -426,6 +432,15 @@ func update_hints() -> void:
 func _input(event: InputEvent) -> void:
 	if playback or not event is InputEventKey or not event.pressed or event.echo: return
 	var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
+	if gps and gps.panel.visible:
+		if code==KEY_ESCAPE:
+			gps.close()
+			get_viewport().set_input_as_handled()
+		return
+	if gps and code==KEY_G:
+		gps.open()
+		get_viewport().set_input_as_handled()
+		return
 	if code == KEY_F2 and running and generator():
 		generator().set_quality((generator().quality+1)%3)
 		return
@@ -478,7 +493,7 @@ func _notification(what: int) -> void:
 		recovery = 0
 
 func _physics_process(_delta: float) -> void:
-	if not running: return
+	if not running or (gps and gps.panel.visible): return
 	var keys := ""
 	if playback:
 		if playback.get_position() >= playback.get_length():

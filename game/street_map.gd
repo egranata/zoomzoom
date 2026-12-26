@@ -14,6 +14,7 @@ var origin: Dictionary
 var ink := Node2D.new()
 var arrow := Polygon2D.new()
 const TRAIL_LIMIT := 512
+var route := PackedVector2Array()
 var trail := PackedVector2Array()
 var trace := Node2D.new()
 var trip := Label.new()
@@ -150,6 +151,12 @@ func draw_roads() -> void:
 				var b: Vector2 = (seg[1]-anchor)*SCALE
 				var tint := Color("ae8b53") if seg[4] else Color("59738c")
 				ink.draw_line(a,b,tint,maxf(2,seg[2]*SCALE*1.7),true)
+
+	if route.size()>1:
+		var points := PackedVector2Array()
+		for p in route: points.append((p-anchor)*SCALE)
+		ink.draw_polyline(points,Color("46bfff"),5,true)
+		ink.draw_circle(points[-1],6,Color("ff837d"))
 
 var buckets := {}
 

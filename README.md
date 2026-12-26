@@ -48,6 +48,14 @@ On mapped drives, the gold line traces your recent route. The trip meter counts 
 
 The game builds nearby scenery as you drive. Roads and terrain use real geographic data. Buildings, vegetation and road details include estimates. Outside mapped areas, you can keep exploring the surrounding terrain or return with **B**. This is a simulation, unsuitable for navigation.
 
+## Navigate while driving
+
+Press **G** or click **Set GPS**. Enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
+
+To change destinations, open GPS again. **Esc** keeps the current route and **End navigation** cancels it. For missing nearby scenery, choose **Prepare nearby roads**. With online access off, this uses only the cache. GPS works locally within [coverage limits](reports/M310.md). Traffic estimates are planned for M5.
+
+![GPS preview from South Lake Union to the Space Needle](reports/scenery/gps.png)
+
 ## Keyboard controls
 
 | Key | Action |
@@ -59,6 +67,7 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 | Q / E | Toggle left or right turn signal |
 | F | Set cruise control at the current speed or cancel it |
 | C | Switch between chase and overhead cameras |
+| G | Open GPS to set, change or cancel a destination |
 | M | Toggle the local map, recent trail and trip mileage |
 | F1 | Hide or show driving reminders and map credits |
 | B | Return to a recent mapped position when beyond coverage or when a missing tile blocks travel |
@@ -67,7 +76,7 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 
 ## Vision and roadmap
 
-The [game vision](docs/vision.md) describes a road trip simulator with different vehicles, weather, traffic, fuel stops and optional damage. The **current prototype** has one compact car and prepared regions in Montana, Nevada and Washington. Automatic acquisition of new regions is still on the [milestone roadmap](docs/milestones.md).
+The [game vision](docs/vision.md) describes a road trip simulator with different vehicles, weather, traffic, fuel stops and optional damage. The **current prototype** has one compact car and prepared regions in Montana, Nevada and Washington. The game can generate nearby areas from public data. See the [milestone roadmap](docs/milestones.md) for remaining coverage and quality goals.
 
 For development, see the [architecture](docs/architecture.md), [world generation pipeline](docs/world.md), [scenery authoring guide](docs/scenery-agent.md) and [validation drives](docs/validation.md).
 

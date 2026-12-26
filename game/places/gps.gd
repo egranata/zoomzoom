@@ -1,0 +1,364 @@
+extends "res://places/ui.gd"
+
+const Geo = preload("res://places/geo.gd")
+const Router = preload("res://places/router.gd")
+var game
+var panel := ColorRect.new()
+var picker = preload("res://places/picker.gd").new()
+var preview := Control.new()
+var note:Label
+var guidance:Label
+var begin:Button
+var cancel:Button
+var launch:Button
+var prepare:Button
+var destination := {}
+var candidate := {}
+var route := {}
+var pending := {}
+var worker:Thread
+var job
+var discarded := false
+var recalculating := false
+var preparing := false
+var cursor := 0
+var last_attempt := Vector2.INF
+var remaining := 0.
+var reroutes := 0
+var next_fix := 0
+var missed := 0
+var keys := []
+
+func setup(host):
+	game = host
+	layer = 3
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	launch = button(self,"GPS","Set GPS   G",Vector2(26,303),Vector2(134,44))
+	launch.focus_mode = Control.FOCUS_NONE
+	launch.pressed.connect(open)
+	guidance = label(self,"",Vector2(455,29),19,Color.WHITE)
+	guidance.size = Vector2(478,60)
+	guidance.clip_text = true
+	guidance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guidance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	guidance.add_theme_stylebox_override("normal",style(Color("0d283ff5")))
+	guidance.hide()
+	panel.color = Color("081725fa")
+	panel.size = Vector2(1280,720)
+	add_child(panel)
+	panel.hide()
+	label(panel,"Set GPS destination",Vector2(61,60),34,Color.WHITE)
+	panel.add_child(picker)
+	picker.position = Vector2(62,145)
+	picker.setup(self,"Preview route",game.travel.get("online",false))
+	if not game.generator() and game.district.stream.pinned_only:
+		picker.online.button_pressed = false
+		picker.online.disabled = true
+	picker.chosen.connect(plan)
+	picker.edited.connect(invalidate)
+	preview.position = Vector2(668,82)
+	preview.size = Vector2(548,391)
+	preview.clip_contents = true
+	panel.add_child(preview)
+	preview.draw.connect(draw_map)
+	note = label(panel,"",Vector2(668,486),18,Color("b3dde5"))
+	note.size = Vector2(548,95)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	begin = button(panel,"Navigate","Start navigation",Vector2(668,598),Vector2(258,54))
+	begin.add_theme_stylebox_override("normal",style(Color("146959")))
+	begin.pressed.connect(accept)
+	prepare = button(panel,"Prepare","Prepare nearby roads",begin.position,begin.size)
+	prepare.pressed.connect(load_missing)
+	cancel = button(panel,"Cancel","End navigation",Vector2(62,598),Vector2(249,54))
+	cancel.pressed.connect(stop)
+	button(panel,"Close","Back to drive    Esc",Vector2(949,598),Vector2(267,54)).pressed.connect(close)
+
+func position2() -> Vector2:
+	return Vector2(game.car.position.x,game.car.position.z)
+
+func open():
+	if get_tree().paused or not game.running: return
+	get_tree().paused = true
+	game.pressed = ""
+	game.recovery = 0
+	panel.show()
+	cancel.visible = not destination.is_empty()
+	begin.hide()
+	prepare.hide()
+	pending = {}
+	candidate = {}
+	if worker: discarded = true
+	note.text = "Choose a destination to preview the drive." if not destination else "Navigating to "+destination.label
+	preview.queue_redraw()
+	picker.address.grab_focus()
+
+func invalidate():
+	if worker: discarded = true
+	preparing = false
+	if game.generator(): game.generator().requested = []
+	pending = {}
+	candidate = {}
+	begin.hide()
+	prepare.hide()
+	note.text = "Choose a destination to preview the drive."
+	preview.queue_redraw()
+
+func close():
+	if not panel.visible: return
+	if worker: discarded = true
+	picker.clear_result()
+	preparing = false
+	if game.generator(): game.generator().requested = []
+	panel.hide()
+	get_tree().paused = false
+	game.pressed = ""
+	game.previous = ""
+	game.update_hints()
+
+func clear():
+	route = {}
+	destination = {}
+	game.street_map.route = PackedVector2Array()
+	game.street_map.ink.queue_redraw()
+	if game.generator(): game.generator().route = PackedVector2Array()
+	launch.text = "Set GPS   G"
+
+func stop():
+	clear()
+	guidance.hide()
+	close()
+
+func corridor(start:Vector2,end:Vector2) -> Dictionary:
+	var stream = game.district.stream
+	var bands := {}
+	for id in stream.manifest.bands:
+		if stream.active.has(id) or (stream.pinned_only and not stream.allowed.has(id)): continue
+		# Include all of Elko. The next interchange on eastbound I-80 can
+		# be several kilometres beyond a westbound destination.
+		if stream.city:
+			var box:Rect2 = stream.boxes[id]
+			var center := box.get_center()
+			if center.distance_to(Geometry2D.get_closest_point_to_segment(center,start,end))>box.size.length()*.5+950.: continue
+		elif not stream.grid:
+			var y := float(id)*float(stream.manifest.span)
+			if y>maxf(start.y,end.y)+950. or y+stream.manifest.span<minf(start.y,end.y)-950.: continue
+		bands[id] = stream.manifest.bands[id]
+	return {"stream":stream,"bands":bands,"root":stream.source_root,"offline":stream.offline or stream.pinned_only or stream.origin_port!=0}
+
+func plan(place:Dictionary,reroute:=false):
+	if worker or preparing:
+		note.text = "Finishing the previous request. Please try again in a moment."
+		return
+	if not Geo.valid(place): return
+	begin.hide()
+	prepare.hide()
+	pending = {}
+	candidate = place
+	preview.queue_redraw()
+	var start := position2()
+	var d = game.district
+	var end := Geo.project(d.data.origin,place)
+	var gen = game.generator()
+	var frame = gen.chart if gen else null
+	keys = []
+	if start.distance_to(end)>15000:
+		if reroute: guidance.text = "Outside local GPS range · Change destination"
+		note.text = "Outside local GPS coverage (15 km). Start a new drive closer to this destination."
+		return
+	if gen and not (frame and frame.installed(start) and frame.installed(end)):
+		var count := maxi(1,ceili(start.distance_to(end)/75.))
+		for i in range(count+1):
+			var p := start.lerp(end,float(i)/count)
+			if frame and frame.installed(p): continue
+			var key:Vector2i = gen.cell(p)
+			if not gen.tiles.has(key) and key not in keys: keys.append(key)
+		if keys and not reroute:
+			if start.distance_to(end)>gen.span*1.45:
+				note.text = "Beyond nearby scenery. Drive closer before preparing this route."
+				return
+			note.text = "Prepare %d missing map tiles with the current budget. Downloads require online access."%keys.size()
+			prepare.show()
+			return
+	var groups := [d.data.roads]
+	for pack in d.stream.active.values(): groups.append(pack.roads)
+	if gen:
+		for tile in gen.tiles.values(): groups.append(tile.roads)
+	var source := {} if game.live else corridor(start,end)
+	last_attempt = start
+	discarded = false
+	recalculating = reroute
+	if reroute: guidance.text = "Recalculating…"
+	note.text = "Finding a driving route…"
+	worker = Thread.new()
+	job = Router.new()
+	if worker.start(job.plan.bind(start,end,groups,d.data.get("restrictions",[]),frame,source))!=OK:
+		worker = null
+		note.text = "Could not start the route calculation."
+
+func load_missing():
+	var gen = game.generator()
+	if not gen or not keys: return
+	gen.settings.online = picker.online.button_pressed and not Geo.offline()
+	gen.failed.clear()
+	gen.failure = ""
+	gen.requested = keys.duplicate()
+	gen.next_update = 0
+	preparing = true
+	prepare.hide()
+	note.text = "Preparing nearby roads…"
+
+func finish_plan(result:Dictionary):
+	if discarded: return
+	if result.has("error"):
+		note.text = result.error
+		if recalculating:
+			guidance.text = "Off route · No route from here\nContinue to a mapped road or change GPS"
+			if game.generator(): game.generator().route = PackedVector2Array()
+			game.street_map.route = PackedVector2Array()
+			game.street_map.ink.queue_redraw()
+		return
+	pending = result
+	if recalculating:
+		reroutes += 1
+		accept()
+		return
+	note.text = "%s\n%s drive   ·   %s from the destination"%[str(candidate.label).left(70),distance(result.length),distance(result.snap)]
+	begin.show()
+	preview.queue_redraw()
+
+func accept():
+	if not pending: return
+	destination = candidate
+	route = pending
+	route.erase("roads")
+	pending = {}
+	cursor = 0
+	missed = 0
+	remaining = route.length
+	game.street_map.visible = true
+	guidance.show()
+	launch.text = "GPS   G"
+	if panel.visible:
+		if game.generator(): game.generator().settings.online = picker.online.button_pressed and not Geo.offline()
+		Geo.remember(destination,"recent")
+		close()
+	update(position2())
+
+func distance(m:float) -> String:
+	return "%.1f mi"%(m/1609.344) if m>300 else "%d ft"%roundi(m*3.28084)
+
+func update(p:Vector2):
+	if not route: return
+	var line:PackedVector2Array = route.points
+	var nearest := INF
+	var point := p
+	var index := cursor
+	for i in range(maxi(0,cursor-1),mini(cursor+20,line.size()-1)):
+		var q := Geometry2D.get_closest_point_to_segment(p,line[i],line[i+1])
+		var gap := p.distance_to(q)
+		if gap>=nearest: continue
+		nearest = gap
+		point = q
+		index = i
+	if line.size()==1 or (p.distance_to(line[-1])<13 and index>=line.size()-3):
+		clear()
+		guidance.text = "Arrived at destination"
+		remaining = 0
+		return
+	if nearest>24:
+		missed += 1
+		if missed>=3 and not worker and p.distance_to(last_attempt)>15: plan(destination,true)
+		return
+	cursor = index
+	missed = 0
+	var path := line.slice(index)
+	path[0] = point
+	game.street_map.route = path
+	game.street_map.ink.queue_redraw()
+	if game.generator(): game.generator().route = path
+	var instruction := ""
+	var next := 0.
+	remaining = 0.
+	for i in range(index+1,line.size()):
+		remaining += line[i].distance_to(point if i==index+1 else line[i-1])
+		if instruction or i==line.size()-1 or remaining<2: continue
+		var angle := line[i-1].direction_to(line[i]).angle_to(line[i].direction_to(line[i+1]))
+		if absf(angle)<.58: continue
+		var turn := "Turn right" if angle>0 else "Turn left"
+		if absf(angle)>2.65: turn = "Make a U-turn"
+		instruction = turn+" onto "+str(route.names[i]).left(25)
+		next = remaining
+	if not instruction:
+		instruction = "Continue to destination"
+		next = remaining
+	var heading := -Vector2(game.car.basis.z.x,game.car.basis.z.z)
+	if heading.dot(line[index].direction_to(line[index+1]))<-.6:
+		instruction = "Turn around when possible"
+		next = 0
+	guidance.text = "%s   %s\n%s remaining"%[distance(next) if next>0 else "",instruction,distance(remaining)]
+
+func _process(_delta:float):
+	launch.disabled = get_tree().paused
+	if worker and not worker.is_alive():
+		var result:Dictionary = worker.wait_to_finish()
+		job = null
+		worker = null
+		finish_plan(result)
+	if preparing:
+		var gen = game.generator()
+		for key in keys:
+			if gen.failed.has(key):
+				note.text = gen.failed[key]+". Check download settings or try another destination."
+				gen.requested = []
+				preparing = false
+				prepare.show()
+				return
+			if not gen.tiles.has(key): return
+		gen.requested = []
+		preparing = false
+		plan(candidate)
+	if get_tree().paused or not route or worker or game.ticks<next_fix: return
+	next_fix = game.ticks+8
+	update(position2())
+
+func draw_map():
+	preview.draw_rect(Rect2(Vector2.ZERO,preview.size),Color("12293a"))
+	var origin := position2()
+	if not candidate:
+		var map = game.street_map
+		var center:Vector2i = map.cell(origin)
+		var seen := {}
+		for x in range(center.x-5,center.x+6):
+			for y in range(center.y-4,center.y+5):
+				for segment in map.grid.get(Vector2i(x,y),[]):
+					if seen.has(segment): continue
+					seen[segment] = true
+					var a:Vector2 = (segment[0]-origin)*.7+preview.size*.5
+					var b:Vector2 = (segment[1]-origin)*.7+preview.size*.5
+					preview.draw_line(a,b,Color("587791"),maxf(1.7,segment[2]*.86),true)
+		preview.draw_circle(preview.size*.5,8,Color("80f1c0"))
+		return
+	var goal := Geo.project(game.district.data.origin,candidate)
+	var box := Rect2(origin,Vector2.ZERO).expand(goal)
+	for p in pending.get("points",[]): box = box.expand(p)
+	box = box.grow(40.)
+	var scale_factor := minf(500./box.size.x,345./box.size.y)
+	var offset := preview.size*.5-box.get_center()*scale_factor
+	if pending:
+		var roads:PackedVector2Array = pending.roads
+		var lines := PackedVector2Array()
+		for i in range(0,roads.size(),2):
+			var a := roads[i]*scale_factor+offset
+			var b := roads[i+1]*scale_factor+offset
+			if not Rect2(Vector2.ZERO,preview.size).intersects(Rect2(a,b-a).abs().grow(1)): continue
+			lines.append(a)
+			lines.append(b)
+		if lines: preview.draw_multiline(lines,Color("456073"),1.7)
+		var points := PackedVector2Array()
+		for p in pending.points: points.append(p*scale_factor+offset)
+		if points.size()>1: preview.draw_polyline(points,Color("46bfff"),5,true)
+	preview.draw_circle(origin*scale_factor+offset,7,Color("80f1c0"))
+	preview.draw_circle(goal*scale_factor+offset,7,Color("ff837d"))
+
+func _exit_tree():
+	if worker: worker.wait_to_finish()
