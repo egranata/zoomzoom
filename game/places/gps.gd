@@ -10,7 +10,7 @@ var local_roads := PackedVector2Array()
 var queued_pin := {}
 var cursor_label:Label
 var note:Label
-var guidance:Label
+var guidance := preload("res://places/guidance.gd").new()
 var begin:Button
 var save:Button
 var cancel:Button
@@ -56,13 +56,9 @@ func setup(host):
 	launch = button(self,"GPS","Set GPS   G",Vector2(26,303),Vector2(134,44))
 	launch.focus_mode = Control.FOCUS_NONE
 	launch.pressed.connect(open)
-	guidance = label(self,"",Vector2(455,29),19,Color.WHITE)
-	guidance.size = Vector2(478,60)
-	guidance.clip_text = true
-	guidance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	guidance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	guidance.add_theme_stylebox_override("normal",style(Color("0d283ff5")))
+	guidance.position = Vector2(450,20)
 	guidance.hide()
+	add_child(guidance)
 	panel.color = Color("081725fa")
 	panel.size = Vector2(1280,720)
 	add_child(panel)
@@ -247,7 +243,7 @@ func plan(place:Dictionary,reroute:=false):
 	var frame = gen.chart if gen else null
 	planning_bounds = game.driving_bounds()
 	if not planning_bounds.has_point(end):
-		if reroute: guidance.text = "Outside GPS coverage · Change destination"
+		if reroute: guidance.status("Outside GPS coverage · Change destination")
 		note.text = "Outside this drive’s scenery coverage. Start a new drive closer to this destination."
 		return
 	if gen and not reroute and not (frame and frame.installed(start) and frame.installed(end)):
@@ -386,7 +382,7 @@ func calculate(reroute:bool):
 	last_attempt = start
 	discarded = false
 	recalculating = reroute
-	if reroute: guidance.text = "Recalculating…"
+	if reroute: guidance.status("Recalculating…")
 	note.text = "Finding a driving route…"
 	worker = Thread.new()
 	job = Router.new()
@@ -461,7 +457,7 @@ func finish_plan(result:Dictionary):
 				prepare.text = "Try wider route"
 				note.text = "No connection yet. "+note.text
 		if recalculating:
-			guidance.text = "Off route · No route from here\nContinue to a mapped road or change GPS"
+			guidance.status("Off route · No route from here\nContinue to a mapped road or change GPS")
 			if game.generator(): game.generator().route = PackedVector2Array()
 			game.street_map.route = PackedVector2Array()
 			game.street_map.ink.queue_redraw()
@@ -543,7 +539,7 @@ func update(p:Vector2):
 		index = i
 	if line.size()==1 or (p.distance_to(line[-1])<13 and index>=line.size()-3):
 		clear()
-		guidance.text = "Arrived at destination"
+		guidance.status("Arrived at destination")
 		remaining = 0
 		return
 	if nearest>24:
@@ -572,7 +568,7 @@ func update(p:Vector2):
 		if absf(angle)<.58: continue
 		var turn := "Turn right" if angle>0 else "Turn left"
 		if absf(angle)>2.65: turn = "Make a U-turn"
-		instruction = turn+" onto "+str(route.names[i]).left(25)
+		instruction = turn+" onto "+str(route.names[i]).left(70)
 		next = remaining
 	if not instruction:
 		instruction = "Continue to destination"
@@ -581,7 +577,7 @@ func update(p:Vector2):
 	if heading.dot(line[index].direction_to(line[index+1]))<-.6:
 		instruction = "Turn around when possible"
 		next = 0
-	guidance.text = "%s   %s\n%s remaining"%[distance(next) if next>0 else "",instruction,distance(remaining)]
+	guidance.navigate(instruction,distance(next) if next>0 else "",distance(remaining))
 
 func _process(_delta:float):
 	launch.disabled = get_tree().paused

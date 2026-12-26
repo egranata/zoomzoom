@@ -71,7 +71,7 @@ func parse(data:PackedByteArray) -> Dictionary:
 			if side=="straight": verb = "Continue"
 			elif side=="uturn": verb = "Make a U-turn"
 			elif side: verb += " "+side.left(15)
-			turns[line.size()-1] = (verb+" · "+title).left(36)
+			turns[line.size()-1] = verb+" · "+title
 		for index in coords.size():
 			var c = coords[index]
 			if not c is Array or c.size()!=2: return {}

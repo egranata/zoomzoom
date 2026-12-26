@@ -469,6 +469,7 @@ func hud() -> void:
 		gps = preload("res://places/gps.gd").new()
 		add_child(gps)
 		gps.setup(self)
+		gps.guidance.visibility_changed.connect(func(): banner.position.y = 106 if gps.guidance.visible else 77)
 	update_hints()
 
 func update_hints() -> void:
