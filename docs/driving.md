@@ -14,6 +14,7 @@ Default to traffic on, damage on and unlimited gas on. Provide independent switc
 | F | Toggle cruise at the current forward speed. Brake or handbrake cancels. The top-right speedometer shows the target. |
 | C / mouse | Cycle chase and high overhead views / look around, recenter on release |
 | Q / E, L | Indicators with auto-cancel, cycle automatic and manual lights |
+| F1 | Toggle reminders and driving-view credits. Keep instruments and current road visible. Show credits on pause. |
 | M | Toggle the local map |
 | Esc | Pause while driving, return to the menu while paused, exit from the menu |
 | Any arrow while paused | Resume and apply that driving input |

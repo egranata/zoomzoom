@@ -30,6 +30,10 @@ var district
 var street_map
 var location: Label
 var location_help: Label
+var location_panel: ColorRect
+var hints: Label
+var credit: Label
+var show_hints := true
 var last_lookup := Vector2(INF,INF)
 var approach := 0
 var preview := false
@@ -216,17 +220,17 @@ func hud() -> void:
 	cluster.position = Vector2(956,26)
 	layer.add_child(cluster)
 	if district:
-		var bg := ColorRect.new()
-		bg.name = "LocationPanel"
-		bg.position = Vector2(26,26)
-		bg.size = Vector2(407,67)
-		bg.color = Color("0d192cee")
-		layer.add_child(bg)
+		location_panel = ColorRect.new()
+		location_panel.name = "LocationPanel"
+		location_panel.position = Vector2(26,26)
+		location_panel.size = Vector2(407,67)
+		location_panel.color = Color("0d192cee")
+		layer.add_child(location_panel)
 		location = label(layer,Vector2(42,32),Vector2(387,26),17,"ffffff","")
 		location.clip_text = true
 		location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		location_help = label(layer,Vector2(42,59),Vector2(387,26),14,"93e2eb","")
-		var credit := label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
+		credit = label(layer,Vector2(336,632),Vector2(914,26),13,"ffffff","© OpenStreetMap contributors  ·  openstreetmap.org/copyright  ·  USGS 3DEP  ·  USDA NAIP")
 		credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		credit.add_theme_constant_override("outline_size",4)
 		street_map = preload("res://street_map.gd").new()
@@ -249,16 +253,30 @@ func hud() -> void:
 	speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(layer,Vector2(152,613),Vector2(60,30),17,"93e2eb","MPH")
 	status = label(layer,Vector2(51,652),Vector2(252,26),15,"d9e8fc","")
-	var hints := label(layer,Vector2(335,655),Vector2(915,35),16,"ffffff","Arrows / WASD  Drive     Space  Handbrake     Q E  Signals     F  Cruise     C  View     Hold R  Reset     Esc  Pause")
+	hints = label(layer,Vector2(335,655),Vector2(915,35),16,"ffffff","Arrows / WASD  Drive    Space  Handbrake    Q E  Signals    F  Cruise    C  View    Hold R  Reset    Esc  Pause    F1  Hints")
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hints.add_theme_constant_override("outline_size",5)
 	banner = label(layer,Vector2(0,77),Vector2(1280,60),28,"ffffff","")
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_constant_override("outline_size",7)
+	update_hints()
+
+func update_hints() -> void:
+	hints.visible = show_hints
+	if not district: return
+	credit.visible = show_hints or get_tree().paused
+	location_help.visible = show_hints
+	location_panel.size.y = 67 if show_hints else 40
+	street_map.position.y = 103 if show_hints else 76
 
 func _input(event: InputEvent) -> void:
 	if playback or not event is InputEventKey or not event.pressed or event.echo: return
 	var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
+	if code == KEY_F1 and running:
+		show_hints = not show_hints
+		update_hints()
+		get_viewport().set_input_as_handled()
+		return
 	if code == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		if menu:
@@ -267,6 +285,7 @@ func _input(event: InputEvent) -> void:
 			show_menu()
 		elif running:
 			get_tree().paused = true
+			update_hints()
 			recovery = 0
 			pressed = "P"
 		return
@@ -274,6 +293,7 @@ func _input(event: InputEvent) -> void:
 	if get_tree().paused:
 		if not ARROWS.values().has(code): return
 		get_tree().paused = false
+		update_hints()
 		pressed = "P"
 	for k in KEYS:
 		if code == KEYS[k] or code == ARROWS.get(k,-1): pressed += k
@@ -281,6 +301,7 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and running and not playback:
 		get_tree().paused = true
+		update_hints()
 		pressed = "P"
 		recovery = 0
 
