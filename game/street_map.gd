@@ -129,7 +129,7 @@ func _process(_delta: float) -> void:
 
 func update_view() -> void:
 	if not visible or not is_node_ready(): return
-	var p := Vector2(car.position.x,car.position.z)
+	var p := Vector2(car.map_position.x,car.map_position.z)
 	if p.distance_squared_to(anchor)>48*48:
 		anchor = p
 		ink.queue_redraw()

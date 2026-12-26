@@ -65,10 +65,21 @@ static func remember(p:Dictionary,key:String) -> bool:
 	return save(state)
 
 static func project(origin:Dictionary,p:Dictionary) -> Vector2:
-	return Vector2((p.lon-origin.lon)*origin.east_per_degree,(origin.lat-p.lat)*origin.north_per_degree)
+	var z:float = (origin.lat-p.lat)*origin.north_per_degree
+	if origin.get("mercator",false):
+		z = rad_to_deg(asinh(tan(deg_to_rad(origin.lat)))-asinh(tan(deg_to_rad(p.lat))))*origin.east_per_degree
+	return Vector2((p.lon-origin.lon)*origin.east_per_degree,z)
 
 static func unproject(origin:Dictionary,p:Vector2) -> Dictionary:
-	return {"lat":origin.lat-p.y/origin.north_per_degree,"lon":origin.lon+p.x/origin.east_per_degree,"label":"Current location"}
+	var lat:float = origin.lat-p.y/origin.north_per_degree
+	if origin.get("mercator",false):
+		lat = rad_to_deg(atan(sinh(asinh(tan(deg_to_rad(origin.lat)))-deg_to_rad(p.y/origin.east_per_degree))))
+	return {"lat":lat,"lon":origin.lon+p.x/origin.east_per_degree,"label":"Current location"}
+
+static func bounds(origin:Dictionary) -> Rect2:
+	var nw := project(origin,{"lat":84.,"lon":-180.})
+	var se := project(origin,{"lat":-84.,"lon":180.})
+	return Rect2(nw,se-nw).grow(-12.)
 
 static func region(id:int) -> Dictionary:
 	if not regions.has(id):

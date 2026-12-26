@@ -102,6 +102,8 @@ Implement the GPS proposal above with the same location picker. Show route, mane
 
 [Whole-drive GPS preparation](../reports/drive-cache.md) extends M3.10 to cache missing scenery along the route before departure. Verify the full route after routing, protect active downloads and stream the scenery from disk during the drive. [Independent review](../reports/review-drive-cache.md).
 
+[Long drives](../reports/long-drives.md) remove the 50 km extension limit from generated drives, rebase the physics origin while moving and follow a road corridor through uncached terrain. [Independent review](../reports/review-long.md) includes the Elko to Jackpot route.
+
 **M3 exit** requires all three sets in a playable export, both Montana extensions, the Elko highway run and the Seattle boundary drives in the [validation matrix](validation.md). Show repeatable offline generation, zero network use on prepared drives, stable memory over repeated passes, safe handling of missing data and measured network, generation and storage costs. The hypothetical interstate drive is a scale test. Mark full-route support only after actually driving it.
 
 ## M4 · Expand coverage and trip management

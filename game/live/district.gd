@@ -51,7 +51,7 @@ func _init(options:Dictionary):
 	home = Vector2i(floori(tx),floori(ty))
 	span = 40075016.68557849/N*cos(angle)
 	wanted = Vector2(tx-home.x,ty-home.y)*span
-	data.origin = {"lon":home.x*360./N-180.,"lat":rad_to_deg(atan(sinh(PI*(1-2*home.y/N)))),"north_per_degree":111319.49,"east_per_degree":111319.49*cos(angle)}
+	data.origin = {"mercator":true,"lon":home.x*360./N-180.,"lat":rad_to_deg(atan(sinh(PI*(1-2*home.y/N)))),"north_per_degree":111319.49,"east_per_degree":111319.49*cos(angle)}
 	settings.span = span
 	settings.version = ""
 	quality = options.quality
@@ -168,6 +168,10 @@ func account_job():
 	attempts += job.attempts
 	transferred += job.used
 
+func driver_point() -> Vector2:
+	var p:Vector3 = driver.position-global_position
+	return Vector2(p.x,p.z)
+
 func _process(_delta:float):
 	if thread and not thread.is_alive():
 		var result:Dictionary = thread.wait_to_finish()
@@ -184,6 +188,9 @@ func _process(_delta:float):
 		return
 	if preparing_drive: return
 	if not driver or Time.get_ticks_msec()<next_update: return
+	# A pending recovery can still expose the old pose for a frame. Do not
+	# evict the tile just prepared for its destination.
+	if "reset_pending" in driver and driver.reset_pending: return
 	next_update = Time.get_ticks_msec()+150
 	if quality==0 and Time.get_ticks_msec()>next_quality:
 		next_quality = Time.get_ticks_msec()+2000
@@ -191,12 +198,12 @@ func _process(_delta:float):
 		if fps>0:
 			auto_range = clampf(auto_range+(70. if fps>=55 else (-100. if fps<42 else 0.)),240.,850.)
 			set_quality(0)
-	var p := Vector2(driver.position.x,driver.position.z) if ready_to_drive else wanted
+	var p := driver_point() if ready_to_drive else wanted
 	if forced.is_finite():
 		if available(forced): forced = Vector2.INF
 		else: p = forced
 	var v := Vector2(driver.linear_velocity.x,driver.linear_velocity.z)
-	if ready_to_drive and driver.position==Vector3.ZERO and (not chart or external_start): return
+	if ready_to_drive and driver_point()==Vector2.ZERO and (not chart or external_start): return
 	if not ready_to_drive and tiles.has(home): return
 	if tiles.has(cell(p)):
 		var year := int(tiles[cell(p)].year)
@@ -208,7 +215,7 @@ func _process(_delta:float):
 			cancels += 1
 		return
 	for key in tiles.keys():
-		if p.distance_to(base(key)+Vector2.ONE*span*.5)>span*2.2 and cell(Vector2(driver.position.x,driver.position.z))!=key:
+		if p.distance_to(base(key)+Vector2.ONE*span*.5)>span*2.2 and cell(driver_point())!=key:
 			retire(key)
 	failure = ""
 	for key in keys:
@@ -234,7 +241,7 @@ func retire(key:Vector2i):
 func mount(key:Vector2i,tile:Dictionary):
 	var begin := Time.get_ticks_usec()
 	if cost+tile.cost>settings.memory and driver:
-		var car_at := Vector2(driver.position.x,driver.position.z)
+		var car_at := driver_point()
 		var old := tiles.keys()
 		old.sort_custom(func(a,b):return car_at.distance_to(base(a)+Vector2.ONE*span*.5)>car_at.distance_to(base(b)+Vector2.ONE*span*.5))
 		for other in old:
@@ -245,6 +252,7 @@ func mount(key:Vector2i,tile:Dictionary):
 		failure = "Increase scenery memory"
 		failed[key] = failure
 		return
+	if tile.has("arrays"): preload("res://live/mesh.gd").publish(tile)
 	var root := Node3D.new()
 	root.position = Vector3(base(key).x,0,base(key).y)
 	for layer in tile.meshes:

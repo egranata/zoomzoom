@@ -14,6 +14,8 @@ The corresponding machine-readable databases are freely available in [the source
 - OSM-derived data in other geographic fixtures, the graded height fields, overview maps and land-cover layers also carry OpenStreetMap attribution. Keep the ODbL notice and access to the corresponding databases with redistributions. When distributing modified databases, provide the matching machine-readable data under ODbL.
 
 ## Optional runtime scenery
+- Long road routes use [OSRM](https://project-osrm.org/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The public [demo service](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server) is intended for reasonable noncommercial use. Operators can set `ZOOMZOOM_OSRM` to their own HTTPS routing server.
+- The local place index includes [Jackpot, Nevada](https://edits.nationalmap.gov/apps/gaz-domestic/public/gaz-record/858035) from the USGS Geographic Names Information System.
 
 - Vector features from [OpenFreeMap](https://openfreemap.org/) using [OpenMapTiles](https://openmaptiles.org/) and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under ODbL. The client extracts roads, building footprints, land use and land cover, projects the geometry and infers materials and widths. Source URLs, revision and response hashes accompany the generated database in each local tile. The public input reader is [source.py](game/live/source.py).
 - Elevation from [Mapzen terrain tiles](https://registry.opendata.aws/terrain-tiles/). See the [per-source credits and terms](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), including USGS 3DEP, NASA SRTM and other sources depending on coverage.

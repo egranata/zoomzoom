@@ -228,17 +228,25 @@ func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 		if (counts.walls+counts.detail+counts.paint+counts.asphalt)*450>memory: return {"error":"Increase scenery memory"}
 		if not chart or not chart.installed(base+point(row[0][0])): building(row)
 	if triangles>=limit: return {"error":"Increase scenery memory"}
-	var result := {}
-	var cost := 0
-	var shapes := {}
+	var tile := {"arrays":{},"shapes":{},"meshes":{},"roads":roads,"cost":0,"counts":counts}
 	for key in layers:
 		if counts[key]==0: continue
 		var s:SurfaceTool = layers[key]
 		s.generate_normals()
-		result[key] = s.commit()
-		cost += counts[key]*300
+		tile.arrays[key] = s.commit_to_arrays()
+		tile.cost += counts[key]*300
+	if OS.get_thread_caller_id()==OS.get_main_thread_id(): publish(tile)
+	return tile
+
+# Never wait for a rendering-server readback on the worker. The scene
+# may be joining that worker while quitting or returning to the menu.
+static func publish(tile:Dictionary):
+	for key in tile.arrays:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,tile.arrays[key])
+		tile.meshes[key] = mesh
 		if key in ["ground","asphalt","walls"]:
-			var shape:ConcavePolygonShape3D = result[key].create_trimesh_shape()
+			var shape := mesh.create_trimesh_shape()
 			shape.backface_collision = true
-			shapes[key] = shape
-	return {"shapes":shapes,"meshes":result,"roads":roads,"cost":cost,"counts":counts}
+			tile.shapes[key] = shape
+	tile.erase("arrays")

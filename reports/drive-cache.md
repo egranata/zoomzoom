@@ -1,6 +1,6 @@
 # GPS whole-drive scenery preparation
 
-The GPS preview now uses the same geographic bounds as the car. The previous 15 km destination check and 1.45-tile download radius have been removed. A purely generated world still extends roughly 50 km in each direction from its initial tile. Installed regions use their terrain bounds plus the existing 50 km extension. There is no intercontinental routing or coordinate rebasing.
+The GPS preview now uses the same geographic bounds as the car. The previous 15 km destination check and 1.45-tile download radius have been removed. The [long-drive update](long-drives.md) subsequently removed the 50 km extension limit and added coordinate rebasing and optional online road routing.
 
 ## What the driver sees
 

@@ -262,7 +262,7 @@ func launch(args: PackedStringArray):
 	hud()
 	running = true
 	view(1.0)
-	if district: guard_scenery(Vector2(car.position.x,car.position.z),true)
+	if district: guard_scenery(Vector2(car.map_position.x,car.map_position.z),true)
 
 # Stay in the current session on a cache miss. The paused world retains its
 # velocity and camera until collision and terrain can be loaded together.
@@ -299,10 +299,26 @@ func local_stop(target: Transform3D) -> bool:
 	last_lookup = Vector2.INF
 	return true
 
+func driving_bounds() -> Rect2:
+	if generator():
+		return preload("res://places/geo.gd").bounds(district.data.origin)
+	return Rect2(district.terrain_grid.bounds).grow(-40)
+
+func rebase():
+	if not generator() or car.reset_pending: return
+	var local := Vector2(car.position.x,car.position.z)
+	if maxf(absf(local.x),absf(local.y))<16384.: return
+	var shift := Vector3(snappedf(local.x,8192.),0,snappedf(local.y,8192.))
+	car.map_origin += shift
+	district.position = -car.map_origin
+	car.position -= shift
+	camera.position -= shift
+	car.reset_physics_interpolation()
+	district.reset_physics_interpolation()
+
 func check_terrain(at: Vector2, back: bool) -> void:
 	if car.reset_pending: return
-	var bounds := Rect2(district.terrain_grid.bounds).grow(-40)
-	if generator() and not live: bounds = bounds.grow(50000.)
+	var bounds := driving_bounds()
 	if not bounds.has_point(at):
 		# Only the actual end of the collision raster requires a turnaround.
 		var inner := bounds.grow(-18)
@@ -330,8 +346,8 @@ func check_terrain(at: Vector2, back: bool) -> void:
 				update_hints()
 				return
 	if car.surface=="air" or car.basis.y.y<.85: return
-	if not has_stop or mapped_stop.origin.distance_to(car.position)>12:
-		mapped_stop = car.transform
+	if not has_stop or mapped_stop.origin.distance_to(car.map_position)>12:
+		mapped_stop = car.transform.translated(car.map_origin)
 		mapped_stop.origin.y += .08
 		has_stop = true
 		if car.surface=="asphalt":
@@ -469,7 +485,7 @@ func _input(event: InputEvent) -> void:
 		if code==KEY_B and blocked_at.is_finite() and has_stop and not blocked_spawn:
 			# A missing strip can truncate pavement before its first owned cell.
 			var target := mapped_stop
-			if has_pavement and paved_stop.origin.distance_to(car.position)<250:
+			if has_pavement and paved_stop.origin.distance_to(car.map_position)<250:
 				target = paved_stop
 			if local_stop(target):
 				blocked_at = Vector2.INF
@@ -523,7 +539,8 @@ func _physics_process(_delta: float) -> void:
 				turn_signal = 0
 				recovery = 0
 	if district and not get_tree().paused:
-		var at := Vector2(car.position.x,car.position.z)
+		rebase()
+		var at := Vector2(car.map_position.x,car.map_position.z)
 		if not car.reset_pending: street_map.record_point(at)
 		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
@@ -547,7 +564,7 @@ func _physics_process(_delta: float) -> void:
 		if district:
 			if "M" in keys and not "M" in previous:
 				street_map.visible = not street_map.visible
-			var p := Vector2(car.position.x,car.position.z)
+			var p := Vector2(car.map_position.x,car.map_position.z)
 			if ticks%8 == 0 or last_lookup.distance_squared_to(p)>100:
 				location.text = street_map.road_label(p,-Vector2(car.basis.z.x,car.basis.z.z).normalized())
 				location_help.text = "Mapped roads end nearby" if street_map.near_edge(p) else "M   Map"
@@ -591,7 +608,7 @@ func _physics_process(_delta: float) -> void:
 	if tunnel_end: banner.text = "TUNNEL NOT AVAILABLE     /     Esc for main menu"
 	if blocked_at.is_finite(): banner.text = blocked_message()
 	if record:
-		var p: Vector3 = car.position
+		var p: Vector3 = car.map_position
 		record.store_csv_line([str(ticks),keys,str(p.x),str(p.y),str(p.z),str(mph),str(car.gear),car.surface,"overhead" if overhead else "chase",str(get_tree().paused),JSON.stringify(car.wheel_data),str(cluster.parking),str(cluster.target),str(turn_signal),str(flash)])
 		if ticks%60==0: record.flush()
 
@@ -621,7 +638,7 @@ func view(delta: float) -> void:
 	if preview:
 		var coffee := approach==11
 		var spot := Vector2(2816.6,-4618.8) if coffee else Vector2(3613.401,-4271.828)
-		var target := Vector3(spot.x,district.elevation(spot.x,spot.y)+(2.65 if coffee else 1.65),spot.y)
+		var target:Vector3 = Vector3(spot.x,district.elevation(spot.x,spot.y)+(2.65 if coffee else 1.65),spot.y)-car.map_origin
 		camera.fov = 43 if coffee else 39
 		camera.look_at_from_position(target+(Vector3(4.9,.34,12.8) if coffee else Vector3(4.8,.32,6.6)),target)
 		return
@@ -632,7 +649,7 @@ func view(delta: float) -> void:
 	if not overhead and district and district.seattle and district.enhanced and approach in [5,6]:
 		# Brief establishing angle. Blend back into the normal chase view
 		# as the car leaves the landmark start, without changing steering.
-		var weight := 1.-smoothstep(0.,35.,pos.distance_to(car.start_transform.origin))
+		var weight := 1.-smoothstep(0.,35.,car.map_position.distance_to(car.start_transform.origin))
 		gaze = heading.rotated(Vector3.UP,weight*(-.31 if approach==5 else -.76))
 		pitch = weight*(3.10 if approach==5 else 1.8)
 		back += weight*3.1
@@ -654,5 +671,5 @@ func finish() -> void:
 		if get_viewport().get_texture().get_image().save_png(capture)!=OK:
 			fail("Capture failed")
 			return
-	print("Replay ticks=",ticks," position=",car.position," fps=",Engine.get_frames_per_second())
+	print("Replay ticks=",ticks," position=",car.map_position," fps=",Engine.get_frames_per_second())
 	get_tree().quit()

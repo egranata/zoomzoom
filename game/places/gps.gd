@@ -36,6 +36,14 @@ var completed := 0
 var wider := false
 var checked_route := {}
 var planning_bounds:Rect2
+const Highway = preload("res://places/highway.gd")
+var highway
+var request:HTTPRequest
+var find_route:Button
+var vectors := CheckBox.new()
+var trip_credit:Label
+var max_response := 0
+var trip_path := {}
 
 func setup(host):
 	game = host
@@ -77,12 +85,23 @@ func setup(host):
 	begin.pressed.connect(accept)
 	prepare = button(panel,"Prepare","Prepare full drive",begin.position,begin.size)
 	prepare.pressed.connect(load_missing)
+	find_route = button(panel,"RoadRoute","Find road route",begin.position,begin.size)
+	find_route.pressed.connect(lookup)
+	vectors.text = "Use vector scenery for this trip to reduce downloads"
+	vectors.position = Vector2(61,551)
+	panel.add_child(vectors)
+	vectors.toggled.connect(func(_v): refresh_offer())
+	trip_credit = label(panel,"Routing by OSRM · © OpenStreetMap contributors",Vector2(668,662),14,Color("b3dde5"))
+	find_route.hide()
+	vectors.hide()
+	vectors.disabled = false
+	trip_credit.hide()
 	cancel = button(panel,"Cancel","End navigation",Vector2(62,598),Vector2(249,54))
 	cancel.pressed.connect(stop)
 	button(panel,"Close","Back to drive    Esc",Vector2(949,598),Vector2(267,54)).pressed.connect(close)
 
 func position2() -> Vector2:
-	return Vector2(game.car.position.x,game.car.position.z)
+	return Vector2(game.car.map_position.x,game.car.map_position.z)
 
 func open():
 	if get_tree().paused or not game.running: return
@@ -101,6 +120,17 @@ func open():
 	picker.address.grab_focus()
 
 func abandon():
+	if request:
+		account_lookup(request.get_downloaded_bytes())
+		request.cancel_request()
+		request.queue_free()
+		request = null
+	highway = null
+	find_route.hide()
+	vectors.hide()
+	vectors.disabled = false
+	trip_credit.hide()
+	trip_path = {}
 	preparing = false
 	if download:
 		draft.current.cancel()
@@ -163,10 +193,11 @@ func corridor(start:Vector2,end:Vector2) -> Dictionary:
 	return {"stream":stream,"bands":bands,"root":stream.source_root,"offline":stream.offline or stream.pinned_only or stream.origin_port!=0}
 
 func plan(place:Dictionary,reroute:=false):
-	if worker or preparing or download:
+	if worker or preparing or download or request:
 		note.text = "Finishing the previous request. Please try again in a moment."
 		return
 	if not Geo.valid(place): return
+	recalculating = reroute
 	if not reroute: abandon()
 	begin.hide()
 	prepare.hide()
@@ -177,22 +208,117 @@ func plan(place:Dictionary,reroute:=false):
 	var end := Geo.project(game.district.data.origin,place)
 	var gen = game.generator()
 	var frame = gen.chart if gen else null
-	planning_bounds = Rect2(game.district.terrain_grid.bounds).grow(-40.)
-	if frame: planning_bounds = planning_bounds.grow(50000.)
+	planning_bounds = game.driving_bounds()
 	if not planning_bounds.has_point(end):
 		if reroute: guidance.text = "Outside GPS coverage · Change destination"
 		note.text = "Outside this drive’s scenery coverage. Start a new drive closer to this destination."
 		return
 	if gen and not reroute and not (frame and frame.installed(start) and frame.installed(end)):
+		if start.distance_to(end)>20000.:
+			highway = Highway.new(game.district.data.origin,start,place)
+			var cached:Dictionary = highway.cached(gen.cache)
+			if cached:
+				show_trip(cached)
+				return
+			var key:Vector2i = gen.cell(end)
+			var index := "user://m3/world4_%d_%d_%d.json"%[key.x,key.y,int(gen.settings.photo)]
+			if (Geo.offline() or not picker.online.button_pressed) and FileAccess.file_exists(index):
+				highway = null
+				if not offer(DriveCache.corridor(gen,PackedVector2Array([start,end]))): calculate(false)
+				return
+			if picker.online.button_pressed and not Geo.offline():
+				note.text = "Outside local road coverage. Find road route sends both coordinates to the OSRM routing service. Scenery downloads are confirmed separately."
+				find_route.show()
+			else: note.text = "Outside cached road coverage. Enable online lookup and preview again to find a road route."
+			return
 		if offer(DriveCache.corridor(gen,PackedVector2Array([start,end]))): return
 	calculate(reroute)
+
+func lookup():
+	if not highway or request or Geo.offline() or not picker.online.button_pressed: return
+	var gen = game.generator()
+	if gen.thread:
+		note.text = "Waiting for the current scenery download. Try again in a moment."
+		return
+	if Time.get_ticks_msec()-Highway.last_request<1100:
+		note.text = "Wait a moment before requesting another route."
+		return
+	max_response = mini(Highway.LIMIT,gen.settings.transfer)
+	if max_response<1:
+		note.text = "Transfer limit reached. Increase the trip allowance in Settings."
+		return
+	Highway.last_request = Time.get_ticks_msec()
+	request = HTTPRequest.new()
+	add_child(request)
+	request.use_threads = true
+	request.max_redirects = 0
+	request.body_size_limit = max_response
+	request.request_completed.connect(received.bind(request))
+	note.text = "Finding a road route…"
+	find_route.hide()
+	if not highway.url.begins_with("https://") or request.request(highway.url,["User-Agent: ZoomZoom/3.10 (+https://github.com/egranata/zoomzoom)"])!=OK:
+		received(-1,0,[],PackedByteArray(),request)
+		return
+	gen.attempts += 1
+	gen.preparing_drive = true
+	var active := request
+	var deadline := Time.get_ticks_msec()+25000
+	while request==active and Time.get_ticks_msec()<deadline: await get_tree().process_frame
+	if request==active:
+		received(-1,0,[],PackedByteArray(),active)
+
+func account_lookup(used:int):
+	var gen = game.generator()
+	gen.preparing_drive = false
+	gen.transferred += used
+	gen.settings.transfer = maxi(0,gen.settings.transfer-used)
+
+func received(status:int,code:int,_headers,body:PackedByteArray,active:HTTPRequest):
+	if request!=active: return
+	var used := maxi(body.size(),active.get_downloaded_bytes())
+	account_lookup(max_response if status==HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED else used)
+	if status<0: active.cancel_request()
+	request.queue_free()
+	request = null
+	var gen = game.generator()
+	var result:Dictionary = highway.parse(body) if status==HTTPRequest.RESULT_SUCCESS and code==200 else {}
+	if not result:
+		note.text = "No usable road route returned. Check connectivity and try another road near your destination."
+		find_route.show()
+		return
+	if not highway.save(gen.cache,body):
+		note.text = "Cannot cache this route. Check the disk limit in Settings."
+		find_route.show()
+		return
+	show_trip(result)
+
+func show_trip(result:Dictionary):
+	trip_path = result
+	trip_credit.show()
+	vectors.set_pressed_no_signal(true)
+	vectors.visible = game.generator().settings.photo
+	refresh_offer()
+
+func refresh_offer():
+	if not trip_path or preparing: return
+	var gen = game.generator()
+	draft.release()
+	if not Highway.Store.reserve(draft.get_instance_id(),highway.spec,gen.cache,highway.link):
+		note.text = "Route evicted. Preview again."
+		return
+	draft.photo = gen.settings.photo and not vectors.button_pressed
+	checked_route = trip_path
+	preview.queue_redraw()
+	if offer(DriveCache.corridor(gen,trip_path.points)):
+		note.text = distance(trip_path.length)+" via OSRM · "+note.text
+	else: finish_plan(trip_path)
 
 func offer(cells:Array) -> bool:
 	var gen = game.generator()
 	keys = []
 	for key in cells:
 		if draft.protected.has(key): continue
-		if gen.tiles.has(key) and draft.retain(gen,key,gen.tiles[key].get("object",{})):
+		if (draft.photo==null or draft.photo==gen.settings.photo) and gen.tiles.has(key) and draft.retain(gen,key,gen.tiles[key].get("object",{})):
 			draft.roads[key] = gen.tiles[key].roads
 			continue
 		keys.append(key)
@@ -231,6 +357,7 @@ func calculate(reroute:bool):
 func load_missing():
 	var gen = game.generator()
 	if not gen or not keys or download or preparing: return
+	vectors.disabled = true
 	gen.preparing_drive = true
 	completed = 0
 	preparing = true
@@ -333,6 +460,9 @@ func accept():
 	if panel.visible:
 		drive.release()
 		drive = draft
+		if drive.photo!=null:
+			game.generator().settings.photo = drive.photo
+			game.generator().failed.clear()
 		draft = DriveCache.new()
 		if game.generator(): game.generator().settings.online = picker.online.button_pressed and not Geo.offline()
 		Geo.remember(destination,"recent")
@@ -377,6 +507,11 @@ func update(p:Vector2):
 	for i in range(index+1,line.size()):
 		remaining += line[i].distance_to(point if i==index+1 else line[i-1])
 		if instruction or i==line.size()-1 or remaining<2: continue
+		if route.has("turns"):
+			if route.turns.has(i):
+				instruction = route.turns[i]
+				next = remaining
+			continue
 		var angle := line[i-1].direction_to(line[i]).angle_to(line[i].direction_to(line[i+1]))
 		if absf(angle)<.58: continue
 		var turn := "Turn right" if angle>0 else "Turn left"
@@ -423,12 +558,13 @@ func draw_map():
 		return
 	var goal := Geo.project(game.district.data.origin,candidate)
 	var box := Rect2(origin,Vector2.ZERO).expand(goal)
-	for p in pending.get("points",[]): box = box.expand(p)
+	var shown := pending if pending else trip_path
+	for p in shown.get("points",[]): box = box.expand(p)
 	box = box.grow(40.)
 	var scale_factor := minf(500./box.size.x,345./box.size.y)
 	var offset := preview.size*.5-box.get_center()*scale_factor
-	if pending:
-		var roads:PackedVector2Array = pending.roads
+	if shown:
+		var roads:PackedVector2Array = shown.roads
 		var lines := PackedVector2Array()
 		for i in range(0,roads.size(),2):
 			var a := roads[i]*scale_factor+offset
@@ -438,7 +574,7 @@ func draw_map():
 			lines.append(b)
 		if lines: preview.draw_multiline(lines,Color("456073"),1.7)
 		var points := PackedVector2Array()
-		for p in pending.points: points.append(p*scale_factor+offset)
+		for p in shown.points: points.append(p*scale_factor+offset)
 		if points.size()>1: preview.draw_polyline(points,Color("46bfff"),5,true)
 	preview.draw_circle(origin*scale_factor+offset,7,Color("80f1c0"))
 	preview.draw_circle(goal*scale_factor+offset,7,Color("ff837d"))

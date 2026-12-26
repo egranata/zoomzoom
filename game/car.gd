@@ -2,6 +2,12 @@ extends RigidBody3D
 
 # Metres, kilograms, seconds. Body origin sits 55 cm above a level road.
 const SPAWN := Vector3(2.5, 0.55, 0)
+# Navigation, recovery and recordings use chart metres. Physics and camera
+# positions stay near zero as the world moves under a long drive.
+var map_origin := Vector3.ZERO
+var map_position:Vector3:
+	get: return position+map_origin
+
 var start_transform := Transform3D(Basis.IDENTITY,SPAWN)
 const TYRE := 0.32
 const WHEELS := [Vector3(-0.77, 0, -1.33), Vector3(0.77, 0, -1.33),
@@ -110,7 +116,7 @@ func command(w: bool, s: bool, a: bool, d: bool, handbrake: bool) -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if reset_pending:
-		state.transform = reset_target
+		state.transform = reset_target.translated(-map_origin)
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 		gear = 1
@@ -208,9 +214,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			"slip": slip, "force": tire.length(), "surface": material})
 	surface = "air" if touching == 0 else ("dirt" if on_dirt * 2 >= touching else "asphalt")
 	if touching==4 and pose.basis.y.y>.96 and state.angular_velocity.length()<1.5:
-		if safe_poses.is_empty() or safe_poses.back().origin.distance_to(pose.origin)>4.0:
+		if safe_poses.is_empty() or safe_poses.back().origin.distance_to(pose.origin+map_origin)>4.0:
 			var upright := Basis(Vector3.UP,atan2(-forward.x,-forward.z))
-			safe_poses.append(Transform3D(upright,pose.origin+Vector3.UP*.14))
+			safe_poses.append(Transform3D(upright,pose.origin+map_origin+Vector3.UP*.14))
 			if safe_poses.size()>3: safe_poses.pop_front()
 	# Reference 60 mph cruise uses about 11.75 kW at the wheels.
 	fuel_used_l += dt * (0.75 / 3600.0 + power / 7100000.0)

@@ -32,4 +32,6 @@ for b in city['buildings']:
     title = names.get(b['id'],{}).get('name','')
     if title and len(title)>3:
         add(title+', Missoula, MT',[sum(axis)/len(b['points']) for axis in zip(*b['points'])],city['origin'])
+# USGS GNIS, feature 858035
+places.append(dict(label="Jackpot, NV",lat=41.9832443,lon=-114.6747587))
 (game/'places/index.json').write_text(json.dumps(places,indent=1,ensure_ascii=False)+'\n')

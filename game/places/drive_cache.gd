@@ -4,15 +4,17 @@ const Store = preload("res://trip_store.gd")
 const Job = preload("res://live/job.gd")
 var roads := {}
 var protected := {}
+var photo = null
 var current
 
 func release():
 	Store.release(get_instance_id())
+	photo = null
 	protected.clear()
 	roads.clear()
 
 func retain(gen,key:Vector2i,spec:Dictionary) -> bool:
-	var link := Job.ROOT+"world4_%d_%d_%d.json"%[key.x,key.y,int(gen.settings.photo)]
+	var link := Job.ROOT+"world4_%d_%d_%d.json"%[key.x,key.y,int(gen.settings.photo if photo==null else photo)]
 	if not spec or not Store.reserve(get_instance_id(),spec,gen.cache,link): return false
 	protected[key] = spec
 	return true
@@ -38,6 +40,7 @@ func start(gen,key:Vector2i,online:bool) -> Callable:
 	current.stream = gen.cache
 	var settings:Dictionary = gen.settings.duplicate()
 	settings.online = online
+	if photo!=null: settings.photo = photo
 	return build.bind(key,settings,gen.base(key))
 
 # Use the real builder for validation, but retain only the road graph.
