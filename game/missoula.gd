@@ -453,7 +453,8 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	var sign_location := Vector3.ZERO
 	var score := 0.0
 	var front := Vector3.ZERO
-	if business:
+	var shop: bool = elko and historic and h<12 and not place.has("amenity") and place.get("building","") in ["yes","retail","commercial","hotel"]
+	if business or shop:
 		front = frontage(center)
 	var blank: bool = kind in ["industrial","canopy"] or item.tags.get("building","") in ["garage","shed","garages"]
 	for i in top.size():
@@ -480,7 +481,7 @@ func extrude(item: Dictionary,lot: bool) -> void:
 		var bottom := minf(roof-h-2,minf(elevation(a.x,a.z),elevation(b.x,b.z))-1)
 		var fall := roof-bottom
 		structures.set_color(paint)
-		structures.set_uv2(Vector2(h,3 if blank or length<1.5 else (1 if home else (4 if historic else 2))))
+		structures.set_uv2(Vector2(h,3 if blank or length<1.5 else (1 if home else (5 if shop else (4 if historic else 2)))))
 		for uv in [Vector2(0,0),Vector2(1,0),Vector2(1,1),Vector2(1,1),Vector2(0,1),Vector2(0,0)]:
 			structures.set_uv(Vector2(uv.x*columns,h-uv.y*fall))
 			structures.add_vertex(a.lerp(b,uv.x)-up*uv.y*fall)
@@ -494,12 +495,15 @@ func extrude(item: Dictionary,lot: bool) -> void:
 				var outer := normal*.31
 				quad(details,a-step_down,b-step_down,b+outer-step_down,a+outer-step_down,Color("d6be9c"))
 				panel(a+outer-step_down,b+outer-step_down,.27,Color("c5ad89"))
-		if business and length>3:
+		if business and not shop and length>3:
 			var face := normal*.075
 			panel(a+face,b+face,.38,accent)
 			if h<10:
 				panel(a+face-up*.43,b+face-up*.43,1.29,accent)
 			panel(a+face-up*(h-.54),b+face-up*(h-.54),.55,paint.darkened(.52))
+	if shop and sign_width>=4 and sign_normal.dot(front)>.45:
+		shopfront(sign_location-Vector3.UP*h,sign_normal,sign_width,accent,seed_id,business)
+		return
 	if sign_width<3 or business.is_empty(): return
 	var side := sign_normal.cross(Vector3.UP)
 	var base := sign_location-Vector3.UP*h
@@ -519,6 +523,48 @@ func extrude(item: Dictionary,lot: bool) -> void:
 	var extent := side*minf(3.4,sign_width*.49)
 	quad(details,over-extent,over+extent,lip+extent,lip-extent,accent)
 	panel(lip-extent,lip+extent,.23,accent)
+
+# Render the shopfront in the existing tile's detail batch. The mapped
+# footprint remains the collision boundary, including under the canopy.
+func shopfront(base: Vector3, normal: Vector3, width: float, accent: Color, seed_id: int, business: String):
+	var side := normal.cross(Vector3.UP)
+	var up := Vector3.UP
+	var span := side*(width*.5-.06)
+	var stone := Color("ceb999")
+	var iron := Color("252e30")
+	var beam := base+up*4.04+normal*.13
+	panel(beam-span,beam+span,1.02,accent)
+	panel(beam-span+normal*.02,beam+span+normal*.02,.085,stone)
+	var nameplate := business
+	if nameplate.is_empty():
+		nameplate = ["CAFÉ","BOOKS","WESTERN WEAR","ANTIQUES","BARBER","GALLERY"][seed_id%6]
+	lettering(nameplate,beam-up*.49+normal*.04,normal,width*.82,.72,Color("ffebc0"))
+	var shade_base := beam-up*1.02
+	var bays := maxi(2,roundi(width/3.2))
+	for i in bays+1:
+		var along := span*(2.*i/bays-1.)
+		if along.length()<1.: continue
+		var post := shade_base+along+normal*.04
+		panel(post-side*.11,post+side*.11,3.36,stone)
+		post += normal*.025
+		panel(post-side*.16,post+side*.16,.28,stone.lightened(.2))
+	var door := base+up*2.67+normal*.09
+	panel(door-side*.85,door+side*.85,3.,iron)
+	for sign_dir in [-1.,1.]:
+		var offset: Vector3 = side*sign_dir
+		var glass := door-up*.13+normal*.025
+		panel(glass+offset*.055,glass+offset*.74,2.16,Color("38515b"))
+		var handle := glass+offset*.14+normal*.025-up*.91
+		panel(handle,handle+offset*.042,.48,stone)
+	var shade := shade_base
+	var lip := shade+normal*1.55-up*.39
+	var stripes := ceili(width/.36)
+	for i in stripes:
+		var left := span*(2.*i/stripes-1.)
+		var right := span*(2.*(i+1)/stripes-1.)
+		var fabric := Color("e8d8b6") if seed_id%3==0 and i%2==0 else accent
+		quad(details,shade+left,shade+right,lip+right,lip+left,fabric)
+		panel(lip+left,lip+right,.19,fabric.darkened(.14))
 
 func frontage(pos: Vector3) -> Vector3:
 	var best := INF

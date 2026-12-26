@@ -35,5 +35,14 @@ void fragment(){
 	cover=mix(cover,vec3(.19,.15,.135)*(.6+band),mask.g);
 	cover=mix(cover,vec3(.035,.09,.092),smoothstep(.3,.7,mask.b));
 	ALBEDO=cover*1.32*(.64+grit*.41+clump*.22)*(.77+.45*n(p*.001));
+	// Concrete aprons between the downtown sidewalks and building fronts.
+	float urban=1.-smoothstep(155.,235.,length(p));
+	if(urban>0.){
+		vec2 slab=mat2(vec2(.686,.728),vec2(-.728,.686))*p/1.8;
+		vec2 seam=abs(fract(slab+.5)-.5);
+		float joint=1.-smoothstep(.003,.016,min(seam.x,seam.y));
+		float concrete=.29+.045*hash(floor(slab))+.06*grit-.12*joint;
+		ALBEDO=mix(ALBEDO,vec3(1.,.95,.86)*concrete,urban*(1.-mask.b));
+	}
 	ROUGHNESS=.97;
 }

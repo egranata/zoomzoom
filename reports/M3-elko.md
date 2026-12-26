@@ -36,3 +36,11 @@ dist/Drive --disable-vsync --fixed-fps 60 --resolution 1920x1080 --script "$PWD/
 ### Open gates
 
 The approach runs, exit and entrance were separate drives. A single uninterrupted round trip with a legal turnaround and an off-road detour remains to be demonstrated. The wider M3 plan also includes Seattle, general geographic acquisition, rebasing, native disk limits and performance under adverse conditions.
+
+### Downtown streetscape update
+
+![East Idaho Street facing North 5th Street](scenery/downtown.png)
+
+The downtown renderer uses mapped footprints and road proximity to orient signs, glazed doors, pilasters and fabric awnings. Concrete joints follow the street grid near the center. Upper windows have blinds and the glass simulates a changing skyline as the camera moves. The reflected buildings, finishes and generic storefront signs on unnamed buildings are artistic estimates. They do not identify actual tenants. The original building footprints still determine collisions.
+
+The screenshot shows approach 4 in the source project with Godot 4.5.1 Forward+ on a Radeon 890M. The same view before the change showed bare ground and repeating dark panes. The visual check covered the spawn view, without a field survey or a full-route performance comparison.
