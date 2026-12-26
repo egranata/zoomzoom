@@ -13,6 +13,12 @@ var coverage := {}
 var origin: Dictionary
 var ink := Node2D.new()
 var arrow := Polygon2D.new()
+const TRAIL_LIMIT := 512
+var trail := PackedVector2Array()
+var trace := Node2D.new()
+var trip := Label.new()
+var trip_metres := 0.0
+var last_point := Vector2.INF
 var anchor := Vector2(INF,INF)
 
 func _ready() -> void:
@@ -27,6 +33,14 @@ func _ready() -> void:
 	district.roads_removed.connect(remove_ways)
 	add_child(ink)
 	ink.draw.connect(draw_roads)
+	add_child(trace)
+	trace.draw.connect(draw_trail)
+	trip.position = Vector2(7,157)
+	trip.add_theme_font_size_override("font_size",14)
+	trip.add_theme_constant_override("outline_size",5)
+	trip.add_theme_color_override("font_color",Color("ffce73"))
+	add_child(trip)
+	reset_trail(true)
 	arrow.polygon = PackedVector2Array([Vector2(0,-11),Vector2(8,9),Vector2(0,5),Vector2(-8,9)])
 	arrow.color = Color("65f4db")
 	arrow.position = CENTER
@@ -37,6 +51,37 @@ func _ready() -> void:
 	compass.add_theme_constant_override("outline_size",5)
 	add_child(compass)
 	visibility_changed.connect(update_view)
+
+# Recovery moves the car outside the physics path. Start a fresh line
+# there, preserving mileage unless the entire drive is restarted.
+func reset_trail(restart: bool) -> void:
+	last_point = Vector2.INF
+	trail.clear()
+	trace.queue_redraw()
+	if restart:
+		trip_metres = 0.
+		trip.text = "TRIP   0.00 mi"
+
+func record_point(p: Vector2) -> void:
+	if last_point.is_finite():
+		var distance := last_point.distance_to(p)
+		if distance<.01: return
+		var before := roundi(trip_metres/16.09344)
+		trip_metres += distance
+		var hundredths := roundi(trip_metres/16.09344)
+		if before!=hundredths:
+			trip.text = "TRIP   %.2f mi" % (hundredths*.01)
+	last_point = p
+	if trail.is_empty() or trail[-1].distance_squared_to(p)>=9.:
+		if trail.size()==TRAIL_LIMIT: trail.remove_at(0)
+		trail.append(p)
+		trace.queue_redraw()
+
+func draw_trail() -> void:
+	if trail.size()<2 or not anchor.is_finite(): return
+	var points := PackedVector2Array()
+	for p in trail: points.append((p-anchor)*SCALE)
+	trace.draw_polyline(points,Color("ffce73"),2.6,true)
 
 func cell(p: Vector2) -> Vector2i:
 	return Vector2i((p/CELL).floor())
@@ -86,7 +131,9 @@ func update_view() -> void:
 	if p.distance_squared_to(anchor)>48*48:
 		anchor = p
 		ink.queue_redraw()
+		trace.queue_redraw()
 	ink.position = CENTER+(anchor-p)*SCALE
+	trace.position = ink.position
 	arrow.rotation = Vector2.UP.angle_to(-Vector2(car.basis.z.x,car.basis.z.z))
 
 func draw_roads() -> void:

@@ -256,6 +256,7 @@ func local_stop(target: Transform3D) -> bool:
 	district.focus(point,true)
 	if not district.available(point): return false
 	car.recover_at(target)
+	street_map.reset_trail(false)
 	heading = -target.basis.z
 	turn_signal = 0
 	preview = false
@@ -295,6 +296,7 @@ func retry_scenery() -> bool:
 		car.start_transform = district.spawn(approach)
 		if not district.available(blocked_at): return false
 		car.recover()
+		street_map.reset_trail(true)
 		heading = -car.start_transform.basis.z
 		turn_signal = 0
 		preview = approach in [10,11]
@@ -441,6 +443,7 @@ func _physics_process(_delta: float) -> void:
 		get_tree().paused = not get_tree().paused
 	if district and not get_tree().paused:
 		var at := Vector2(car.position.x,car.position.z)
+		if not car.reset_pending: street_map.record_point(at)
 		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
 		if "C" in keys and not "C" in previous: overhead = not overhead
@@ -485,6 +488,7 @@ func _physics_process(_delta: float) -> void:
 			has_pavement = false
 			preview = approach in [10,11]
 			car.recover()
+			if street_map: street_map.reset_trail(true)
 			turn_signal = 0
 			heading = -car.start_transform.basis.z
 		car.command("W" in keys,"S" in keys,"A" in keys,"D" in keys,"X" in keys)

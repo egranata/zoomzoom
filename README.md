@@ -29,6 +29,8 @@ Browse scenery on the left. Switch as often as you like, then click a starting p
 | [Elko, NV](reports/M3-elko.md) | Follow I‑80 in either direction, take an exit, or start downtown on East Idaho Street. |
 | Test track | Practice handling, braking and reversing on a closed course. |
 
+On mapped drives, the gold line traces your recent route. The trip meter counts forward and reverse travel even with the map closed. Returning with **B** starts a new line and keeps your mileage. Holding **R** or choosing a new drive clears both.
+
 The game builds nearby scenery as you drive. Roads and terrain use real geographic data. Buildings, vegetation and road details include estimates. Outside mapped areas, you can keep exploring the surrounding terrain or return with **B**. This is a simulation, unsuitable for navigation.
 
 ## Keyboard controls
@@ -42,7 +44,7 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 | Q / E | Toggle left or right turn signal |
 | F | Set cruise control at the current speed or cancel it |
 | C | Switch between chase and overhead cameras |
-| M | Toggle the local map |
+| M | Toggle the local map, recent trail and trip mileage |
 | F1 | Hide or show driving reminders and map credits |
 | B | Return to a recent mapped position when beyond coverage or when a missing tile blocks travel |
 | Hold R | Restart at the selected starting point |
