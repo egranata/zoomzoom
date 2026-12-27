@@ -8,6 +8,7 @@ var extent := Vector2.ONE
 var span: float
 var heights: Array
 var layers := {}
+var pumps := {}
 var roads := []
 var counts := {}
 var triangles := 0
@@ -308,7 +309,7 @@ func build(scene:Dictionary,width:float,base:Vector2,memory:int) -> Dictionary:
 	preload("res://live/fuel.gd").new().populate(self,scene)
 	preload("res://live/vegetation.gd").new().populate(self,scene)
 	if triangles>=limit: return {"error":"Increase scenery memory"}
-	var tile := {"arrays":{},"shapes":{},"meshes":{},"roads":roads,"cost":triangles*300,"counts":counts}
+	var tile := {"pumps":pumps,"arrays":{},"shapes":{},"meshes":{},"roads":roads,"cost":triangles*300,"counts":counts}
 	for key in layers:
 		var s:SurfaceTool = layers[key]
 		s.generate_normals()

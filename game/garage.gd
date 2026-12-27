@@ -28,6 +28,16 @@ func setup(host):
 		pick.pressed.connect(select.bind(i))
 	toggle("abs_enabled","ABS",56,485)
 	toggle("traction_control","Traction control",180,485)
+	toggle("unlimited","Unlimited gas",435,485)
+	menu.label(self,"Start tank",Vector2(895,494),16,menu.MUTED)
+	var tank := SpinBox.new()
+	tank.name = "Tank"
+	tank.position = Vector2(1006,485)
+	tank.size = Vector2(174,40)
+	tank.suffix = "%"
+	tank.value = settings.tank
+	tank.value_changed.connect(func(value): settings.tank = int(value))
+	add_child(tank)
 	for i in 3:
 		var channel:String = ["engine","road","ambient"][i]
 		var x := 56+i*396

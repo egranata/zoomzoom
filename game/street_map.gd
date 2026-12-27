@@ -158,6 +158,12 @@ func draw_roads() -> void:
 		ink.draw_polyline(points,Color("46bfff"),5,true)
 		ink.draw_circle(points[-1],6,Color("ff837d"))
 
+	for pump in pumps:
+		var pos:Vector2 = (pump-anchor)*SCALE
+		ink.draw_circle(pos,8,Color("166556"))
+		ink.draw_string(ThemeDB.fallback_font,pos+Vector2(-4,5),"F",HORIZONTAL_ALIGNMENT_LEFT,-1,14)
+
+var pumps := {}
 var buckets := {}
 
 func remove_ways(id: String):

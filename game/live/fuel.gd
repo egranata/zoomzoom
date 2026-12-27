@@ -93,6 +93,7 @@ func station_pad(station:Dictionary,scene:Dictionary):
 				break
 	for pump in sites:
 		var base:Vector3 = mesh.xyz(pump,.07)
+		mesh.pumps[pump+mesh.tile_origin] = base.y
 		if roof.size()==4:
 			box(base,axis,.17,.17,top-base.y,PORCELAIN)
 		box(base,axis,1.1,.52,.16,TRIM)

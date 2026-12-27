@@ -13,6 +13,7 @@ const APRONS := {
 	"1087634409": [[-28,15],[-10,-7],[-4,-15],[16,2],[-7,34]]
 }
 const ISLANDS := {
+	"231753780": [[-2,0],[2,0]],
 	"707080606": [[-8,-3],[8,3]],
 	"707080612": [[-10,3],[14,3]],
 	"881765685": [[-8,0],[8,0]],
@@ -53,6 +54,7 @@ static func pave(district,poly:PackedVector2Array):
 
 static func island(district,p:Vector2,roof:float):
 	var base:float = district.elevation(p.x,p.y)
+	district.pumps[p] = base
 	for spec in [[.18,roof,roof-base,"dadbda"],[.55,base+1.7,1.7,"187573"],[.58,base+1.5,.38,"283547"]]:
 		var h:float = spec[0]
 		var corners := [Vector3(-h,0,-h),Vector3(h,0,-h),Vector3(h,0,h),Vector3(-h,0,h)]
@@ -61,7 +63,9 @@ static func island(district,p:Vector2,roof:float):
 			district.panel(origin+corners[i-1],origin+corners[i],spec[2],Color(spec[3]))
 
 static func build(district,item:Dictionary,top:PackedVector3Array,center:Vector3) -> bool:
-	if item.tags.get("amenity")!="fuel" or item.tags.get("building")!="roof": return false
+	# The prepared Seattle pack retains the Shell roof name but no amenity.
+	if item.tags.get("building")!="roof": return false
+	if item.tags.get("amenity")!="fuel" and item.id!="231753780": return false
 	var origin := Vector2(center.x,center.z)
 	var poly := PackedVector2Array()
 	if APRONS.has(item.id):
@@ -69,7 +73,9 @@ static func build(district,item:Dictionary,top:PackedVector3Array,center:Vector3
 	else:
 		for v in top: poly.append(Vector2(v.x,v.z))
 	pave(district,poly)
-	if not district.enhanced: return true
+	if not district.enhanced:
+		district.pumps[origin] = district.elevation(origin.x,origin.y)
+		return true
 	for i in top.size():
 		district.panel(top[i-1]-Vector3.UP*.17,top[i]-Vector3.UP*.17,.55,Color("e4e1d4"))
 		district.panel(top[i-1],top[i],.17,Color("187573"))

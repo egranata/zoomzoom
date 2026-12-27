@@ -13,6 +13,8 @@ var playback: FileAccess
 var record: FileAccess
 var capture := ""
 var speed: Label
+var service:Label
+var gas_choice:CheckButton
 var status: Label
 var banner: Label
 var core: RefCounted
@@ -234,6 +236,8 @@ func launch(args: PackedStringArray):
 			if "--prepared-only" not in OS.get_cmdline_user_args(): district.extend(place,travel,exterior)
 	car = load("res://car.gd").new()
 	car.configure(travel.get("model",0))
+	car.unlimited = travel.get("unlimited",true)
+	car.fuel_l = car.capacity_l*travel.get("tank",100)/100.
 	car.abs_enabled = travel.get("abs_enabled",true)
 	car.traction_control = travel.get("traction_control",true)
 	if district:
@@ -465,7 +469,8 @@ func set_pedestrians(enabled:bool):
 func save_road_options():
 	var geo = preload("res://places/geo.gd")
 	var state := geo.prefs()
-	state.options.traffic = traffic_choice.selected
+	state.options.unlimited = car.unlimited
+	if district and not traffic_choice.disabled: state.options.traffic = traffic_choice.selected
 	state.options.pedestrians = walk_choice.button_pressed
 	if not geo.save(state):
 		banner.text = "Traffic settings apply to this drive only"
@@ -486,7 +491,18 @@ func road_options(layer:CanvasLayer):
 	background.set_corner_radius_all(12)
 	background.set_content_margin_all(14)
 	traffic_panel.add_theme_stylebox_override("panel",background)
-	traffic_panel.add_child(users)
+	var row := HBoxContainer.new()
+	row.add_child(users)
+	users.visible = district!=null
+	gas_choice = CheckButton.new()
+	gas_choice.text = "Unlimited gas"
+	gas_choice.button_pressed = car.unlimited
+	gas_choice.toggled.connect(func(enabled):
+		car.unlimited = enabled
+		travel.unlimited = enabled
+		save_road_options())
+	row.add_child(gas_choice)
+	traffic_panel.add_child(row)
 	layer.add_child(traffic_panel)
 	traffic_panel.position = Vector2(640-traffic_panel.get_combined_minimum_size().x*.5,184)
 	traffic_panel.hide()
@@ -540,7 +556,9 @@ func hud() -> void:
 	banner = label(layer,Vector2(0,77),Vector2(1280,60),28,"ffffff","")
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.add_theme_constant_override("outline_size",7)
-	if district: road_options(layer)
+	service = label(layer,Vector2(31,542),Vector2(1000,35),18,"ffffff","")
+	service.add_theme_constant_override("outline_size",6)
+	road_options(layer)
 	if district and not playback:
 		gps = preload("res://places/gps.gd").new()
 		add_child(gps)
@@ -550,8 +568,8 @@ func hud() -> void:
 
 func update_hints() -> void:
 	hints.visible = show_hints
-	if not district: return
 	traffic_panel.visible = get_tree().paused and not blocked_at.is_finite() and not tunnel_end and not playback and not (gps and gps.panel.visible)
+	if not district: return
 	credit.visible = show_hints or get_tree().paused
 	location_help.visible = show_hints
 	location_panel.size.y = 67 if show_hints else 40
@@ -620,6 +638,36 @@ func _notification(what: int) -> void:
 		pressed = "P"
 		recovery = 0
 
+func station_points() -> Dictionary:
+	if not district: return {Vector2(2.5,0):0.}
+	var points:Dictionary = {} if live else district.pumps.duplicate()
+	var source = generator()
+	if source:
+		for tile in source.tiles.values(): points.merge(tile.get("pumps",{}))
+	return points
+
+func at_pump() -> bool:
+	if car.unlimited or car.surface=="air" or car.reset_pending: return false
+	var here:Vector3 = car.map_position
+	var pumps := station_points()
+	for p in pumps:
+		if Vector2(here.x,here.z).distance_squared_to(p)<=36. and absf(here.y-pumps[p])<2.: return true
+	return false
+
+func fuel_input(keys:String,dt:float):
+	if street_map and ticks%30==0:
+		street_map.pumps = station_points()
+		if street_map.visible: street_map.ink.queue_redraw()
+	service.text = ""
+	var near := at_pump()
+	if "F" in keys:
+		if near and car.linear_velocity.length()<=.25: car.fill(dt)
+		elif not "F" in previous: car.toggle_cruise()
+	if not car.unlimited:
+		service.text = "%.2f gal   /   ~%d mi"%[car.fuel_l/car.L_PER_GALLON,roundi(car.range_miles)]
+		if near: service.text += "     Stop and hold F to fill"
+		elif not car.has_power: service.text += "     Empty    /    Esc for unlimited gas"
+
 func _physics_process(_delta: float) -> void:
 	if not running or (gps and gps.panel.visible): return
 	var keys := ""
@@ -657,7 +705,7 @@ func _physics_process(_delta: float) -> void:
 		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
 		if "C" in keys and not "C" in previous: overhead = not overhead
-		if "F" in keys and not "F" in previous: car.toggle_cruise()
+		fuel_input(keys,_delta)
 		for k in ["Q","E"]:
 			if k in keys and not k in previous:
 				var direction := -1 if k=="Q" else 1

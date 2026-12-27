@@ -72,7 +72,7 @@ func _physics_process(dt:float):
 		cut = .13
 	cut = maxf(0.,cut-dt)
 	var load_level:float = car.throttle*(1.-cut*6.)
-	var engine:float = levels.engine
+	var engine:float = levels.engine if car.has_power else 0.
 	mix_voice("motor",engine*(.16+.13*load_level),pitch)
 	mix_voice("intake",engine*load_level*.18,pitch)
 	var slip := 0.

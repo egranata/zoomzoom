@@ -22,6 +22,8 @@ var traction_control := true
 func configure(index:int):
 	model = clampi(index,0,Models.size()-1)
 	spec = Models[model]
+	fuel_l = capacity_l
+	economy = spec.mpg
 
 func drive_force(speed:float, ratio:float) -> float:
 	var band := clampf((rpm-850.)/3000.,0.,2.)
@@ -35,6 +37,23 @@ var gear := 1
 var surface := "asphalt"
 var steer := 0.0
 var speed_mps := 0.0
+const L_PER_GALLON := 3.78541
+var unlimited := false
+var capacity_l:float:
+	get: return spec.gallons*L_PER_GALLON
+var fuel_l := 12*L_PER_GALLON
+var economy := 34.
+var range_miles:float:
+	get: return fuel_l/L_PER_GALLON*economy
+var has_power:bool:
+	get: return unlimited or fuel_l>0.
+
+func fill(dt:float) -> bool:
+	if unlimited or reset_pending or surface=="air" or linear_velocity.length()>.25: return false
+	cancel_cruise()
+	fuel_l = minf(capacity_l,fuel_l+dt*L_PER_GALLON*2.)
+	return true
+
 var fuel_used_l := 0.0
 var rpm := 850.0
 var throttle := 0.0
@@ -85,7 +104,7 @@ func cancel_cruise() -> void:
 func toggle_cruise() -> void:
 	if cruise_active:
 		cancel_cruise()
-	elif gear > 0 and speed_mps > 0.5 and not reset_pending:
+	elif has_power and gear > 0 and speed_mps > 0.5 and not reset_pending:
 		cruise_speed = speed_mps
 		cruise_active = true
 
@@ -169,6 +188,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var max_speed := 12.0 if gear < 0 else float(spec.mph)*.44704+1.35
 	var motor := drive_force(speed,ratio)
 	motor *= clampf((max_speed - speed) / 2.0, 0, 1)
+	if not has_power:
+		motor = 0.
+		throttle = 0.
+		rpm = 0.
+		cancel_cruise()
 	if cruise_active and speed_mps < 0.0:
 		cancel_cruise()
 	if cruise_active and not manual_power:
@@ -230,7 +254,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		# One friction circle per tire. Braking and cornering share available grip.
 		var tire := Vector2(propulsion - resistance, -slip * 36000).limit_length(grip)
 		state.apply_force(normal * load + along * tire.x + right * tire.y, offset)
-		power += maxf(0, (tire.x + resistance) * v)
+		power += minf(maxf(0,propulsion*v),maxf(0,(tire.x+resistance)*v))
 		wheel_data.append({"y": clampf(TYRE - dist, -0.39, -0.08), "load": load,
 			"slip": slip, "force": tire.length(), "surface": material})
 	surface = "air" if touching == 0 else ("dirt" if on_dirt * 2 >= touching else "asphalt")
@@ -242,4 +266,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# Match reference cruise flow at 60 mph with a separate idle term.
 	var reference_kw:float = (.012*weight+spec.drag*26.8224**2)*26.8224/1000.
 	var flow:float = .75 + power/(reference_kw*1000.)*(60.*3.78541/spec.mpg-.75)
-	fuel_used_l += dt*flow/3600.
+	if not unlimited and has_power:
+		var used := minf(fuel_l,dt*flow/3600.)
+		fuel_used_l += used
+		fuel_l -= used
+		if speed>1.:
+			var instant := speed/.44704*L_PER_GALLON/flow
+			economy = lerpf(economy,minf(instant,1.6*spec.mpg),1.-exp(-dt/35.))
+		if fuel_l<=0.: cancel_cruise()

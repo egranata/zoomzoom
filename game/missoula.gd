@@ -87,6 +87,7 @@ var road_edges := {}
 var facade := ShaderMaterial.new()
 var ground := ShaderMaterial.new()
 var grade: Vector2
+var pumps := {}
 var structures := SurfaceTool.new()
 var details := SurfaceTool.new()
 var start_points := [Vector2(-165.395,90.628),Vector2(159.209,-85.336),Vector2(-5.598,-168.696),Vector2(2.84,183.214)]
