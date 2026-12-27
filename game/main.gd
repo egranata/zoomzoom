@@ -1,6 +1,7 @@
 extends Node3D
 
 var car
+var motor_audio
 var compact
 var camera: Camera3D
 var heading := Vector3.FORWARD
@@ -294,6 +295,9 @@ func launch(args: PackedStringArray):
 		pedestrians.enabled = walk_choice.button_pressed
 		pedestrians.setup(self)
 		traffic.walkers = pedestrians
+	motor_audio = preload("res://motor_audio.gd").new()
+	car.add_child(motor_audio)
+	motor_audio.setup(car,traffic,travel)
 	running = true
 	if saved: gps.restore(saved)
 	view(1.0)

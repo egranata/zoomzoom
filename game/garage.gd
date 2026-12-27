@@ -28,6 +28,17 @@ func setup(host):
 		pick.pressed.connect(select.bind(i))
 	toggle("abs_enabled","ABS",56,485)
 	toggle("traction_control","Traction control",180,485)
+	for i in 3:
+		var channel:String = ["engine","road","ambient"][i]
+		var x := 56+i*396
+		menu.label(self,channel.capitalize()+" volume",Vector2(x,567),16,menu.MUTED)
+		var slider := HSlider.new()
+		slider.name = channel
+		slider.position = Vector2(x+148,561)
+		slider.size = Vector2(212,36)
+		slider.value = settings[channel]
+		slider.value_changed.connect(func(value): settings[channel] = int(value))
+		add_child(slider)
 	notice = menu.label(self,"Choose a car to apply these settings.",Vector2(56,646),16,menu.MUTED)
 	menu.button(self,"Cancel","Cancel",Vector2(1040,632),Vector2(184,45)).pressed.connect(leave)
 
