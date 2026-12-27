@@ -13,7 +13,7 @@ static func capture(game) -> Dictionary:
 	return {"options":options,"fuel":car.fuel_l,"wear":car.damage,"economy":car.economy,
 		"distance":game.street_map.trip_metres,"overhead":game.overhead,
 		"hints":game.show_hints,"map":game.street_map.visible,"seed":game.traffic.seed_value,
-		"environment":game.conditions.snapshot()}
+		"lights":game.lighting.mode,"environment":game.conditions.snapshot()}
 
 static func valid(state:Variant) -> bool:
 	if not state is Dictionary or not state.get("options") is Dictionary: return false
@@ -24,6 +24,7 @@ static func valid(state:Variant) -> bool:
 		if not options.get(key) is bool: return false
 	for key in ["overhead","hints","map"]:
 		if not state.get(key) is bool: return false
+	if not state.get("lights",0) is int or state.get("lights",0) not in [0,1,2]: return false
 	if not state.get("seed") is int: return false
 	if state.get("environment") is String:
 		if state.environment!="clear": return false
@@ -35,6 +36,7 @@ static func valid(state:Variant) -> bool:
 	return options.damage or state.wear==0.
 
 static func restore(game,state:Dictionary):
+	game.lighting.mode = state.get("lights",0)
 	game.car.fuel_l = state.fuel
 	game.car.damage = state.wear
 	game.car.economy = state.economy

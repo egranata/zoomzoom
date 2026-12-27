@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float night;
 render_mode cull_disabled;
 
 // UV is continuous across the entire map. UV2.x advances once per lane,
@@ -45,7 +46,8 @@ void fragment() {
 		float coverage = smoothstep(0.12, 0.40, rough);
 		vec3 pigment = COLOR.b > 0.5 ? vec3(0.77,0.75,0.67) : vec3(0.92,0.48,0.043);
 		ALBEDO = mix(vec3(0.064),pigment,(0.60 + 0.40 * weather)*coverage);
-		ROUGHNESS = 0.83;
+		ROUGHNESS = 0.56;
+		EMISSION = ALBEDO*night*(.045+.21*(1.-smoothstep(6.,55.,length(VERTEX))));
 	} else {
 		float joint = min(fract(UV2.y*0.5),1.0-fract(UV2.y*0.5));
 		float groove = 1.0-smoothstep(0.001,0.016,joint);

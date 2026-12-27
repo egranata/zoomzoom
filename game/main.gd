@@ -1,5 +1,6 @@
 extends Node3D
 
+var lighting
 var conditions
 var car
 var trial_order := []
@@ -65,7 +66,7 @@ var has_pavement := false
 var has_stop := false
 var edge_notice_until := 0
 const RETRY_BANNER := "SCENERY UNAVAILABLE     /     Arrow key to retry     /     Esc for main menu"
-const KEYS := {"T":KEY_T,"H":KEY_H,"B":KEY_B,"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
+const KEYS := {"T":KEY_T,"H":KEY_H,"L":KEY_L,"B":KEY_B,"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
 
 func fail(message: String) -> void:
 	push_error(message)
@@ -314,6 +315,9 @@ func launch(args: PackedStringArray):
 	motor_audio = preload("res://motor_audio.gd").new()
 	car.add_child(motor_audio)
 	motor_audio.setup(car,traffic,travel)
+	lighting = preload("res://lighting.gd").new()
+	add_child(lighting)
+	lighting.setup(self)
 	running = true
 	resume_check = saved.has("drive")
 	if saved: gps.restore(saved)
@@ -790,6 +794,10 @@ func _physics_process(_delta: float) -> void:
 		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
 		conditions.advance(_delta)
+		if "L" in keys and not "L" in previous:
+			lighting.mode = (lighting.mode+1)%3
+			if not playback: condition_option("lights",lighting.mode)
+		lighting.update(self,_delta)
 		if "C" in keys and not "C" in previous: overhead = not overhead
 		fuel_input(keys,_delta)
 		for k in ["Q","E"]:

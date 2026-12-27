@@ -30,6 +30,7 @@ const Clearance = preload("res://seattle_clearance.gd")
 var ends := {}
 var pavement: Array[ShaderMaterial] = []
 var fixtures := SurfaceTool.new()
+var lamp_heads := {}
 var light_sites := PackedVector2Array()
 var lane_uv := Vector2(-1,-1)
 var walk_uv := Vector2.ZERO
@@ -140,6 +141,7 @@ func _evict(key: Vector2i) -> void:
 	var cell: Dictionary = active_cells[key]
 	for r in blocks.get(key,[]): loaded.erase(r.id)
 	for p in cell.lights:
+		lamp_heads.erase(p)
 		var index := light_sites.find(p)
 		if index >= 0: light_sites.remove_at(index)
 	for pair in cell.lamps: bulbs[pair[0]].erase(pair[1])
@@ -930,6 +932,7 @@ func _streetlight(site: Vector2,outside: Vector2) -> void:
 	_shaft(tip,tip+inward*0.79,0.16,0.22,Color("595f64"))
 	var edge := inward.cross(up)*0.16
 	var lens := tip+inward*0.43-up*0.20
+	lamp_heads[site] = lens
 	var reach := inward*0.35
 	_face(lens-edge-reach,lens+edge-reach,lens+edge+reach,lens-edge+reach,Color("dfdfce"))
 	var body := StaticBody3D.new()

@@ -3,6 +3,8 @@ extends Node3D
 var model := 0
 var wheels: Array[Node3D] = []
 var indicators: Array[StandardMaterial3D] = []
+var lit := false
+var fronts:StandardMaterial3D
 var lamps: StandardMaterial3D
 var spin := 0.0
 
@@ -68,6 +70,10 @@ func _ready() -> void:
 	var trim := finish("29313b",.4)
 	var alloy := finish("d1d8df",.72,.26)
 	var white := finish("f6f4de")
+	fronts = finish("fff1c9")
+	fronts.emission_enabled = true
+	fronts.emission = Color("fff1c9")
+	fronts.emission_energy_multiplier = 0.
 	lamps = finish("dc152c")
 	lamps.emission_enabled = true
 	lamps.emission = Color("ff0a14")
@@ -121,7 +127,7 @@ func _ready() -> void:
 		block(self,Vector3(.19,.11,.18),Vector3(.923*s,.47,-.72),paint)
 		block(self,Vector3(.41,.115,.105),Vector3(.574*s,.19,2.12),lamps)
 		block(self,Vector3(.12,.055,.05),Vector3(.45*s,.17,2.16),white)
-		block(self,Vector3(.39,.10,.11),Vector3(.55*s,.115,-2.13),white)
+		block(self,Vector3(.39,.10,.11),Vector3(.55*s,.115,-2.13),fronts)
 		block(self,Vector3(.06,.10,1.85),Vector3(.876*s,-.327,0),trim)
 		for z in [-.2,.75]:
 			block(self,Vector3(.035,.035,.155),Vector3(.90*s,.235,z),alloy)
@@ -144,7 +150,8 @@ func sync(car, delta: float, braking: bool) -> void:
 		wheels[i].rotation = Vector3(spin,car.steer if i<2 else 0.0,0)
 		if car.wheel_data.size()==4:
 			wheels[i].position.y = car.wheel_data[i].y
-	lamps.emission_energy_multiplier = 2.6 if braking else .23
+	lamps.emission_energy_multiplier = 3.5 if braking else (1. if lit else .08)
+	fronts.emission_energy_multiplier = 4. if lit else 0.
 
 func signal_lights(direction: int) -> void:
 	for i in 2:

@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float night;
 render_mode cull_disabled;
 uniform int layer = 0;
 uniform float reach = 450.;
@@ -40,6 +41,7 @@ void fragment() {
 			if (inset.x<.15 || inset.y<.18 || abs(f.x-.5)<.013 || abs(f.y-.32)<.012)
 				window = vec3(.038);
 			pigment = mix(pigment,window,fade);
+			EMISSION = vec3(.52,.33,.18)*night*fade*step(.63,light);
 			ROUGHNESS = .29;
 		}
 		if (p.y<.32) pigment *= .48;
@@ -53,6 +55,7 @@ void fragment() {
 		ROUGHNESS = .21+.18*noise;
 	} else if (layer == 3) {
 		pigment *= .72+.5*noise;
+		EMISSION = pigment*.19*night;
 	} else {
 		pigment *= .38+.55*wear+.32*noise;
 	}

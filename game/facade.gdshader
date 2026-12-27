@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float night;
 render_mode cull_disabled;
 uniform sampler2D sky_photo : filter_linear_mipmap, repeat_enable;
 uniform sampler2D bay : source_color, repeat_disable, filter_linear_mipmap;
@@ -94,6 +95,8 @@ void fragment(){
 					if(abs(local.x-.5)<.009 && fine>.3) pane=vec3(.014,.022,.024);
 				}
 				wall=pane;
+				if(seed>.61 && abs(local.x-.5)>.015)
+					EMISSION=vec3(.91,.56,.25)*night*(.1+.5*seed)*smoothstep(.12,.3,local.y);
 				ROUGHNESS=.22;
 			}
 		}

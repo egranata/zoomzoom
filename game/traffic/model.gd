@@ -99,7 +99,7 @@ func build(style:int) -> ArrayMesh:
 		wheel(side,1.33)
 		block(Vector3(.92*side,.44,-.76),Vector3(.19,.12,.17),TRIM)
 		block(Vector3(.737*side,(high+.35)/2,.14),Vector3(.07,high-.35,.101),TRIM)
-		block(Vector3(.57*side,.13,-2.14),Vector3(.39,.1,.065),Color("fff4ce"))
+		block(Vector3(.57*side,.13,-2.14),Vector3(.39,.1,.065),Color("fff4ce"),7)
 		block(Vector3(.56*side,.18,2.14),Vector3(.41,.115,.065),LENS,4)
 		for end in [-1.,1.]:
 			block(Vector3(.76*side,.15,end*2.11),Vector3(.12,.11,.12),Color("994311"),5 if side<0 else 6)

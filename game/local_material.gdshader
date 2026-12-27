@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float night;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -33,7 +34,7 @@ void fragment() {
 		ROUGHNESS = .14;
 		METALLIC = .32;
 		ALBEDO = pane;
-		EMISSION = pane*.18;
+		EMISSION = pane*.18 + night*vec3(.42,.28,.14)*blind;
 	} else {
 		vec2 st = abs(world_normal.y)>.72 ? world_pos.xz : vec2(world_pos.x+world_pos.z,world_pos.y);
 		float fine = 1.-smoothstep(.012,.09,max(length(dFdx(st)),length(dFdy(st))));

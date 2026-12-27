@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+global uniform float auto_lamps;
 
 instance uniform vec4 paint : source_color = vec4(1.);
 instance uniform float spin = 0.;
@@ -21,6 +22,7 @@ void fragment() {
 	ALBEDO = part == 1 ? paint.rgb : COLOR.rgb;
 	METALLIC = part == 1 ? .35 : .08;
 	ROUGHNESS = part == 1 || part == 3 ? .25 : .58;
-	if (part == 4) EMISSION = vec3(3.5,.035,.012) * lights.x;
+	if (part == 4) EMISSION = vec3(3.5,.035,.012) * max(lights.x,.31*auto_lamps);
+	if (part == 7) EMISSION = vec3(4.,3.6,2.7)*auto_lamps;
 	if (part == 5 || part == 6) EMISSION = vec3(4.,1.65,.015) * (part == 5 ? lights.y : lights.z);
 }

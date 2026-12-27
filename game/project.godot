@@ -17,3 +17,14 @@ common/physics_ticks_per_second=60
 [rendering]
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=1
+
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}
+auto_lamps={
+"type": "float",
+"value": 0.0
+}
