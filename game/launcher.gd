@@ -22,6 +22,7 @@ var list:ItemList
 var category:OptionButton
 var items := []
 var home := Control.new()
+var garage_button:Button
 var menu_error := ""
 
 func _ready():
@@ -44,6 +45,13 @@ func _ready():
 	label(home,"ZOOMZOOM     /     FREE DRIVE",Vector2(64,45),15,MINT)
 	label(home,"Where would you like to start?",Vector2(62,85),34,WHITE)
 	options = Geo.prefs().options
+	garage_button = button(home,"Garage","Garage   /   "+preload("res://vehicles.gd").MODELS[options.model].title,Vector2(327,29),Vector2(274,45))
+	garage_button.pressed.connect(func():
+		home.hide()
+		clear_panel()
+		planner = preload("res://garage.gd").new()
+		choices.add_child(planner)
+		planner.setup(self))
 	picker = preload("res://places/picker.gd").new()
 	picker.position = Vector2(64,160)
 	home.add_child(picker)

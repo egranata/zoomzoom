@@ -232,6 +232,9 @@ func launch(args: PackedStringArray):
 		else:
 			if "--prepared-only" not in OS.get_cmdline_user_args(): district.extend(place,travel,exterior)
 	car = load("res://car.gd").new()
+	car.configure(travel.get("model",0))
+	car.abs_enabled = travel.get("abs_enabled",true)
+	car.traction_control = travel.get("traction_control",true)
 	if district:
 		if approach>=district.start_points.size():
 			push_warning("US 93 catalog unavailable. Using Brooks and Reserve.")
@@ -244,6 +247,7 @@ func launch(args: PackedStringArray):
 	heading = -car.basis.z
 	world.add_child(car)
 	compact = preload("res://compact.gd").new()
+	compact.model = car.model
 	car.add_child(compact)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-37,-46,0)

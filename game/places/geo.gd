@@ -24,7 +24,7 @@ static func coordinates(lat:String,lon:String) -> Dictionary:
 	return p if valid(p) else {}
 
 static func prefs() -> Dictionary:
-	var state := {"recent":[],"saved":[],"search":{},"options":{"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
+	var state := {"recent":[],"saved":[],"search":{},"options":{"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
 	if FileAccess.file_exists(FILE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		if d is Dictionary:
@@ -36,6 +36,7 @@ static func prefs() -> Dictionary:
 							if typeof(value)==typeof(state.options[k]) or (typeof(state.options[k])==TYPE_INT and typeof(value)==TYPE_FLOAT): state.options[k] = value
 					elif key=="search": state.search = d.search
 					else: state[key] = d[key].filter(func(p): return p is Dictionary and valid(p))
+	state.options.model = clampi(int(state.options.model),0,2)
 	state.options.traffic = clampi(int(state.options.traffic),0,3)
 	state.options.quality = clampi(int(state.options.quality),0,2)
 	state.options.memory = clampi(int(state.options.memory),134217728,68719476736)

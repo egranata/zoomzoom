@@ -75,7 +75,7 @@ func launch():
 	if not budget.ok:
 		message.text = budget.message
 		return
-	menu.options = {"traffic":users.choice.selected,"pedestrians":users.pedestrians.button_pressed,"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled}
+	menu.options.merge({"traffic":users.choice.selected,"pedestrians":users.pedestrians.button_pressed,"photo":aerial.button_pressed,"quality":quality.selected,"memory":int(fields.Memory.text)*1048576,"transfer":int(fields.Transfer.text)*1048576,"online":online.button_pressed and not online.disabled},true)
 	var state:Dictionary = menu.Geo.prefs()
 	state.options = menu.options
 	if not menu.Geo.save(state):

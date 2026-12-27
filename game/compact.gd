@@ -1,5 +1,6 @@
 extends Node3D
 
+var model := 0
 var wheels: Array[Node3D] = []
 var indicators: Array[StandardMaterial3D] = []
 var lamps: StandardMaterial3D
@@ -61,7 +62,7 @@ func shell(rows: Array, mat: Material) -> void:
 	part(self, st.commit(), mat, Vector3.ZERO)
 
 func _ready() -> void:
-	var paint := finish("106aaa",.42,.23)
+	var paint := finish(preload("res://vehicles.gd").MODELS[model].color,.42,.23)
 	var glass := finish("1b3042",.29,.16)
 	var rubber := finish("13171c")
 	var trim := finish("29313b",.4)
@@ -71,8 +72,23 @@ func _ready() -> void:
 	lamps.emission_enabled = true
 	lamps.emission = Color("ff0a14")
 	shell([[-2.16,.73,-.30,.14],[-2.01,.87,-.36,.23],[-1.3,.90,-.36,.31],[-.87,.89,-.36,.36],[1.42,.90,-.36,.41],[2.05,.86,-.31,.36],[2.16,.74,-.26,.29]],paint)
-	shell([[-1.09,.83,.29,.46],[-.42,.71,.32,.865],[.65,.72,.34,.88],[1.46,.83,.34,.52],[1.57,.83,.34,.49]],glass)
-	shell([[-.49,.69,.75,.91],[.57,.72,.76,.94],[.84,.70,.74,.89]],paint)
+	if model==2:
+		shell([[-1.37,.81,.29,.41],[-.33,.70,.33,.70],[.38,.71,.34,.71],[1.72,.83,.35,.43]],glass)
+		shell([[-.48,.68,.59,.69],[.15,.70,.61,.76],[.62,.67,.56,.68]],paint)
+		block(self,Vector3(1.56,.08,.25),Vector3(0,-.38,2),rubber)
+		for x in range(-3,4):
+			block(self,Vector3(.035,.14,.32),Vector3(x*.20,-.37,2.02),trim)
+	elif model==1:
+		shell([[-1.18,.83,.29,.42],[-.52,.73,.31,.91],[.59,.74,.34,.93],[1.31,.81,.35,.44]],glass)
+		shell([[-.59,.72,.78,.93],[.59,.73,.78,.97],[.76,.71,.73,.87]],paint)
+		block(self,Vector3(.58,.12,.44),Vector3(0,.37,-1.54),trim)
+		block(self,Vector3(1.72,.07,.31),Vector3(0,.70,1.88),trim)
+		for side in [-1,1]:
+			block(self,Vector3(.07,.35,.19),Vector3(.61*side,.53,1.88),paint)
+			block(self,Vector3(.29,.29,.04),Vector3(.77*side,-.30,1.69),rubber)
+	else:
+		shell([[-1.09,.83,.29,.46],[-.42,.71,.32,.865],[.65,.72,.34,.88],[1.46,.83,.34,.52],[1.57,.83,.34,.49]],glass)
+		shell([[-.49,.69,.75,.91],[.57,.72,.76,.94],[.84,.70,.74,.89]],paint)
 	block(self,Vector3(1.52,.1,.16),Vector3(0,.38,1.98),paint)
 	block(self,Vector3(1.45,.12,.09),Vector3(0,-.205,2.13),trim)
 	block(self,Vector3(1.25,.22,.09),Vector3(0,-.075,-2.15),rubber)
@@ -93,8 +109,15 @@ func _ready() -> void:
 		block(self,Vector3(.19,.125,.155),Vector3(.705*s,.19,2.117),amber)
 		block(self,Vector3(.155,.104,.125),Vector3(.706*s,.115,-2.126),amber)
 		block(self,Vector3(.045,.048,.14),Vector3(1.013*s,.47,-.72),amber)
-		block(self,Vector3(.08,.51,.085),Vector3(.76*s,.59,.2),trim).rotation.z = .24*s
-		block(self,Vector3(.085,.13,.95),Vector3(.726*s,.646,1.03),paint).rotation.x = .48
+		if model!=0:
+			var pipe := CylinderMesh.new()
+			pipe.top_radius = .062
+			pipe.bottom_radius = .062
+			pipe.height = .24
+			part(self,pipe,alloy,Vector3(s*.57,-.267,2.09)).rotation.x = PI/2
+			block(self,Vector3(.065,.09,2.09),Vector3(.894*s,-.36,0),trim)
+		block(self,Vector3(.08,.34 if model==2 else .51,.085),Vector3(.76*s,.51 if model==2 else .59,.2),trim).rotation.z = .24*s
+		block(self,Vector3(.085,.13,.95),Vector3(.726*s,.55 if model==2 else .646,1.03),paint).rotation.x = .23 if model==2 else .48
 		block(self,Vector3(.19,.11,.18),Vector3(.923*s,.47,-.72),paint)
 		block(self,Vector3(.41,.115,.105),Vector3(.574*s,.19,2.12),lamps)
 		block(self,Vector3(.12,.055,.05),Vector3(.45*s,.17,2.16),white)
