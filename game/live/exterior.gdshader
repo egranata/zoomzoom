@@ -1,5 +1,6 @@
 shader_type spatial;
 global uniform float night;
+global uniform float road_wetness;
 render_mode cull_disabled;
 uniform int layer = 0;
 uniform float reach = 450.;
@@ -60,4 +61,12 @@ void fragment() {
 		pigment *= .38+.55*wear+.32*noise;
 	}
 	ALBEDO = pigment;
+	if (layer == 1 || layer == 3 || layer == 0) {
+		float film = road_wetness * smoothstep(.06,.58,wear+.15);
+		float sheen = film * (layer == 0 ? .32 : 1.);
+		ALBEDO *= 1.-.29*film;
+		ROUGHNESS = mix(ROUGHNESS,.13,sheen);
+		SPECULAR = .5+.36*sheen;
+		METALLIC = .17*sheen;
+	}
 }

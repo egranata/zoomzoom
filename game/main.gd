@@ -1,5 +1,7 @@
 extends Node3D
 
+var practice
+var spray
 var showers
 var lighting
 var conditions
@@ -225,7 +227,8 @@ func launch(args: PackedStringArray):
 		configure_region()
 		world.add_child(district)
 	else:
-		world.add_child(load("res://track.gd").new())
+		practice = load("res://track.gd").new()
+		world.add_child(practice)
 	var saved:Dictionary = menu.saved_trip if menu else {}
 	if saved:
 		if not live:
@@ -322,6 +325,9 @@ func launch(args: PackedStringArray):
 	lighting.setup(self)
 	showers = preload("res://rain.gd").new()
 	add_child(showers)
+	spray = preload("res://spray.gd").new()
+	add_child(spray)
+	car.wetness = conditions.weather.wetness
 	running = true
 	resume_check = saved.has("drive")
 	if saved: gps.restore(saved)
@@ -798,6 +804,12 @@ func _physics_process(_delta: float) -> void:
 		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
 		conditions.advance(_delta)
+		car.wetness = conditions.weather.wetness
+		RenderingServer.global_shader_parameter_set("road_wetness",car.wetness)
+		spray.sync(self)
+		if not district:
+			practice.road_material.roughness = lerpf(.96,.21,car.wetness)
+			practice.road_material.metallic = car.wetness*.29
 		if "L" in keys and not "L" in previous:
 			lighting.mode = (lighting.mode+1)%3
 			if not playback: condition_option("lights",lighting.mode)

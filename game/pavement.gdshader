@@ -1,5 +1,6 @@
 shader_type spatial;
 global uniform float night;
+global uniform float road_wetness;
 render_mode cull_disabled;
 
 // UV is continuous across the entire map. UV2.x advances once per lane,
@@ -56,5 +57,13 @@ void fragment() {
 		ALBEDO = vec3(0.38,0.36,0.32) * (0.65+0.59*rough+0.16*curb)
 				* (1.0-0.50*max(groove,edge)*close_range);
 		ROUGHNESS = 0.94;
+	}
+	if (layer == 0 || layer == 1 || layer == 3) {
+		float film = road_wetness * smoothstep(.06,.58,weather+.15);
+		float sheen = film * (layer == 3 ? .32 : 1.);
+		ALBEDO *= 1.-.29*film;
+		ROUGHNESS = mix(ROUGHNESS,.13,sheen);
+		SPECULAR = .5+.36*sheen;
+		METALLIC = .17*sheen;
 	}
 }

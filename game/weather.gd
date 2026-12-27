@@ -11,6 +11,7 @@ var rain := 0.
 var cloud := 0.
 var start_rain := 0.
 var start_cloud := 0.
+var wetness := 0.
 var wind_time := 0.
 
 func setup(options:Dictionary):
@@ -20,6 +21,7 @@ func setup(options:Dictionary):
 	age = BLEND
 	blend()
 	set_target(target)
+	wetness = rain
 	step = 0
 	wind_time = 0.
 
@@ -39,22 +41,24 @@ func advance(dt:float):
 	if not is_finite(dt) or dt<=0 or dt>86400.: return
 	# The weather progresses with driving time, independently of the sun.
 	wind_time = fposmod(wind_time+dt,600.)
-	age += dt
-	if changing:
-		while age>=90.:
-			var remaining := age-90.
-			age = BLEND
-			blend()
+	# A thin surface film accumulates faster than it dries. Split exactly
+	# at target changes so replay and resume agree across long steps.
+	while dt>0.:
+		var span := minf(dt,90.-age) if changing else dt
+		if age<BLEND: span = minf(span,minf(.25,BLEND-age))
+		var before := rain
+		age += span
+		blend()
+		wetness = clampf(wetness+span*((before+rain)*.035-.01),0.,1.)
+		dt -= span
+		if changing and age>=90.:
 			step += 1
-			var next := (target+1+int(hash(Vector2i(seed_value,step))&1))%3
-			set_target(next)
-			age = remaining
-	else: age = minf(age,BLEND)
-	blend()
+			set_target((target+1+int(hash(Vector2i(seed_value,step))&1))%3)
+		elif not changing: age = minf(age,BLEND)
 
 func snapshot() -> Dictionary:
 	return {"seed":seed_value,"changing":changing,"target":target,"age":age,"step":step,
-		"from_rain":start_rain,"from_cloud":start_cloud,"wind_time":wind_time}
+		"from_rain":start_rain,"from_cloud":start_cloud,"wind_time":wind_time,"wetness":wetness}
 
 static func valid(data:Variant) -> bool:
 	if not data is Dictionary or not data.get("changing") is bool: return false
@@ -63,6 +67,8 @@ static func valid(data:Variant) -> bool:
 	if data.target>2 or data.seed>999999 or data.step>2147483647: return false
 	for key in ["from_rain","from_cloud","age","wind_time"]:
 		if not data.get(key) is float or not is_finite(data[key]) or data[key]<0.: return false
+	var film = data.get("wetness",0.)
+	if not film is float or not is_finite(film) or film<0. or film>1.: return false
 	return data.from_rain<=1. and data.from_cloud<=1. and data.age<90. and data.wind_time<600.
 
 func restore(data:Dictionary):
@@ -75,6 +81,7 @@ func restore(data:Dictionary):
 	start_cloud = data.from_cloud
 	wind_time = data.wind_time
 	blend()
+	wetness = data.get("wetness",rain)
 
 func controls(row:Container,save:Callable):
 	var choice := OptionButton.new()

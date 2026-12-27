@@ -82,7 +82,7 @@ func _physics_process(dt:float):
 		slip = maxf(slip,absf(wheel.slip))
 	var road:float = levels.road*minf(1,speed/24.)
 	mix_voice("skid",road*.29*smoothstep(.08,.24,slip),.87+speed*.005)
-	mix_voice("asphalt",road*.21 if car.surface=="asphalt" else 0.,.68+speed*.019)
+	mix_voice("asphalt",road*(.21+.12*car.wetness) if car.surface=="asphalt" else 0.,.68+speed*.019)
 	mix_voice("gravel",road*.49 if car.surface=="dirt" else 0.,.52+speed*.023)
 	if not car.reset_pending and car.linear_velocity.distance_to(previous)>2.: impact = .58
 	previous = Vector3.ZERO if car.reset_pending else car.linear_velocity

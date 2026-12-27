@@ -28,3 +28,7 @@ auto_lamps={
 "type": "float",
 "value": 0.0
 }
+road_wetness={
+"type": "float",
+"value": 0.0
+}

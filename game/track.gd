@@ -10,6 +10,7 @@ const GOLD := Color("ffbe3a")
 const INK := Color("343740")
 const ARC := 96
 
+var road_material:StandardMaterial3D
 var paved := SurfaceTool.new()
 var soil := SurfaceTool.new()
 var paint := SurfaceTool.new()
@@ -53,6 +54,7 @@ func _finish(batch: SurfaceTool, label: String, physical := false) -> void:
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	material.roughness = 0.96
+	if label=="asphalt": road_material = material
 	if physical:
 		var noise := FastNoiseLite.new()
 		noise.frequency = 0.16

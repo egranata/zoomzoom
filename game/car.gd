@@ -284,7 +284,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var propulsion:float = motor * .5 * (spec.split if i<2 else 1.-spec.split)
 		var resistance := clampf(v * 12000, -braking - rolling, braking + rolling)
 		var slip := atan2(lateral, maxf(absf(v), 4.0))
-		var grip:float = load * (spec.dirt if dirt else lerpf(spec.dry,spec.wet,wetness))
+		var grip:float = load * (spec.dirt*(1.-wetness*.32) if dirt else lerpf(spec.dry,spec.wet,wetness))
 		if not abs_enabled and brake>0 and braking>grip: grip *= .78
 		if absf(propulsion)>grip:
 			if traction_control: propulsion = signf(propulsion)*grip

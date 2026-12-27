@@ -1,0 +1,16 @@
+extends SceneTree
+func _initialize():
+	var w = preload("res://weather.gd").new()
+	w.setup({})
+	w.set_target(2)
+	w.advance(12.)
+	assert(w.rain>w.wetness and w.wetness>0.)
+	w.advance(25.)
+	assert(w.wetness==1.)
+	w.set_target(0)
+	w.advance(17.)
+	assert(w.rain==0. and w.wetness>.75)
+	w.advance(111.)
+	assert(w.wetness==0.)
+	print("Film OK")
+	quit()
