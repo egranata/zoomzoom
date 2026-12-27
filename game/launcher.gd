@@ -42,7 +42,7 @@ func _ready():
 	side.position = Vector2(676,0)
 	side.size = Vector2(604,720)
 	home.add_child(side)
-	button(home,"Conditions","Time of day",Vector2(64,29),Vector2(245,45)).pressed.connect(conditions_panel)
+	button(home,"Conditions","Time and weather",Vector2(64,29),Vector2(245,45)).pressed.connect(conditions_panel)
 	label(home,"Where would you like to start?",Vector2(62,85),34,WHITE)
 	options = Geo.prefs().options
 	garage_button = button(home,"Garage","Garage   /   "+preload("res://vehicles.gd").MODELS[options.model].title,Vector2(327,29),Vector2(274,45))

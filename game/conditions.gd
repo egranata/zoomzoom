@@ -1,6 +1,7 @@
 extends RefCounted
 
 const RATES = [0,1,10,60,600]
+var weather := preload("res://weather.gd").new()
 var hour := 14.
 var rate := 1
 var latitude := 46.
@@ -12,6 +13,7 @@ var mapped := false
 var clock:Label
 
 func setup(game,light:DirectionalLight3D,environment:Environment):
+	weather.setup(game.travel)
 	sun = light
 	env = environment
 	mapped = game.district!=null
@@ -31,15 +33,18 @@ func set_hour(value:float):
 
 func advance(dt:float):
 	if dt<=0. or not is_finite(dt): return
+	weather.advance(dt)
 	set_hour(hour+fmod(dt,86400.)*rate/3600.)
 
 func snapshot() -> Dictionary:
-	return {"hour":hour,"rate":rate}
+	return {"hour":hour,"rate":rate,"weather":weather.snapshot()}
 
 static func valid(data:Variant) -> bool:
-	return data is Dictionary and data.get("hour") is float and is_finite(data.hour) and data.hour>=0 and data.hour<24 and data.get("rate") is int and data.rate in RATES
+	return data is Dictionary and data.get("hour") is float and is_finite(data.hour) and data.hour>=0 and data.hour<24 and data.get("rate") is int and data.rate in RATES and (not data.has("weather") or preload("res://weather.gd").valid(data.weather))
 
 func restore(data:Dictionary):
+	if data.has("weather"): weather.restore(data.weather)
+	else: weather.setup({})
 	rate = data.rate
 	set_hour(data.hour)
 
@@ -57,10 +62,14 @@ func update():
 	env.ambient_light_color = Color("708cbd").lerp(Color("c9dcff"),daylight)
 	env.ambient_light_energy = lerpf(.18,.46 if mapped else .55,daylight)
 	env.fog_light_color = Color("182b49").lerp(Color("ffae79").lerp(Color("bdd3df"),dusk),daylight)
+	sun.light_energy *= 1.-.85*weather.cloud
+	env.fog_density = (.00009 if mapped else .00065)+.00048*weather.cloud+.0038*weather.rain
+	env.fog_light_color = env.fog_light_color.lerp(Color("27374d").lerp(Color("97a6ad"),daylight),weather.cloud*.88)
+	sky.set_shader_parameter("cover",weather.cloud)
 	sky.set_shader_parameter("solar",direction)
 	sky.set_shader_parameter("day",daylight)
 	if clock:
-		clock.text = "%02d:%02d"%[floori(hour),floori(hour*60.)%60]
+		clock.text = "%02d:%02d"%[floori(hour),floori(hour*60.)%60]+"  ·  "+weather.NAMES[weather.target]
 
 func controls(host:Container,save:Callable):
 	var row := HBoxContainer.new()
@@ -84,3 +93,4 @@ func controls(host:Container,save:Callable):
 	speed.select(RATES.find(rate))
 	speed.item_selected.connect(func(i): rate = RATES[i]; save.call("rate",rate))
 	row.add_child(speed)
+	weather.controls(row,save)

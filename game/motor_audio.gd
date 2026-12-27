@@ -6,6 +6,7 @@ const RATE := 22050
 var voices := {}
 var levels := {}
 var car
+var weather
 var traffic
 var last_gear := 1
 var cut := 0.
@@ -18,7 +19,7 @@ func setup(driver,others,options:Dictionary):
 	traffic = others
 	for channel in ["engine","road","ambient"]:
 		levels[channel] = options.get(channel,70)*.01
-	for key in ["motor","intake","asphalt","gravel","skid","wind","traffic","bump"]:
+	for key in ["motor","intake","asphalt","gravel","skid","wind","traffic","bump","rain"]:
 		var voice := AudioStreamPlayer.new()
 		voice.stream = loop(key,car.spec.cylinders)
 		voice.volume_db = -80
@@ -50,6 +51,7 @@ static func loop(key:String,cylinders:int) -> AudioStreamWAV:
 			"intake": sample = .28*sin(phase*3)+.16*sin(phase*5)+mid*.38
 			"traffic": sample = low*1.4+.23*sin(t*84+.6*sin(t*4))
 			"skid": sample = .34*sin(720*t+sin(69*t)+.32*hiss)+mid*.4
+			"rain": sample = .34*hiss+.45*mid+.21*low
 			"wind": sample = low*1.7+mid*.12
 			"asphalt": sample = (mid-low)*.7+low*.64
 			"gravel": sample = (hiss-mid)*(.25 if rng.randf()>.01 else .96)+low
@@ -86,6 +88,7 @@ func _physics_process(dt:float):
 	previous = Vector3.ZERO if car.reset_pending else car.linear_velocity
 	mix_voice("bump",levels.road*impact,.65)
 	impact *= exp(-12.*dt)
+	if weather: mix_voice("rain",levels.ambient*.27*weather.rain,1.)
 	mix_voice("wind",levels.ambient*.31*smoothstep(4,65,speed),.6+speed*.009)
 	var nearby := 0.
 	var rate := 1.

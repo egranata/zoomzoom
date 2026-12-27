@@ -24,7 +24,7 @@ static func coordinates(lat:String,lon:String) -> Dictionary:
 	return p if valid(p) else {}
 
 static func prefs() -> Dictionary:
-	var state := {"recent":[],"saved":[],"search":{},"options":{"lights":0,"hour":14,"rate":1,"damage":true,"unlimited":true,"tank":100,"engine":70,"road":70,"ambient":70,"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
+	var state := {"recent":[],"saved":[],"search":{},"options":{"weather":0,"changing":false,"weather_seed":731,"lights":0,"hour":14,"rate":1,"damage":true,"unlimited":true,"tank":100,"engine":70,"road":70,"ambient":70,"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
 	if FileAccess.file_exists(FILE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		if d is Dictionary:
@@ -38,6 +38,8 @@ static func prefs() -> Dictionary:
 					else: state[key] = d[key].filter(func(p): return p is Dictionary and valid(p))
 	for channel in ["engine","road","ambient"]:
 		state.options[channel] = clampi(int(state.options[channel]),0,100)
+	state.options.weather = clampi(int(state.options.weather),0,2)
+	state.options.weather_seed = clampi(int(state.options.weather_seed),0,999999)
 	state.options.lights = clampi(int(state.options.lights),0,2)
 	state.options.hour = clampi(int(state.options.hour),0,23)
 	state.options.rate = int(state.options.rate)

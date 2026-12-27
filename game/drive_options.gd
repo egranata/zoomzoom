@@ -15,6 +15,7 @@ func setup(host):
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size",32)
 	add_child(heading)
+	conditions.weather.setup(options)
 	conditions.rate = options.rate
 	conditions.set_hour(options.hour)
 	conditions.controls(self,func(key,value): options[key] = value)

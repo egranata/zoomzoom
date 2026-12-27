@@ -1,5 +1,6 @@
 extends Node3D
 
+var showers
 var lighting
 var conditions
 var car
@@ -315,9 +316,12 @@ func launch(args: PackedStringArray):
 	motor_audio = preload("res://motor_audio.gd").new()
 	car.add_child(motor_audio)
 	motor_audio.setup(car,traffic,travel)
+	motor_audio.weather = conditions.weather
 	lighting = preload("res://lighting.gd").new()
 	add_child(lighting)
 	lighting.setup(self)
+	showers = preload("res://rain.gd").new()
+	add_child(showers)
 	running = true
 	resume_check = saved.has("drive")
 	if saved: gps.restore(saved)
@@ -887,7 +891,9 @@ func _process(delta: float) -> void:
 			banner.text = "Ready   /   Arrow to continue   /   Esc for menu"
 		else:
 			banner.text = "Preparing scenery…   /   Esc for menu"
-	if running and not get_tree().paused: view(delta)
+	if running and not get_tree().paused:
+		view(delta)
+		showers.sync(camera,conditions.weather,car.map_origin)
 
 func view(delta: float) -> void:
 	compact.sync(car,delta,brake)

@@ -6,6 +6,7 @@ func run():
 	var game = preload("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.menu.options.rate = 0
+	if "--rain" in OS.get_cmdline_user_args(): game.menu.options.weather = 2
 	game.menu.start_place(preload("res://places/geo.gd").places()[18])
 	for h in [14,18,0]:
 		game.conditions.set_hour(h)

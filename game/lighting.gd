@@ -48,7 +48,7 @@ func setup(game):
 
 func update(game,dt:float):
 	var darkness:float = 1.-game.conditions.daylight
-	var automatic := darkness>.38
+	var automatic:bool = darkness>.38 or game.conditions.weather.rain>.18
 	enabled = mode==1 or (mode==0 and automatic)
 	for beam in beams: beam.visible = enabled
 	game.compact.lit = enabled
