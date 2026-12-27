@@ -243,6 +243,7 @@ func focus(pos: Vector2, immediate := false) -> void:
 	pending.sort_custom(func(a,b): return tile_center(a).distance_squared_to(pos)>tile_center(b).distance_squared_to(pos))
 
 func _process(_delta: float) -> void:
+	var deadline := Time.get_ticks_usec()+2000
 	if not is_instance_valid(driver) or not driver.is_inside_tree(): return
 	if driver.get("reset_pending"): return
 	focus(Vector2(driver.position.x-position.x,driver.position.z-position.z))
@@ -254,7 +255,6 @@ func _process(_delta: float) -> void:
 		elif pressure_until>0 and now>=pressure_until:
 			pressure_until = 0
 			last_focus = Vector2(INF,INF)
-	var deadline := Time.get_ticks_usec()+2000
 	while pending and Time.get_ticks_usec()<deadline:
 		var key: Vector2i = pending.back()
 		build_chunk(key)
