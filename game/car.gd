@@ -12,11 +12,23 @@ var start_transform := Transform3D(Basis.IDENTITY,SPAWN)
 const TYRE := 0.32
 const WHEELS := [Vector3(-0.77, 0, -1.33), Vector3(0.77, 0, -1.33),
 	Vector3(-0.77, 0, 1.33), Vector3(0.77, 0, 1.33)]
-const RATIOS := [13.0, 8.0, 5.3, 4.0, 3.1, 2.6]
-const SHIFT := [13.0, 23.0, 33.0, 43.0, 51.0]
-const SPRING := 33000.0
-const DAMPER := 3600.0
-const WEIGHT := 1340.0 * 9.81
+const Models = preload("res://vehicles.gd").MODELS
+var model := 0
+var spec: Dictionary = Models[0]
+var wetness := 0.
+var abs_enabled := true
+var traction_control := true
+
+func configure(index:int):
+	model = clampi(index,0,Models.size()-1)
+	spec = Models[model]
+
+func drive_force(speed:float, ratio:float) -> float:
+	var band := clampf((rpm-850.)/3000.,0.,2.)
+	var lo := mini(1,int(band))
+	var torque := lerpf(spec.torque[lo],spec.torque[lo+1],band-lo)
+	var wheel_force := minf(spec.launch,torque*ratio/TYRE)
+	return minf(wheel_force,spec.kw*850./maxf(speed,1.))
 
 var wheel_data: Array = []
 var gear := 1
@@ -43,10 +55,10 @@ var reset_target: Transform3D
 var query := PhysicsRayQueryParameters3D.new()
 
 func _ready() -> void:
-	mass = 1340
+	mass = spec.kg
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, -0.08, -0.16)
-	inertia = Vector3(2100, 2350, 590)
+	center_of_mass = Vector3(0, spec.clearance-.285, (.5-spec.front)*2.66)
+	inertia = Vector3(2100, 2350, 590)*mass/1340.
 	can_sleep = false
 	continuous_cd = true
 	linear_damp_mode = DAMP_MODE_REPLACE
@@ -55,9 +67,9 @@ func _ready() -> void:
 	angular_damp = 0.1
 	var chassis := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.72, 0.77, 4.14)
+	shape.size = spec.size
 	chassis.shape = shape
-	chassis.position.y = 0.04
+	chassis.position.y = spec.clearance + shape.size.y*.5 - .55
 	add_child(chassis)
 	# Other cars exchange impulses with the chassis. Suspension only
 	# samples the road and scenery, never the roof of another vehicle.
@@ -143,18 +155,19 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var speed := absf(speed_mps)
 	var dt := state.step
 	# Full keyboard lock is for parking. At speed, limit curvature and slew.
-	var limit := 0.57 / (1.0 + 0.021 * speed * speed)
+	var weight := mass*9.81
+	var limit:float = spec.steering*0.57 / (1.0 + 0.021 * speed * speed)
 	var slew := 3.0 if steer * turn <= 0 else 1.8
 	steer = move_toward(steer, turn * limit, slew * limit * dt)
 	if gear > 0:
-		if gear < 6 and speed > SHIFT[gear - 1]:
+		if gear < 6 and speed * spec.ratios[gear-1] > 205.:
 			gear += 1
-		elif gear > 1 and speed < SHIFT[gear - 2] - 2.0:
+		elif gear > 1 and speed * spec.ratios[gear-2] < 182.:
 			gear -= 1
-	var ratio: float = RATIOS[maxi(gear - 1, 0)]
+	var ratio: float = spec.ratios[maxi(gear - 1, 0)]
 	rpm = maxf(850, speed / TYRE * ratio * 60 / TAU)
-	var max_speed := 12.0 if gear < 0 else 57.6
-	var motor := minf(4700.0, 98000.0 / maxf(speed, 1.0))
+	var max_speed := 12.0 if gear < 0 else float(spec.mph)*.44704+1.35
+	var motor := drive_force(speed,ratio)
 	motor *= clampf((max_speed - speed) / 2.0, 0, 1)
 	if cruise_active and speed_mps < 0.0:
 		cancel_cruise()
@@ -162,17 +175,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		# Estimate rolling, aerodynamic and grade forces. Limit changes in
 		# acceleration so downhill correction and throttle release are gentle.
 		var rolling_mu := 0.048 if surface == "dirt" else 0.012
-		var drag := 0.39 * speed * speed
-		var grade := forward.y * WEIGHT
-		var request := (cruise_speed - speed_mps) * mass * 1.5 + drag + WEIGHT * rolling_mu + grade
+		var drag := float(spec.drag) * speed * speed
+		var grade := forward.y * weight
+		var request := (cruise_speed - speed_mps) * mass * 1.5 + drag + weight * rolling_mu + grade
 		var target := clampf(request, -2.4 * mass, minf(motor, 2.5 * mass))
 		cruise_force = move_toward(cruise_force, target, dt * mass * 5.0)
 		throttle = clampf(cruise_force / maxf(1.0, motor), 0, 1)
-		brake = clampf(-cruise_force / 14800.0, 0, 1)
+		brake = clampf(-cruise_force / spec.brakes, 0, 1)
 	elif manual_power:
 		cruise_force = 0.0
 	motor *= throttle * (-0.7 if gear < 0 else 1.0)
-	state.apply_central_force(-velocity * velocity.length() * 0.39)
+	state.apply_central_force(-velocity * velocity.length() * spec.drag)
 	wheel_data.clear()
 	var on_dirt := 0
 	var touching := 0
@@ -180,7 +193,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	for i in 4:
 		var mount: Vector3 = pose * WHEELS[i]
 		query.from = mount + pose.basis.y * 0.15
-		query.to = mount - pose.basis.y * 0.71
+		query.to = mount - pose.basis.y * (.55+spec.travel)
 		var hit := state.get_space_state().intersect_ray(query)
 		if hit.is_empty():
 			wheel_data.append({"y": -0.39, "load": 0.0, "slip": 0.0, "force": 0.0, "surface": "air"})
@@ -194,8 +207,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var offset := contact - pose.origin
 		var local_v := velocity + state.angular_velocity.cross(offset - pose.basis * center_of_mass)
 		var dist := (mount - contact).dot(pose.basis.y)
-		var preload_n := WEIGHT * (0.28 if i < 2 else 0.22)
-		var load := clampf(preload_n + SPRING * (0.55 - dist) - DAMPER * local_v.dot(normal), 0, 15500)
+		var preload_n:float = weight * .5 * (spec.front if i < 2 else 1.-spec.front)
+		var load := clampf(preload_n + spec.spring * (0.55 - dist) - spec.damping * local_v.dot(normal), 0, 15500)
 		var along := forward.slide(normal).normalized()
 		if i < 2:
 			along = along.rotated(normal, steer)
@@ -203,13 +216,17 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var v := local_v.dot(along)
 		var lateral := local_v.dot(right)
 		var rolling := (0.048 if dirt else 0.012) * load
-		var braking := brake * (4300 if i < 2 else 3100)
+		var braking:float = brake * spec.brakes * (.29 if i<2 else .21)
 		if parking and i >= 2:
 			braking += 5400
-		var propulsion := motor * 0.5 if i < 2 else 0.0
+		var propulsion:float = motor * .5 * (spec.split if i<2 else 1.-spec.split)
 		var resistance := clampf(v * 12000, -braking - rolling, braking + rolling)
 		var slip := atan2(lateral, maxf(absf(v), 4.0))
-		var grip := load * (0.60 if dirt else 1.0)
+		var grip:float = load * (spec.dirt if dirt else lerpf(spec.dry,spec.wet,wetness))
+		if not abs_enabled and brake>0 and braking>grip: grip *= .78
+		if absf(propulsion)>grip:
+			if traction_control: propulsion = signf(propulsion)*grip
+			else: grip *= .74
 		# One friction circle per tire. Braking and cornering share available grip.
 		var tire := Vector2(propulsion - resistance, -slip * 36000).limit_length(grip)
 		state.apply_force(normal * load + along * tire.x + right * tire.y, offset)
@@ -222,5 +239,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			var upright := Basis(Vector3.UP,atan2(-forward.x,-forward.z))
 			safe_poses.append(Transform3D(upright,pose.origin+map_origin+Vector3.UP*.14))
 			if safe_poses.size()>3: safe_poses.pop_front()
-	# Reference 60 mph cruise uses about 11.75 kW at the wheels.
-	fuel_used_l += dt * (0.75 / 3600.0 + power / 7100000.0)
+	# Match reference cruise flow at 60 mph with a separate idle term.
+	var reference_kw:float = (.012*weight+spec.drag*26.8224**2)*26.8224/1000.
+	var flow:float = .75 + power/(reference_kw*1000.)*(60.*3.78541/spec.mpg-.75)
+	fuel_used_l += dt*flow/3600.

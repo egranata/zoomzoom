@@ -18,6 +18,9 @@ func check(ok: bool, name: String) -> void:
 
 
 func _initialize() -> void:
+	if OS.get_cmdline_user_args():
+		car.configure(int(OS.get_cmdline_user_args()[0]))
+	print(car.spec.title)
 	var floor_shape := CollisionShape3D.new()
 	var slab := BoxShape3D.new()
 	slab.size = Vector3(80, 1, 12000)
@@ -39,8 +42,8 @@ func _physics_process(_delta: float) -> bool:
 			sixty = float(ticks - 60) / 60
 		if ticks == 3660:
 			top = mph
-			check(absf(sixty - 8.5) <= 0.85, "acceleration")
-			check(absf(top - 125) <= 6.25, "top speed")
+			check(absf(sixty - car.spec.seconds) <= car.spec.seconds*.10, "acceleration")
+			check(absf(top - car.spec.mph) <= car.spec.mph*.05, "top speed")
 			print("0-60 s=", sixty, " top mph=", mph," pos=",car.position)
 			car.recover()
 	elif ticks < 4450:
@@ -55,10 +58,12 @@ func _physics_process(_delta: float) -> bool:
 	elif ticks == 5250:
 		mpg = (-car.position.z - distance) / 1609.344 * 3.78541 / (car.fuel_used_l - gas)
 		print("mpg=",mpg, " current mph=",mph)
-		check(absf(mpg - 34) <= 3.4 and absf(mph - 60) < 1, "fuel economy")
+		check(absf(mpg - car.spec.mpg) <= car.spec.mpg*.1 and absf(mph - 60) < 1, "fuel economy")
 		distance = -car.position.z
 	elif ticks < 5430:
-		car.command(false, true, false, false, false)
+		if absf(mph)<.3: car.command(false,false,false,false,false)
+		else:
+			car.command(false, true, false, false, false)
 	elif ticks == 5430:
 		stop_distance = -car.position.z - distance
 		print("dry 60-0 m=", stop_distance)
