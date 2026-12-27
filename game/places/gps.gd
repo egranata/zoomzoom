@@ -509,18 +509,19 @@ func save_trip():
 	save.disabled = result.ok
 
 func restore(trip:Dictionary):
+	if trip.get("free_drive",false): return
 	drive.roads = trip.get("graph",{})
 	candidate = trip.destination
 	pending = trip.route
-	accept()
+	accept(trip.get("cursor",0))
 
-func accept():
+func accept(index:=0):
 	if not pending: return
 	destination = candidate
 	route = pending
 	route.erase("roads")
 	pending = {}
-	cursor = 0
+	cursor = index
 	missed = 0
 	remaining = route.length
 	next_eta = 0

@@ -5,7 +5,7 @@ const Stream = preload("res://highway_stream.gd")
 
 # Save the paused preview, not the launch address. A driver can have crossed
 # many tiles (and moved the physics origin) before choosing a destination.
-func capture(gps) -> Dictionary:
+func capture(gps,checkpoint:=false) -> Dictionary:
 	var game = gps.game
 	var gen = game.generator()
 	var pos:Vector2 = gps.position2()
@@ -15,33 +15,47 @@ func capture(gps) -> Dictionary:
 		if Geo.project(game.district.data.origin,place).distance_to(pos)<100:
 			origin.label = place.label
 			break
-	var path:Dictionary = gps.pending.duplicate()
+	var start := Transform3D(Basis(Vector3.UP,game.car.rotation.y),game.car.map_position)
+	if game.car.reset_pending or game.car.basis.y.y<.88 or not preload("res://roadside.gd").clear_pose(game.car,start,null,false):
+		return _result(false,"Move to a clear, level spot before saving.")
+	var free_drive:bool = checkpoint and not gps.route
+	var path:Dictionary = (gps.route if checkpoint else gps.pending).duplicate()
+	var destination:Dictionary = gps.destination if checkpoint else gps.candidate
+	var cache = gps.drive if checkpoint else gps.draft
+	var streets:PackedVector2Array = gps.loaded_roads() if checkpoint else gps.pending.roads
+	if free_drive:
+		path = {"points":PackedVector2Array([pos]),"length":0.}
+		destination = origin
 	path.erase("roads")
-	if path.points.size()<2 or not Geo.valid(origin):
+	if (not free_drive and path.points.size()<2) or not Geo.valid(origin):
 		return _result(false,"Choose a longer drive to save.")
 	var snapshot := {
-		"format":1,"origin":origin,"destination":gps.candidate,"route":path,
-		"goal":Geo.project(game.district.data.origin,gps.candidate),
-		"streets":preview_streets(path.points,gps.pending.roads),
-		"start":Transform3D(Basis(Vector3.UP,game.car.rotation.y),game.car.map_position),
+		"format":1,"origin":origin,"destination":destination,"route":path,
+		"goal":Vector2.INF if free_drive else Geo.project(game.district.data.origin,destination),
+		"drive":preload("res://places/drive_state.gd").capture(game),
+		"free_drive":free_drive,"cursor":gps.cursor if checkpoint and not free_drive else 0,
+		"streets":preview_streets(path.points,streets),
+		"start":start,
 		"host":300 if game.live else (200 if stream.city else (100 if stream.grid else 0)),
 		"bands":{},"tiles":{},"graph":{},"photo":false,"version":"","generated":gen!=null,
 		"anchor":origin,"base":"" if game.live else base_sha
 	}
 	if gen:
-		snapshot.photo = gen.settings.photo if gps.draft.photo==null else gps.draft.photo
+		snapshot.photo = gen.settings.photo if cache.photo==null else cache.photo
 		snapshot.version = gen.settings.version
 		if game.live:
 			# Keep the original Mercator chart even after leaving its first tile.
 			snapshot.anchor = {"lat":gen.settings.lat,"lon":gen.settings.lon,"label":"Chart origin"}
 		var line := PackedVector2Array([pos])
-		line.append_array(path.points)
+		line.append_array(path.points.slice(snapshot.cursor))
 		for key in preload("res://places/drive_cache.gd").corridor(gen,line):
-			if not gps.draft.protected.has(key): return _result(false,"Missing start scenery. Move closer to the road and preview again.")
-			snapshot.tiles[key] = gps.draft.protected[key]
+			var tile:Dictionary = gen.tiles.get(key,{})
+			var spec:Dictionary = cache.protected.get(key,gen.settings.get("saved_tiles",{}).get(key,tile.get("object",{})))
+			if not spec: return _result(false,"Missing start scenery. Move closer to the road and preview again.")
+			snapshot.tiles[key] = spec
 			# Preserve the remote graph used by GPS after a wrong turn.
 			# Only nearby meshes will be resident when the trip reopens.
-			snapshot.graph[key] = gps.draft.roads[key]
+			snapshot.graph[key] = cache.roads.get(key,tile.get("roads",[]))
 	if not game.live:
 		var points := [pos]
 		points.append_array(Array(path.points))
@@ -97,6 +111,10 @@ func _publish(snapshot:Dictionary) -> Dictionary:
 		if not stream.write_verified(ROOT+sha+".bin",pending[sha],{"sha":sha,"size":objects[sha]}):
 			return _result(false,"Could not write the trip. Check free space.")
 	var title := "%s   →   %s   ·   %.1f mi"%[snapshot.origin.label,snapshot.destination.label.left(42),snapshot.route.length/1609.344]
+	if snapshot.get("free_drive",false):
+		title = "%s   ·   Free drive"%snapshot.origin.label
+	if snapshot.has("drive"):
+		title += "   ·   "+preload("res://vehicles.gd").MODELS[snapshot.drive.options.model].title+"   ·   %.1f mi driven"%(snapshot.drive.distance/1609.344)
 	data.saved[key] = {"objects":objects,"title":title,"catalog":catalog_sha}
 	if not _save(data): return _result(false,"Could not update the offline map index.")
 	return _result(true,"Saved for offline driving. Open Saved trips from the start screen.")
@@ -133,7 +151,16 @@ func _read_trip(key:String,full:bool) -> Dictionary:
 		if sha==key: bytes = chunk
 	var trip = bytes_to_var(bytes)
 	if not trip is Dictionary or trip.get("format")!=1: return {"error":"Unsupported saved trip format."}
-	if not trip.get("start") is Transform3D or not trip.get("route") is Dictionary or not trip.route.get("points") is PackedVector2Array or trip.route.points.size()<2:
+	if not trip.get("start") is Transform3D or not trip.get("free_drive",false) is bool:
+		return {"error":"Damaged saved position. Choose another trip."}
+	var axes:Basis = trip.start.basis
+	if not trip.start.is_finite() or not axes.y.is_equal_approx(Vector3.UP) or not is_equal_approx(axes.determinant(),1.) or not (axes.transposed()*axes).is_equal_approx(Basis.IDENTITY):
+		return {"error":"Damaged saved position. Choose another trip."}
+	if not trip.get("route") is Dictionary or not trip.route.get("points") is PackedVector2Array or trip.route.points.size()<(1 if trip.get("free_drive",false) else 2):
+		return {"error":"Damaged saved route. Remove this trip and prepare it again."}
+	if trip.has("drive") and not preload("res://places/drive_state.gd").valid(trip.drive):
+		return {"error":"Damaged vehicle state. Choose another trip."}
+	if not trip.get("cursor",0) is int or trip.get("cursor",0)<0 or trip.get("cursor",0)>maxi(0,trip.route.points.size()-2):
 		return {"error":"Damaged saved route. Remove this trip and prepare it again."}
 	var expected := {key:float(bytes.size())}
 	for spec in trip.tiles.values()+trip.bands.values():

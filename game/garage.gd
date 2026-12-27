@@ -51,6 +51,13 @@ func setup(host):
 		slider.value_changed.connect(func(value): settings[channel] = int(value))
 		add_child(slider)
 	notice = menu.label(self,"Choose a car to apply these settings.",Vector2(56,646),16,menu.MUTED)
+	var trial:Button = menu.button(self,"Blind","Blind test on track",Vector2(720,632),Vector2(288,45))
+	trial.tooltip_text = "Drive an unidentified car. Pause to reveal it. Garage changes are temporary."
+	trial.pressed.connect(func():
+		if menu.planner!=self: return
+		menu.options = settings.duplicate()
+		menu.options.blind = true
+		menu.launch(-1))
 	menu.button(self,"Cancel","Cancel",Vector2(1040,632),Vector2(184,45)).pressed.connect(leave)
 
 func toggle(key:String,title:String,x:int,y:int):

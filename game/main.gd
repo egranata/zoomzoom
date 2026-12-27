@@ -1,6 +1,8 @@
 extends Node3D
 
 var car
+var trial_order := []
+var resume_check := false
 var motor_audio
 var compact
 var camera: Camera3D
@@ -134,6 +136,12 @@ func show_menu() -> void:
 
 func choose(start: int):
 	travel = menu.options.duplicate()
+	if travel.get("blind",false):
+		if trial_order.is_empty():
+			trial_order = [0,1,2]
+			trial_order.shuffle()
+		travel.merge({"model":trial_order.pop_back(),"damage":false,"unlimited":true},true)
+	if menu.saved_trip.has("drive"): travel.merge(menu.saved_trip.drive.options,true)
 	if menu.offline_start: travel.online = false
 	approach = start%100 if start>=100 else maxi(0,start)
 	var trip := PackedStringArray(["--track" if start<0 else ("--seattle" if start>=200 else ("--elko" if start>=100 else "--missoula"))])
@@ -258,7 +266,7 @@ func launch(args: PackedStringArray):
 	heading = -car.basis.z
 	world.add_child(car)
 	compact = preload("res://compact.gd").new()
-	compact.model = car.model
+	compact.model = 0 if travel.get("blind",false) else car.model
 	car.add_child(compact)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-37,-46,0)
@@ -299,6 +307,7 @@ func launch(args: PackedStringArray):
 		traffic = preload("res://traffic/traffic.gd").new()
 		district.add_child(traffic)
 		traffic.density = UserOptions.LEVELS[traffic_choice.selected]
+		if saved.has("drive"): traffic.seed_value = saved.drive.seed
 		traffic.setup(self)
 		pedestrians = preload("res://traffic/pedestrians.gd").new()
 		district.add_child(pedestrians)
@@ -309,7 +318,9 @@ func launch(args: PackedStringArray):
 	car.add_child(motor_audio)
 	motor_audio.setup(car,traffic,travel)
 	running = true
+	resume_check = saved.has("drive")
 	if saved: gps.restore(saved)
+	if resume_check: preload("res://places/drive_state.gd").restore(self,saved.drive)
 	view(1.0)
 	if district: guard_scenery(Vector2(car.map_position.x,car.map_position.z),true)
 
@@ -435,7 +446,7 @@ func retry_scenery() -> bool:
 		car.start_transform = district.spawn(approach)
 		if not district.available(blocked_at): return false
 		car.recover()
-		street_map.reset_trail(true)
+		street_map.reset_trail(not resume_check)
 		heading = -car.start_transform.basis.z
 		turn_signal = 0
 		preview = approach in [10,11]
@@ -519,7 +530,33 @@ func road_options(layer:CanvasLayer):
 			for other in traffic.cars: other.damage = 0.
 		save_road_options())
 	row.add_child(damage_choice)
-	traffic_panel.add_child(row)
+	var controls := VBoxContainer.new()
+	controls.add_child(row)
+	if travel.get("blind",false):
+		row.hide()
+		var reveal := Button.new()
+		reveal.name = "Reveal"
+		reveal.text = "Blind test    /    Reveal car"
+		reveal.pressed.connect(func():
+			reveal.text = car.spec.title+"    /    Esc for menu"
+			reveal.disabled = true)
+		controls.add_child(reveal)
+	if district and not playback:
+		var save := Button.new()
+		save.name = "Checkpoint"
+		save.text = "Save current drive"
+		save.pressed.connect(func():
+			if not get_tree().paused or not traffic_panel.visible: return
+			var source = generator().cache if live else district.stream
+			var store = preload("res://places/saved_trips.gd").new(source,not live)
+			var result:Dictionary = store.capture(gps,true)
+			save.text = result.message
+			save.disabled = result.ok)
+		controls.add_child(save)
+		traffic_panel.visibility_changed.connect(func():
+			save.text = "Save current drive"
+			save.disabled = false)
+	traffic_panel.add_child(controls)
 	layer.add_child(traffic_panel)
 	traffic_panel.position = Vector2(640-traffic_panel.get_combined_minimum_size().x*.5,184)
 	traffic_panel.hide()
@@ -720,6 +757,13 @@ func _physics_process(_delta: float) -> void:
 	if playback and not blocked_at.is_finite() and "P" in keys and not "P" in previous:
 		get_tree().paused = not get_tree().paused
 	if not get_tree().paused:
+		if resume_check:
+			if car.reset_pending: return
+			if not Roadside.clear_pose(car,car.start_transform,traffic,false):
+				show_menu()
+				menu.picker.notice.text = "Saved position obstructed. Choose another drive."
+				return
+			resume_check = false
 		var target = car.rollover_target(_delta)
 		if target!=null:
 			if district:

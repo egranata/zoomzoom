@@ -18,6 +18,12 @@ The first run downloads Godot 4.5.1, its export templates (about 1.36 GB), and t
 
 To rebuild after pulling changes, run `tools/bootstrap.sh`, then `tools/export.sh` and `./drive.sh`. The launcher reuses an existing export. Keep the files in `dist/` together.
 
+## Choose a car
+
+Open **Garage** to compare the compact, rally sedan and sports coupe. Set ABS, traction control, damage, gas and the three sound levels, then click **Choose** or **Selected** to apply. **Blind test on track** gives the cars a common appearance and shuffles the order. Press Esc and choose **Reveal car** after making your guess. The test uses unlimited gas and disables damage. It leaves your saved preferences unchanged.
+
+![Garage and driving options](reports/scenery/m6-garage.png)
+
 ## Choose a drive
 
 Choose **Address or place** or **Coordinates**. Type a location and select **Drive there**. Search checks local names, recent places and previous results. Enable online lookup for other addresses. Choose among matching results before driving. The game selects nearby pavement and prefers installed coverage.
@@ -62,7 +68,7 @@ The game builds nearby scenery as you drive. Roads and terrain use real geograph
 
 Open **Settings** before starting or press **Esc** while driving to choose **Off**, **Light**, **Normal** or **Busy** traffic. The choice is saved for future drives. Normal is the default. Signals continue cycling with traffic off. The test track and input recordings and replays stay traffic-free. Use `--no-traffic` for automated drives that need clear roads.
 
-Try Brooks and Reserve in Missoula for signal cycles or I-80 in Elko for merging. Traffic follows the local road network. Lane counts, speeds and controls are simulated when map data is incomplete. Nearby cars brake for obstructions. After contact, cars exchange momentum, flash their hazards and wait for clearance before rejoining. There are no penalties or collision rewards.
+Try Brooks and Reserve in Missoula for signal cycles or I-80 in Elko for merging. Traffic follows the local road network. Lane counts, speeds and controls are simulated when map data is incomplete. Nearby cars brake for obstructions. After contact, cars exchange momentum, flash their hazards and wait for clearance before rejoining if still drivable. There are no penalties or collision rewards.
 
 Use **Pedestrians** beside the traffic selector to switch walkers on or off. Traffic **Off** temporarily clears both cars and walkers. Try Downtown Elko or Westlake Avenue in Seattle and watch a marked crossing through a signal cycle. Pedestrians walk along clear sidewalk stretches and wait for a safe crossing. If a car encroaches they move out of its path. No injuries are depicted.
 
@@ -71,6 +77,8 @@ Use **Pedestrians** beside the traffic selector to switch walkers on or off. Tra
 Press **G** or click **Set GPS**. Click a road on the preview map to set a destination, or enter an address, place or coordinates and choose **Preview route**. The green dot marks your car and the red dot marks the destination. Review the distance to nearby pavement, then choose **Start navigation**. Use **M** to toggle the map. The blue line shows the planned drive. GPS updates the next turn and remaining distance, recalculates after a missed turn and clears the route on arrival.
 
 Drag the preview to pan, scroll to zoom at the pointer or use **+** and **−**. **Fit** returns to the whole route or your starting position. The coordinates above the map follow the pointer. Opening GPS during navigation shows the remaining route.
+
+For a checkpoint on a mapped drive, press **Esc → Save current drive**. You can save with or without a destination. Reopen it through **Saved trips → Drive offline**. The car starts stationary with its saved fuel, condition, mileage, camera and driving options. Save on clear, level ground. The practice track has no checkpoints.
 
 Choose **Save trip** from a finished GPS preview to keep the current car location, destination, route and scenery for offline use. On the start screen, open **Saved trips**, select a drive to inspect its route, then choose **Drive offline**. Panning and zooming here leave the saved route unchanged. Guidance starts automatically at the saved origin. **Remove** asks for confirmation and releases only that trip’s storage reservation. See [saved trips](reports/saved-trips.md) for storage and offline limits.
 
@@ -108,7 +116,7 @@ To reuse the route offline, keep the same aerial setting, leave online access of
 
 ## Vision and roadmap
 
-The [game vision](docs/vision.md) describes a road trip simulator with different vehicles, weather, traffic, fuel stops and optional damage. The **current prototype** has one compact car and prepared regions in Montana, Nevada and Washington. The game can generate nearby areas from public data. See the [milestone roadmap](docs/milestones.md) for remaining coverage and quality goals.
+The [game vision](docs/vision.md) describes a road trip simulator with different vehicles, weather, traffic, fuel stops and optional damage. The **current prototype** has three cars and prepared regions in Montana, Nevada and Washington. The game can generate nearby areas from public data. See the [milestone roadmap](docs/milestones.md) for remaining coverage and quality goals.
 
 For development, see the [architecture](docs/architecture.md), [world generation pipeline](docs/world.md), [scenery authoring guide](docs/scenery-agent.md) and [validation drives](docs/validation.md).
 

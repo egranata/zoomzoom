@@ -152,6 +152,8 @@ Add the rally sedan and coupe, garage comparisons, detailed meshes, engine and s
 
 **Exit** when all cars meet calibration targets and are distinguishable in blind driving trials. Demonstrate depletion, refueling, disabled player and AI vehicles and recovery in all three regions.
 
+[M6 implementation and human review guide](../reports/M6.md) · [Independent checkpoint review](../reports/review-m66.md). Human identification and listening remain open.
+
 ## M7 · Drive through changing conditions
 
 Implement time controls, sky, lights, material wetness, rain, visibility, tire response and adaptive AI. Finish regional art, shadows, reflective markings, ambient sound and camera polish. Profile the full stress scene early in this milestone.
