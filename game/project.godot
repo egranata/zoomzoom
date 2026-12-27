@@ -32,3 +32,7 @@ road_wetness={
 "type": "float",
 "value": 0.0
 }
+overlook={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://overlook.gdshaderinc"
 global uniform float night;
 render_mode cull_disabled;
 uniform sampler2D sky_photo : filter_linear_mipmap, repeat_enable;
@@ -12,6 +13,7 @@ float hash(vec2 p){
 	return fract((q.x+q.y)*q.z);
 }
 void fragment(){
+	if (overlook.w>.5 && fade_roof((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,CAMERA_POSITION_WORLD,FRAGCOORD.xy)) discard;
 	vec3 wall=pow(COLOR.rgb,vec3(2.2));
 	vec2 xy=UV;
 	float height=UV2.x;

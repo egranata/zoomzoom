@@ -1,4 +1,6 @@
 shader_type spatial;
+global uniform float road_wetness;
+#include "res://overlook.gdshaderinc"
 render_mode cull_disabled;
 uniform sampler2D cover : repeat_disable, filter_linear_mipmap;
 uniform sampler2D bay : source_color, repeat_disable, filter_linear_mipmap;
@@ -10,6 +12,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (overlook.w>.5 && fade_roof((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,CAMERA_POSITION_WORLD,FRAGCOORD.xy)) discard;
 	vec2 p = world.xz;
 	vec3 mask = texture(cover,(p+vec2(9600.,14400.))/vec2(24000.,32000.)).rgb;
 	float grain = fract(52.982 * fract(dot(floor(p*4.),vec2(.06711,.00584))));
@@ -27,5 +30,8 @@ void fragment() {
 	vec3 lake = mix(vec3(.018,.08,.105), vec3(.13,.25,.32),pow(1.-abs(dot(NORMAL,VIEW)),3.));
 	ALBEDO = mix(land*(.93+.14*grain),lake*(1.+.14*wave),water);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX)*vec3(.032*wave,0.,.016*sin(p.y*5.+TIME))*water);
-	ROUGHNESS = mix(.91,.23,water);
+	float swell = sin(world.x*5.7+world.z*2.6+TIME*3.);
+	NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(.025*swell,0.,.03*wave)*road_wetness*water);
+	ALBEDO *= 1.-road_wetness*(.23-.12*water);
+	ROUGHNESS = mix(.91-.39*road_wetness,.23+.06*road_wetness,water);
 }

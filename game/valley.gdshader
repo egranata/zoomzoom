@@ -1,4 +1,6 @@
 shader_type spatial;
+global uniform float road_wetness;
+#include "res://overlook.gdshaderinc"
 render_mode cull_disabled;
 uniform sampler2D brooks : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D region : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
@@ -22,6 +24,7 @@ float edge(vec2 uv){
 	return smoothstep(0.,.025,min(border.x,border.y));
 }
 void fragment(){
+	if (overlook.w>.5 && fade_roof((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,CAMERA_POSITION_WORLD,FRAGCOORD.xy)) discard;
 	vec2 p = world.xz;
 	vec3 base = pow(COLOR.rgb,vec3(2.2));
 	vec3 photo=texture(region,p/35000.+.5).rgb;
@@ -49,5 +52,7 @@ void fragment(){
 	vec3 green = mix(vec3(.055,.09,.027),vec3(.21,.23,.075),moss);
 	vec3 cover=mix(neutral,green,smoothstep(.001,.034,photo.g-photo.b));
 	ALBEDO=mix(base,mix(cover,photo,.45),blend)*(.68+.56*moss);
-	ROUGHNESS=.96;
+	float soaked=road_wetness*smoothstep(.15,.95,moss);
+	ALBEDO*=1.-.29*soaked;
+	ROUGHNESS=.96-.31*soaked;
 }

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://overlook.gdshaderinc"
 global uniform float night;
 global uniform float road_wetness;
 render_mode cull_disabled;
@@ -14,6 +15,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (overlook.w>.5 && fade_roof((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,CAMERA_POSITION_WORLD,FRAGCOORD.xy)) discard;
 	float distance_m = length(VERTEX);
 	vec2 metres = pos.xz;
 	float close = 1.-smoothstep(35.,140.,distance_m);

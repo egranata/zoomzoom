@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://overlook.gdshaderinc"
 global uniform float night;
 global uniform float road_wetness;
 render_mode cull_disabled;
@@ -9,6 +10,7 @@ uniform sampler2D aggregate : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform int layer = 0; // asphalt, paint, concrete, dirt
 
 void fragment() {
+	if (overlook.w>.5 && fade_roof((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,CAMERA_POSITION_WORLD,FRAGCOORD.xy)) discard;
 	vec2 metres = UV;
 	float footprint = max(length(dFdx(metres)), length(dFdy(metres)));
 	float close_range = 1.0 - smoothstep(0.045, 0.28, footprint);

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://overlook.gdshaderinc"
 global uniform float night;
 
 varying vec3 world_pos;
@@ -24,6 +25,7 @@ float cloud(vec2 p) {
 }
 
 void fragment() {
+	if (overlook.w>.5 && fade_roof((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,CAMERA_POSITION_WORLD,FRAGCOORD.xy)) discard;
 	vec3 hue = pow(COLOR.rgb,vec3(2.2));
 	if (glass) {
 		vec3 reflection = reflect(normalize(world_pos - CAMERA_POSITION_WORLD),world_normal);

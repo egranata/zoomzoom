@@ -11,6 +11,7 @@ var resume_check := false
 var motor_audio
 var compact
 var camera: Camera3D
+var camera_height := INF
 var heading := Vector3.FORWARD
 var overhead := false
 var recovery := 0
@@ -96,6 +97,7 @@ func _ready() -> void:
 	launch(args)
 
 func show_menu() -> void:
+	RenderingServer.global_shader_parameter_set("overlook",Vector4.ZERO)
 	running = false
 	get_tree().paused = false
 	if record:
@@ -279,7 +281,10 @@ func launch(args: PackedStringArray):
 	light.light_color = Color("ffeed4")
 	light.light_energy = 1.08
 	light.shadow_enabled = true
-	light.directional_shadow_max_distance = 108
+	light.directional_shadow_max_distance = 130
+	light.directional_shadow_blend_splits = true
+	light.shadow_normal_bias = 1.1
+	light.shadow_blur = 1.15
 	add_child(light)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -291,6 +296,7 @@ func launch(args: PackedStringArray):
 	env.fog_enabled = true
 	env.fog_density = .00065
 	env.fog_light_color = Color("bdd3df")
+	camera_height = INF
 	camera = Camera3D.new()
 	camera.environment = env
 	if district:
@@ -320,6 +326,9 @@ func launch(args: PackedStringArray):
 	car.add_child(motor_audio)
 	motor_audio.setup(car,traffic,travel)
 	motor_audio.weather = conditions.weather
+	motor_audio.region = "open"
+	if district and not live:
+		motor_audio.region = "coast" if district.seattle else ("desert" if district.elko else "valley")
 	lighting = preload("res://lighting.gd").new()
 	add_child(lighting)
 	lighting.setup(self)
@@ -909,12 +918,19 @@ func _process(delta: float) -> void:
 		showers.sync(camera,conditions.weather,car.map_origin)
 
 func view(delta: float) -> void:
+	RenderingServer.global_shader_parameter_set("overlook",Vector4(car.position.x,car.position.y,car.position.z,float(overhead and not preview)))
 	compact.sync(car,delta,brake)
 	var f: Vector3 = -car.basis.z
 	f.y = 0
+	var travel_axis:Vector3 = car.linear_velocity.slide(Vector3.UP)
+	if car.speed_mps>4. and f.dot(travel_axis)>0.:
+		f = f.lerp(travel_axis.normalized(),.28*smoothstep(4.,20.,car.speed_mps))
 	if f.length_squared()>.01:
 		heading = heading.rotated(Vector3.UP,heading.signed_angle_to(f.normalized(),Vector3.UP)*(1-exp(-9*delta))).normalized()
 	var pos: Vector3 = car.position
+	if absf(pos.y-camera_height)>1.5 or car.reset_pending: camera_height = pos.y
+	camera_height = lerpf(camera_height,pos.y,1.-exp(-15.*delta))
+	pos.y = camera_height
 	if preview:
 		var coffee := approach==11
 		var spot := Vector2(2816.6,-4618.8) if coffee else Vector2(3613.401,-4271.828)
@@ -925,7 +941,7 @@ func view(delta: float) -> void:
 	camera.fov = 58 if overhead else 65
 	var gaze := heading
 	var pitch := 0.
-	var back := 6.9
+	var back := 6.9+.7*smoothstep(12.,44.,absf(car.speed_mps))
 	if not overhead and district and district.seattle and district.enhanced and approach in [5,6]:
 		# Brief establishing angle. Blend back into the normal chase view
 		# as the car leaves the landmark start, without changing steering.

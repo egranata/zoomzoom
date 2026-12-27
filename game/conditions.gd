@@ -63,6 +63,7 @@ func update():
 	env.ambient_light_energy = lerpf(.18,.46 if mapped else .55,daylight)
 	env.fog_light_color = Color("182b49").lerp(Color("ffae79").lerp(Color("bdd3df"),dusk),daylight)
 	sun.light_energy *= 1.-.85*weather.cloud
+	sun.shadow_opacity = 1.-weather.cloud*.76
 	env.fog_density = (.00009 if mapped else .00065)+.00048*weather.cloud+.0038*weather.rain
 	env.fog_light_color = env.fog_light_color.lerp(Color("27374d").lerp(Color("97a6ad"),daylight),weather.cloud*.88)
 	sky.set_shader_parameter("cover",weather.cloud)

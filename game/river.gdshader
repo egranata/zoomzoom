@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float road_wetness;
 render_mode cull_disabled;
 
 uniform sampler2D ripples : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -12,5 +13,6 @@ void fragment() {
 	float sky = pow(1.0-clamp(dot(VIEW,NORMAL),0.0,1.0),3.0);
 	ALBEDO = mix(deep,shallow,bank) * (0.7+0.65*wave);
 	ALBEDO += vec3(0.18,0.30,0.37)*sky*(0.26+crest);
+	NORMAL = normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(wave-.5,0.,crest-.5)*(.06+.15*road_wetness));
 	ROUGHNESS = 0.26 + 0.35*crest;
 }
