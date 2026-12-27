@@ -25,6 +25,18 @@ var braking := false
 var direction := 0
 var target := 0.
 var crash := 0.
+var damage := 0.
+
+func take_damage(amount:float):
+	if amount<=0. or damage>=1.: return
+	damage = clampf(damage+amount,0.,1.)
+	if damage>=1.:
+		if crash<=0.: last_road = at
+		wait = 0.
+		direction = 2
+		braking = true
+		speed = 0.
+		crash = maxf(crash,2.2)
 var returning := false
 var grade := 0.
 var last_road := Vector3.ZERO

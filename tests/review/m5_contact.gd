@@ -15,6 +15,8 @@ func run():
 	root.add_child(game)
 	game.menu.picker.online.button_pressed=false
 	game.menu.options.traffic=2
+	# Keep the M5 return-to-lane scenario independent of M6 disablement.
+	game.menu.options.damage=false
 	game.menu.options.pedestrians=false
 	game.menu.start_place(Geo.unproject(Geo.region(100).origin,MERGE))
 	for i in 40: await physics_frame
@@ -70,6 +72,7 @@ func run():
 		check(not paused and not car.reset_pending,"unwanted penalty or reset")
 	check(reacted,"no defensive braking")
 	check(contact and impulse>3.,"no physical handoff")
+	check(car.damage==0 and c.damage==0,"wear despite disabled damage")
 	check(resumed,"AI did not resume after separation")
 	check(angle>.9,"player not upright")
 	check(t.cars.size()==1 and t.cars[0].get_instance_id()==original,"duplicated or removed AI")

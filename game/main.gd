@@ -14,6 +14,10 @@ var record: FileAccess
 var capture := ""
 var speed: Label
 var service:Label
+const Roadside = preload("res://roadside.gd")
+var damage_choice:CheckButton
+var service_note := ""
+var note_until := 0
 var gas_choice:CheckButton
 var status: Label
 var banner: Label
@@ -58,7 +62,7 @@ var has_pavement := false
 var has_stop := false
 var edge_notice_until := 0
 const RETRY_BANNER := "SCENERY UNAVAILABLE     /     Arrow key to retry     /     Esc for main menu"
-const KEYS := {"B":KEY_B,"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
+const KEYS := {"T":KEY_T,"H":KEY_H,"B":KEY_B,"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
 
 func fail(message: String) -> void:
 	push_error(message)
@@ -236,6 +240,8 @@ func launch(args: PackedStringArray):
 			if "--prepared-only" not in OS.get_cmdline_user_args(): district.extend(place,travel,exterior)
 	car = load("res://car.gd").new()
 	car.configure(travel.get("model",0))
+	car.damage_enabled = travel.get("damage",true)
+	note_until = 0
 	car.unlimited = travel.get("unlimited",true)
 	car.fuel_l = car.capacity_l*travel.get("tank",100)/100.
 	car.abs_enabled = travel.get("abs_enabled",true)
@@ -469,6 +475,7 @@ func set_pedestrians(enabled:bool):
 func save_road_options():
 	var geo = preload("res://places/geo.gd")
 	var state := geo.prefs()
+	state.options.damage = car.damage_enabled
 	state.options.unlimited = car.unlimited
 	if district and not traffic_choice.disabled: state.options.traffic = traffic_choice.selected
 	state.options.pedestrians = walk_choice.button_pressed
@@ -502,6 +509,16 @@ func road_options(layer:CanvasLayer):
 		travel.unlimited = enabled
 		save_road_options())
 	row.add_child(gas_choice)
+	damage_choice = CheckButton.new()
+	damage_choice.text = "Damage"
+	damage_choice.button_pressed = car.damage_enabled
+	damage_choice.toggled.connect(func(enabled):
+		car.damage_enabled = enabled
+		travel.damage = enabled
+		if traffic and not enabled:
+			for other in traffic.cars: other.damage = 0.
+		save_road_options())
+	row.add_child(damage_choice)
 	traffic_panel.add_child(row)
 	layer.add_child(traffic_panel)
 	traffic_panel.position = Vector2(640-traffic_panel.get_combined_minimum_size().x*.5,184)
@@ -666,7 +683,21 @@ func fuel_input(keys:String,dt:float):
 	if not car.unlimited:
 		service.text = "%.2f gal   /   ~%d mi"%[car.fuel_l/car.L_PER_GALLON,roundi(car.range_miles)]
 		if near: service.text += "     Stop and hold F to fill"
-		elif not car.has_power: service.text += "     Empty    /    Esc for unlimited gas"
+		elif car.fuel_l<=0.: service.text += "     Empty    /    T to tow"
+	if car.damage_enabled:
+		service.text += "    Condition %d%%"%ceili((1.-car.damage)*100)
+		if car.damage>0.: service.text += "    Stop   /   H repair   T tow"
+	if car.linear_velocity.length()<=1. and not car.reset_pending:
+		if "H" in keys and not "H" in previous:
+			car.damage = 0.
+		if "T" in keys and not "T" in previous:
+			if Roadside.tow(self): service_note = "Towed and repaired    /    Hold F at the pump"
+			else:
+				car.damage = 0.
+				if not car.unlimited: car.fuel_l = maxf(car.fuel_l,car.L_PER_GALLON)
+				service_note = "No clear station    /    Roadside repair and emergency fuel"
+			note_until = ticks+150
+	if ticks<note_until: service.text = service_note
 
 func _physics_process(_delta: float) -> void:
 	if not running or (gps and gps.panel.visible): return

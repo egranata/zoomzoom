@@ -244,6 +244,7 @@ func focus(pos: Vector2, immediate := false) -> void:
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(driver) or not driver.is_inside_tree(): return
+	if driver.get("reset_pending"): return
 	focus(Vector2(driver.position.x-position.x,driver.position.z-position.z))
 	var now := Time.get_ticks_msec()
 	if now>=next_check:

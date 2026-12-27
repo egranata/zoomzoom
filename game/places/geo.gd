@@ -24,7 +24,7 @@ static func coordinates(lat:String,lon:String) -> Dictionary:
 	return p if valid(p) else {}
 
 static func prefs() -> Dictionary:
-	var state := {"recent":[],"saved":[],"search":{},"options":{"unlimited":true,"tank":100,"engine":70,"road":70,"ambient":70,"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
+	var state := {"recent":[],"saved":[],"search":{},"options":{"damage":true,"unlimited":true,"tank":100,"engine":70,"road":70,"ambient":70,"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
 	if FileAccess.file_exists(FILE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		if d is Dictionary:

@@ -28,6 +28,7 @@ func setup(host):
 		pick.pressed.connect(select.bind(i))
 	toggle("abs_enabled","ABS",56,485)
 	toggle("traction_control","Traction control",180,485)
+	toggle("damage","Damage",695,485)
 	toggle("unlimited","Unlimited gas",435,485)
 	menu.label(self,"Start tank",Vector2(895,494),16,menu.MUTED)
 	var tank := SpinBox.new()

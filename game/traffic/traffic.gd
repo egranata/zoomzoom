@@ -342,6 +342,10 @@ static func overlap(a:Vector2,f:Vector2,b:Vector2,g:Vector2) -> bool:
 
 func recover(c:Auto,delta:float):
 	c.wait += delta
+	if c.damage>=1.:
+		c.state = "disabled"
+		if c.wait>=12. and not on_screen(c.at): c.retirement = true
+		return
 	if c.crash>delta:
 		c.crash -= delta
 		return
@@ -424,7 +428,7 @@ func tick(delta:float):
 		if c.crash>0.: recover(c,delta)
 		else:
 			c.braking = c.speed>c.target+.2 or c.speed<.2
-			c.speed = move_toward(c.speed,c.target,(7. if c.braking else 2.7)*delta)
+			c.speed = move_toward(c.speed,c.target*(1.-.55*c.damage),(7. if c.braking else 2.7)*delta)
 			move_car(c,delta)
 			c.wait = c.wait+delta if c.speed<.15 else 0.
 			if c.wait>45. and c.state!="signal":

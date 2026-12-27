@@ -50,6 +50,8 @@ For a pinned drive, open **Offline maps**, select a region, choose a route or ar
 
 Open **Offline maps → Storage** to see current packs, rollback copies and saved trips together. **Verify files** checks their contents offline. **Clear unused scenery** removes unprotected cache files after confirmation. Unpinned drives may need new downloads. See the [storage guide](reports/pack-manager.md) for shared files and recovery.
 
+Garage and the pause panel both offer **Damage** and **Unlimited gas**. With damage enabled, severe impacts can disable either car. Slow down on dirt to avoid wear. Hold Space to stop before requesting help.
+
 If the car rolls over or stays on its side, it automatically returns upright near its last stable position. The trip meter is preserved. Hold **R** to restart from the original starting point instead.
 
 On mapped drives, the gold line traces your recent route. The trip meter counts forward and reverse travel even with the map closed. Returning with **B** starts a new line and keeps your mileage. Holding **R** or choosing a new drive clears both.
@@ -99,6 +101,8 @@ To reuse the route offline, keep the same aerial setting, leave online access of
 | M | Toggle the local map, recent trail and trip mileage |
 | F1 | Hide or show driving reminders and map credits |
 | B | Return to a recent mapped position when beyond coverage or when a missing tile blocks travel |
+| H / T while stopped | Repair in place / tow to a station and repair. If none is clear, receive roadside assistance. |
+| Hold F while stopped near a pump | Fill the tank with Unlimited gas off |
 | Hold R | Restart at the selected starting point |
 | Esc | Pause. Press an arrow to resume or Esc again to return to the menu. Esc in the menu exits. |
 

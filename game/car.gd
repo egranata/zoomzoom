@@ -45,8 +45,38 @@ var fuel_l := 12*L_PER_GALLON
 var economy := 34.
 var range_miles:float:
 	get: return fuel_l/L_PER_GALLON*economy
+var damage := 0.
+var damage_enabled := true:
+	set(value):
+		damage_enabled = value
+		if not value: damage = 0.
 var has_power:bool:
-	get: return unlimited or fuel_l>0.
+	get: return damage<1. and (unlimited or fuel_l>0.)
+var last_velocity := Vector3.ZERO
+var rough_time := 0.
+
+func wear(amount:float):
+	if not damage_enabled or amount<=0.: return
+	damage = minf(1.,damage+amount)
+	if damage>=1.: cancel_cruise()
+
+func impacts(state:PhysicsDirectBodyState3D):
+	# Measure the change of velocity along the contact normal. A glancing
+	# scrape at speed should cost less than a slower head-on impact.
+	var worst := 0.
+	var victims := {}
+	for i in state.get_contact_count():
+		var other := state.get_contact_collider_object(i)
+		var normal := state.get_contact_local_normal(i)
+		var change := absf((state.linear_velocity-last_velocity).dot(normal))
+		var severity := clampf((change-3.)/12.,0.,1.)
+		worst = maxf(worst,severity)
+		if other and other.has_method("take_damage"):
+			victims[other] = maxf(victims.get(other,0.),severity)
+	if damage_enabled:
+		wear(worst)
+		for other in victims: other.take_damage(victims[other])
+	last_velocity = state.linear_velocity
 
 func fill(dt:float) -> bool:
 	if unlimited or reset_pending or surface=="air" or linear_velocity.length()>.25: return false
@@ -74,6 +104,7 @@ var reset_target: Transform3D
 var query := PhysicsRayQueryParameters3D.new()
 
 func _ready() -> void:
+	max_contacts_reported = 12
 	mass = spec.kg
 	center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, spec.clearance-.285, (.5-spec.front)*2.66)
@@ -151,6 +182,8 @@ func command(w: bool, s: bool, a: bool, d: bool, handbrake: bool) -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if reset_pending:
+		last_velocity = Vector3.ZERO
+		rough_time = 0.
 		state.transform = reset_target.translated(-map_origin)
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
@@ -167,6 +200,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		reset_pending = false
 		wheel_data.clear()
 		return
+	impacts(state)
 	var pose := state.transform
 	var velocity := state.linear_velocity
 	var forward := -pose.basis.z
@@ -208,9 +242,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		brake = clampf(-cruise_force / spec.brakes, 0, 1)
 	elif manual_power:
 		cruise_force = 0.0
+	motor *= 1.-damage*.72
 	motor *= throttle * (-0.7 if gear < 0 else 1.0)
 	state.apply_central_force(-velocity * velocity.length() * spec.drag)
 	wheel_data.clear()
+	var bottom := 0.
 	var on_dirt := 0
 	var touching := 0
 	var power := 0.0
@@ -231,6 +267,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		var offset := contact - pose.origin
 		var local_v := velocity + state.angular_velocity.cross(offset - pose.basis * center_of_mass)
 		var dist := (mount - contact).dot(pose.basis.y)
+		if dist<.55-minf(spec.travel,spec.clearance) and local_v.dot(normal)<-3.:
+			bottom = maxf(bottom,(-local_v.dot(normal)-3.)*.025)
 		var preload_n:float = weight * .5 * (spec.front if i < 2 else 1.-spec.front)
 		var load := clampf(preload_n + spec.spring * (0.55 - dist) - spec.damping * local_v.dot(normal), 0, 15500)
 		var along := forward.slide(normal).normalized()
@@ -257,6 +295,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		power += minf(maxf(0,propulsion*v),maxf(0,(tire.x+resistance)*v))
 		wheel_data.append({"y": clampf(TYRE - dist, -0.39, -0.08), "load": load,
 			"slip": slip, "force": tire.length(), "surface": material})
+	wear(bottom)
+	rough_time = rough_time+dt if on_dirt>=2 and speed>14. and damage_enabled else 0.
+	if rough_time>2.: wear(dt*(speed-14.)*.00035/spec.clearance)
 	surface = "air" if touching == 0 else ("dirt" if on_dirt * 2 >= touching else "asphalt")
 	if touching==4 and pose.basis.y.y>.96 and state.angular_velocity.length()<1.5:
 		if safe_poses.is_empty() or safe_poses.back().origin.distance_to(pose.origin+map_origin)>4.0:
