@@ -7,7 +7,9 @@ func run():
 	root.add_child(game)
 	game.menu.options.rate = 0
 	if "--rain" in OS.get_cmdline_user_args(): game.menu.options.weather = 2
-	game.menu.start_place(preload("res://places/geo.gd").places()[18])
+	var args := OS.get_cmdline_user_args()
+	var site := 7 if "--elko" in args else (0 if "--seattle" in args else 18)
+	game.menu.start_place(preload("res://places/geo.gd").places()[site])
 	for h in [14,18,0]:
 		game.conditions.set_hour(h)
 		for overhead in [false,true]:

@@ -5,6 +5,9 @@ func _initialize():
 	run.call_deferred()
 
 func run():
+	var m7 := "--conditions" in OS.get_cmdline_user_args()
+	var sim := preload("res://conditions.gd").new()
+	if m7: load(ProjectSettings.globalize_path("res://").path_join("../tests/conditions7.gd")).configure(sim)
 	var city = load("res://missoula.gd").new()
 	root.add_child(city)
 	var passed := 0
@@ -13,6 +16,7 @@ func run():
 		var path := Curve2D.new()
 		for p in c.points: path.add_point(Vector2(p[0],p[1]))
 		var first := path.get_point_position(0)
+		city.focus(first,true)
 		var f := (path.get_point_position(1)-first).normalized()
 		var last := path.get_point_position(path.point_count-1)
 		var out := (last-path.get_point_position(path.point_count-2)).normalized()
@@ -25,6 +29,9 @@ func run():
 		var dirt := 0
 		for tick in 1350:
 			await physics_frame
+			if m7:
+				sim.advance(1./60.)
+				car.wetness = sim.weather.wetness
 			var pos := Vector2(car.position.x,car.position.z)
 			var offset := path.get_closest_offset(pos)
 			deviation = maxf(deviation,pos.distance_to(path.sample_baked(offset)))

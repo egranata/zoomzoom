@@ -22,6 +22,8 @@ func begin():
 	var single := {}
 	for road in source.roads:
 		if road.lanes==1: single[road.id] = true
+	var m7 := "--conditions" in OS.get_cmdline_user_args()
+	if m7: load(ProjectSettings.globalize_path("res://").path_join("../tests/conditions7.gd")).configure(game.conditions)
 	var car = game.car
 	game.set_physics_process(false)
 	game.set_process(false)
@@ -39,6 +41,9 @@ func begin():
 	var left_map := false
 	for tick in 440000:
 		await physics_frame
+		if m7:
+			game.conditions.advance(1./60.)
+			car.wetness = game.conditions.weather.wetness
 		var p := Vector2(car.position.x,car.position.z)
 		if not game.district.available(p) or not game.street_map.inside(p): left_map = true
 		while current<route.size()-1 and (route[current]-p).dot(route[current]-route[current-1])<0:
@@ -70,6 +75,7 @@ func begin():
 		var steer := -atan(5.32*dir.cross(delta)/maxf(1,delta.length_squared()))
 		car.command(car.speed_mps<speed,car.speed_mps>speed+1,steer>car.steer+.001,steer<car.steer-.001,false)
 	print(game.district.stream.stats)
+	if m7: print("Final wetness ",car.wetness)
 	var end_distance := Vector2(car.position.x,car.position.z).distance_to(route[-1])
 	print("Distance from route end ",end_distance," max lateral ",worst," unpaved ticks ",unpaved," left coverage ",left_map)
 	quit(int(end_distance>15 or left_map or unpaved>0))

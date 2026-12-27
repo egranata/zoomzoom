@@ -38,6 +38,8 @@ func run():
 		game.menu.picker.submit()
 		for i in 5: await process_frame
 	var d = game.district
+	var m7 := "--conditions" in OS.get_cmdline_user_args()
+	if m7: load(ProjectSettings.globalize_path("res://").path_join("../tests/conditions7.gd")).configure(game.conditions)
 	var car = game.car
 	if not d.seattle or "--return-ramp" in args:
 		var start := road.sample_baked_with_rotation(0)
