@@ -875,6 +875,7 @@ func _physics_process(_delta: float) -> void:
 				pedestrians.clear()
 			else:
 				pedestrians.tick(_delta)
+				traffic.adapt(car.wetness,conditions.weather.rain,1.-conditions.daylight)
 				traffic.tick(_delta)
 	previous = keys
 	ticks += 1

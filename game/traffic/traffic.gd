@@ -9,6 +9,15 @@ var graph = Lanes.new()
 var cars:Array[Auto] = []
 var walkers
 var game
+var pace := 1.
+var grip := 1.
+var caution := 0.
+
+func adapt(wet:float,rain:float,dark:float):
+	grip = 1.-.32*wet
+	caution = clampf(.42*wet+.38*rain+.2*dark,0.,1.)
+	pace = 1.-.29*caution
+
 var density := 1.:
 	set(value):
 		density = clampf(value,0.,1.5)
@@ -90,7 +99,7 @@ func unoccupied(at:Vector3,gap:float,skip:Auto=null) -> bool:
 func extend(c:Auto):
 	var look := -c.s
 	for leg in c.plans: look += leg.length
-	while look<maxf(65.,c.speed*4.5) and c.plans.size()<16:
+	while look<maxf(65.,c.speed*4.5/grip) and c.plans.size()<16:
 		var link:Dictionary = c.plans[-1].link
 		if not link: break
 		var leg:Dictionary = graph.plan(link.edge,link.lane)
@@ -103,7 +112,7 @@ func spawn(e:Dictionary,lane:int,station:float,hidden:bool) -> Auto:
 	if p.distance_to(player)<(72. if hidden else 29.) or p.distance_to(player)>ACTIVE: return null
 	var at := Vector3(p.x,road_height(p,e)+.55,p.y)
 	if hidden and p.distance_to(player)<345. and on_screen(at): return null
-	if not unoccupied(at,clampf(e.limit*1.4,15.,48.)): return null
+	if not unoccupied(at,clampf(e.limit*(1.4+caution*.35),15.,48.)): return null
 	var first:Dictionary = graph.plan(e,lane)
 	if not first.link and first.join<station+ACTIVE: return null
 	var s:float = first.line.get_closest_offset(p)
@@ -112,7 +121,7 @@ func spawn(e:Dictionary,lane:int,station:float,hidden:bool) -> Auto:
 	c.s = s
 	c.plans.append(first)
 	c.desire = graph.rng.randf_range(.81,1.)
-	c.speed = minf(e.limit*c.desire,sqrt(maxf(0.,6.*(first.bar-s))))
+	c.speed = minf(e.limit*c.desire*pace,sqrt(maxf(0.,6.*grip*(first.bar-s))))
 	extend(c)
 	c.forward = c.sample(-.75).direction_to(c.sample(.75))
 	if c.forward==Vector2.ZERO or (walkers and walkers.yield_distance(at,c.forward,15.)<INF):
@@ -175,23 +184,23 @@ func inspect(c:Auto):
 	c.control = {}
 	c.distance = INF
 	c.direction = 0
-	c.target = c.edge.limit*c.desire
+	c.target = c.edge.limit*c.desire*pace
 	var pos := -c.s
 	for leg in c.plans:
 		var d:float = pos+leg.bar
 		if not leg.link:
-			c.target = minf(c.target,sqrt(maxf(0.,6.*d)))
+			c.target = minf(c.target,sqrt(maxf(0.,6.*grip*d)))
 			break
 		if leg.turn!="through" or leg.merge:
 			if d<38. and c.direction==0: c.direction = -1 if leg.turn=="left" or leg.merge else 1
-			var turn_speed := 6. if leg.turn!="through" else 19.
-			c.target = minf(c.target,sqrt(turn_speed*turn_speed+6.*maxf(0.,d)))
+			var turn_speed := (6. if leg.turn!="through" else 19.)*pace
+			c.target = minf(c.target,sqrt(turn_speed*turn_speed+6.*grip*maxf(0.,d)))
 		if leg.governed and not leg.admitted and not c.control:
 			c.control = leg
 			c.distance = d
 			if d<4. and leg.arrived==INF: leg.arrived = clock
 		pos += leg.length
-		c.target = minf(c.target,sqrt(leg.link.edge.limit**2+6.*maxf(0.,pos)))
+		c.target = minf(c.target,sqrt((leg.link.edge.limit*pace)**2+6.*grip*maxf(0.,pos)))
 	if c.change_end>c.s: c.direction = -1 if c.change>0. else 1
 
 func green(leg:Dictionary) -> bool:
@@ -221,14 +230,14 @@ func can_enter(c:Auto,leg:Dictionary) -> bool:
 		# stop free-flow traffic just because a slip road touches its node.
 		if leg.merge and other.edge.kind==leg.link.edge.kind:
 			var approach:Vector2 = leg.goal-other.point()
-			if absf(approach.cross(other.forward))<4. and approach.dot(other.forward)>-8. and approach.length()<maxf(12.,other.speed*2.4): return false
+			if absf(approach.cross(other.forward))<4. and approach.dot(other.forward)>-8. and approach.length()<maxf(12.,other.speed*(2.4+.85*caution)): return false
 		for crossing in other.plans:
 			if crossing.admitted and is_same(crossing.edge.v,e.v):
 				if leg.turn=="through" and crossing.turn=="through" and absf(e.last.dot(crossing.edge.last))>.93 and crossing.goal.distance_to(leg.goal)>2.7: continue
 				return false
 		if not other.control or not is_same(other.control.edge.v,e.v) or not green(other.control): continue
 		var rival := other.control
-		if rival.turn=="through" and leg.turn=="left" and e.last.dot(rival.edge.last)<-.7 and other.distance<maxf(8.,other.speed*3.5): return false
+		if rival.turn=="through" and leg.turn=="left" and e.last.dot(rival.edge.last)<-.7 and other.distance<maxf(8.,other.speed*(3.5+caution)): return false
 		if not e.signal:
 			if e.stop and not rival.edge.stop and other.distance<maxf(7.,other.speed*2.8): return false
 			if rival.edge.stop==e.stop and rival.arrived<leg.arrived and not other.blocked: return false
@@ -253,7 +262,7 @@ func control(c:Auto,dt:float):
 		c.blocked += dt
 	if not go or d>threshold:
 		var inner := 0. if not go else (minf(12.,c.target) if not e.stop else 0.)
-		c.target = minf(c.target,sqrt(maxf(0.,inner*inner+6.*(d-.12))))
+		c.target = minf(c.target,sqrt(maxf(0.,inner*inner+6.*grip*(d-.12))))
 		if not go:
 			c.state = "signal" if not green(leg) else ("stop" if e.stop else "yield")
 
@@ -275,7 +284,7 @@ func pass_slow(c:Auto) -> bool:
 	for other in cars:
 		if other==c or absf(other.at.y-c.at.y)>3.: continue
 		var gap := other.point()-p
-		if absf(gap.cross(c.forward))<2.5 and absf(gap.dot(c.forward))<maxf(14.,maxf(other.speed,c.speed)*2.): return false
+		if absf(gap.cross(c.forward))<2.5 and absf(gap.dot(c.forward))<maxf(14.,maxf(other.speed,c.speed)*(2.+caution)): return false
 	var gap := player-p
 	if absf(gap.cross(c.forward))<2.7 and absf(gap.dot(c.forward))<maxf(20.,game.car.linear_velocity.length()*2.): return false
 	var plan:Dictionary = graph.plan(e,next)
@@ -311,7 +320,9 @@ func follow(c:Auto):
 			gap = front-(3. if relative.length()<1. else 0.)
 			leader = maxf(0.,relative.dot(c.forward))
 	if gap<INF:
-		var cap := minf(sqrt(maxf(0.,leader*leader+7.*(gap-BUFFER))),maxf(0.,leader*.35+(gap-BUFFER)*.65))
+		# Leave extra reaction time while moving. Retain ordinary queue spacing.
+		var free := gap-BUFFER-minf(c.speed,leader)*.72*caution
+		var cap := minf(sqrt(maxf(0.,leader*leader+7.*grip*free)),maxf(0.,leader*.35+free*.65))
 		if cap<c.target:
 			if c.speed>leader+1.5 or leader<1.: c.slow += STEP
 			if c.slow>1.2 and gap>6.5 and pass_slow(c):
@@ -324,9 +335,9 @@ func follow(c:Auto):
 				c.state = "following"
 	else: c.slow = 0.
 	if walkers:
-		var distance:float = walkers.yield_distance(c.at,c.forward,maxf(24.,c.speed*c.speed/6.+8.))
+		var distance:float = walkers.yield_distance(c.at,c.forward,maxf(24.,c.speed*c.speed/(6.*grip)+8.))
 		if distance<INF:
-			c.target = minf(c.target,sqrt(maxf(0.,6.*(distance-4.5))))
+			c.target = minf(c.target,sqrt(maxf(0.,6.*grip*(distance-4.5))))
 			c.state = "crosswalk"
 
 # Reject a prospective pose if its chassis would overlap a neighbor. This
@@ -428,7 +439,7 @@ func tick(delta:float):
 		if c.crash>0.: recover(c,delta)
 		else:
 			c.braking = c.speed>c.target+.2 or c.speed<.2
-			c.speed = move_toward(c.speed,c.target*(1.-.55*c.damage),(7. if c.braking else 2.7)*delta)
+			c.speed = move_toward(c.speed,c.target*(1.-.55*c.damage),(7.*grip if c.braking else 2.7*pace)*delta)
 			move_car(c,delta)
 			c.wait = c.wait+delta if c.speed<.15 else 0.
 			if c.wait>45. and c.state!="signal":
