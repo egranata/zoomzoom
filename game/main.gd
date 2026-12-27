@@ -1,5 +1,6 @@
 extends Node3D
 
+var conditions
 var car
 var trial_order := []
 var resume_check := false
@@ -278,10 +279,6 @@ func launch(args: PackedStringArray):
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color("3671aa")
-	sky.sky_horizon_color = Color("c1dce8")
-	env.sky.sky_material = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("c9dcff")
 	env.ambient_light_energy = .55
@@ -293,12 +290,12 @@ func launch(args: PackedStringArray):
 	camera.environment = env
 	if district:
 		env.fog_density = .00009
-		var panorama := PanoramaSkyMaterial.new()
-		panorama.panorama = load("res://art/clouds.hdr")
-		panorama.energy_multiplier = .55
-		env.sky.sky_material = panorama
 		env.fog_sky_affect = .14
-		env.ambient_light_energy = .43
+	conditions = preload("res://conditions.gd").new()
+	conditions.setup(self,light,env)
+	if saved.has("drive"):
+		var weather = saved.drive.environment
+		conditions.restore(weather if weather is Dictionary else {"hour":14.,"rate":0})
 	camera.far = 21000 if district else 2500
 	camera.near = .1
 	add_child(camera)
@@ -493,6 +490,14 @@ func save_road_options():
 	if not geo.save(state):
 		banner.text = "Traffic settings apply to this drive only"
 
+func condition_option(key:String,value):
+	travel[key] = value
+	var geo = preload("res://places/geo.gd")
+	var prefs := geo.prefs()
+	prefs.options[key] = value
+	if not geo.save(prefs): push_warning("Drive settings only apply to this session")
+	conditions.update()
+
 func road_options(layer:CanvasLayer):
 	var users := UserOptions.new()
 	var index:int = travel.get("traffic",2)
@@ -532,6 +537,7 @@ func road_options(layer:CanvasLayer):
 	row.add_child(damage_choice)
 	var controls := VBoxContainer.new()
 	controls.add_child(row)
+	conditions.controls(controls,condition_option)
 	if travel.get("blind",false):
 		row.hide()
 		var reveal := Button.new()
@@ -612,6 +618,10 @@ func hud() -> void:
 	banner.add_theme_constant_override("outline_size",7)
 	service = label(layer,Vector2(31,542),Vector2(1000,35),18,"ffffff","")
 	service.add_theme_constant_override("outline_size",6)
+	conditions.clock = label(layer,Vector2(875,108),Vector2(375,32),17,"ffffff","")
+	conditions.clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	conditions.clock.add_theme_constant_override("outline_size",5)
+	conditions.update()
 	road_options(layer)
 	if district and not playback:
 		gps = preload("res://places/gps.gd").new()
@@ -779,6 +789,7 @@ func _physics_process(_delta: float) -> void:
 		if not car.reset_pending: street_map.record_point(at)
 		check_terrain(at,"B" in keys and not "B" in previous)
 	if not get_tree().paused:
+		conditions.advance(_delta)
 		if "C" in keys and not "C" in previous: overhead = not overhead
 		fuel_input(keys,_delta)
 		for k in ["Q","E"]:

@@ -42,7 +42,7 @@ func _ready():
 	side.position = Vector2(676,0)
 	side.size = Vector2(604,720)
 	home.add_child(side)
-	label(home,"ZOOMZOOM     /     FREE DRIVE",Vector2(64,45),15,MINT)
+	button(home,"Conditions","Time of day",Vector2(64,29),Vector2(245,45)).pressed.connect(conditions_panel)
 	label(home,"Where would you like to start?",Vector2(62,85),34,WHITE)
 	options = Geo.prefs().options
 	garage_button = button(home,"Garage","Garage   /   "+preload("res://vehicles.gd").MODELS[options.model].title,Vector2(327,29),Vector2(274,45))
@@ -137,6 +137,13 @@ func show_trips():
 	home.hide()
 	clear_panel()
 	planner = preload("res://places/saved_panel.gd").new()
+	choices.add_child(planner)
+	planner.setup(self)
+
+func conditions_panel():
+	home.hide()
+	clear_panel()
+	planner = preload("res://drive_options.gd").new()
 	choices.add_child(planner)
 	planner.setup(self)
 

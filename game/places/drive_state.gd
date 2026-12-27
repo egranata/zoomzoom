@@ -13,7 +13,7 @@ static func capture(game) -> Dictionary:
 	return {"options":options,"fuel":car.fuel_l,"wear":car.damage,"economy":car.economy,
 		"distance":game.street_map.trip_metres,"overhead":game.overhead,
 		"hints":game.show_hints,"map":game.street_map.visible,"seed":game.traffic.seed_value,
-		"environment":"clear"}
+		"environment":game.conditions.snapshot()}
 
 static func valid(state:Variant) -> bool:
 	if not state is Dictionary or not state.get("options") is Dictionary: return false
@@ -24,7 +24,10 @@ static func valid(state:Variant) -> bool:
 		if not options.get(key) is bool: return false
 	for key in ["overhead","hints","map"]:
 		if not state.get(key) is bool: return false
-	if not state.get("seed") is int or not state.get("environment") is String or state.environment!="clear": return false
+	if not state.get("seed") is int: return false
+	if state.get("environment") is String:
+		if state.environment!="clear": return false
+	elif not preload("res://conditions.gd").valid(state.get("environment")): return false
 	var model:Dictionary = preload("res://vehicles.gd").MODELS[options.model]
 	var limits := {"fuel":model.gallons*3.78541,"wear":1.,"economy":100.,"distance":1e12}
 	for key in limits:
