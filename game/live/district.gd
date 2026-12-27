@@ -113,6 +113,9 @@ func choose_start(roads:Array) -> bool:
 		if distance>=best: continue
 		best = distance
 		if road.oneway==-1: d = -d
+		elif road.oneway==0:
+			if settings.get("reverse_start",false): d = -d
+			p += Vector2(-d.y,d.x)*minf(1.6,maxf(0.,road.width*.5-1.2))
 		start = Transform3D(Basis(Vector3.UP,atan2(-d.x,-d.y)),Vector3(p.x,elevation(p.x,p.y)+.66,p.y))
 	return best<INF
 

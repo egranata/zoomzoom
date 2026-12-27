@@ -24,7 +24,7 @@ static func coordinates(lat:String,lon:String) -> Dictionary:
 	return p if valid(p) else {}
 
 static func prefs() -> Dictionary:
-	var state := {"recent":[],"saved":[],"search":{},"options":{"weather":0,"changing":false,"weather_seed":731,"lights":0,"hour":14,"rate":1,"damage":true,"unlimited":true,"tank":100,"engine":70,"road":70,"ambient":70,"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
+	var state := {"recent":[],"saved":[],"search":{},"options":{"bindings":{},"response":100,"damping":100,"reduced":false,"large":false,"reverse_start":false,"weather":0,"changing":false,"weather_seed":731,"lights":0,"hour":14,"rate":1,"damage":true,"unlimited":true,"tank":100,"engine":70,"road":70,"ambient":70,"model":0,"abs_enabled":true,"traction_control":true,"traffic":2,"pedestrians":true,"online":false,"photo":true,"quality":0,"transfer":33554432,"memory":402653184}}
 	if FileAccess.file_exists(FILE):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 		if d is Dictionary:
@@ -38,6 +38,10 @@ static func prefs() -> Dictionary:
 					else: state[key] = d[key].filter(func(p): return p is Dictionary and valid(p))
 	for channel in ["engine","road","ambient"]:
 		state.options[channel] = clampi(int(state.options[channel]),0,100)
+	state.options.bindings = preload("res://bindings.gd").validate(state.options.bindings)
+	for key in ["response","damping"]:
+		state.options[key] = int(state.options[key])
+		if state.options[key] not in [70,100,130]: state.options[key] = 100
 	state.options.weather = clampi(int(state.options.weather),0,2)
 	state.options.weather_seed = clampi(int(state.options.weather_seed),0,999999)
 	state.options.lights = clampi(int(state.options.lights),0,2)
@@ -124,7 +128,7 @@ static func private_approach(road:Dictionary) -> bool:
 		"223565743": return nodes[-1]=="2324487525" # 11th Avenue SW passage
 	return false
 
-static func nearby(roads:Array,at:Vector2,max_range:=240.) -> Dictionary:
+static func nearby(roads:Array,at:Vector2,max_range:=240.,reverse_start:=false) -> Dictionary:
 	var best := max_range
 	var hit := {}
 	for road in roads:
@@ -141,6 +145,9 @@ static func nearby(roads:Array,at:Vector2,max_range:=240.) -> Dictionary:
 			if score>=best: continue
 			best = score
 			if road.get("forward",1)==0: d = -d
+			elif road.get("backward",0)>0 and road.tags.get("oneway","no") in ["no","0","false"]:
+				if reverse_start: d = -d
+				q += Vector2(-d.y,d.x)*minf(1.6,maxf(0.,road.get("width",0.)*.5-1.2))
 			hit = {"point":q,"direction":d,"road":road.id}
 	return hit
 

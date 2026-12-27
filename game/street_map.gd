@@ -96,7 +96,19 @@ func near_edge(p: Vector2) -> bool:
 		if not inside(p+d*80): return true
 	return false
 
+var posted_mph := 0
+
+static func posted(tags:Dictionary,forward:bool) -> int:
+	var key := "maxspeed:forward" if forward else "maxspeed:backward"
+	var raw := str(tags.get(key,tags.get("maxspeed",""))).strip_edges().to_lower()
+	var number := raw.trim_suffix("mph").trim_suffix("km/h").strip_edges()
+	if not number.is_valid_float(): return 0
+	var value := number.to_float() if raw.ends_with("mph") else number.to_float()/1.609344
+	return roundi(value) if value>=1 and value<=150 else 0
+
 func road_label(p: Vector2,forward: Vector2) -> String:
+	posted_mph = 0
+	var best_surface := INF
 	var best := INF
 	var result := ""
 	var nearby := false
@@ -104,7 +116,6 @@ func road_label(p: Vector2,forward: Vector2) -> String:
 	for x in range(key.x-1,key.x+2):
 		for y in range(key.y-1,key.y+2):
 			for seg in grid.get(Vector2i(x,y),[]):
-				if not seg[3]: continue
 				var a: Vector2 = seg[0]
 				var b: Vector2 = seg[1]
 				var distance := p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
@@ -114,7 +125,10 @@ func road_label(p: Vector2,forward: Vector2) -> String:
 				var score := distance + NEAR
 				if on_road:
 					score = distance*.2 + 8*(1-absf(forward.dot(a.direction_to(b))))
-				if score < best:
+					if score < best_surface:
+						best_surface = score
+						posted_mph = posted(seg[6],forward.dot(b-a)>=0.)
+				if seg[3] and score < best:
 					best = score
 					result = seg[3]
 					nearby = not on_road
@@ -186,7 +200,7 @@ func index_ways(id: String,ways: Array):
 			var a := Vector2(road.points[i-1][0],road.points[i-1][1])
 			var b := Vector2(road.points[i][0],road.points[i][1])
 			if a == b: continue
-			var segment := [a,b,road.width*.5,name_tag,major,id]
+			var segment := [a,b,road.width*.5,name_tag,major,id,road.tags]
 			var lo := cell(a.min(b))
 			var hi := cell(a.max(b))
 			for x in range(lo.x,hi.x+1):

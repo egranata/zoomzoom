@@ -160,6 +160,8 @@ Implement time controls, sky, lights, material wetness, rain, visibility, tire r
 
 **Exit** when all reference drives pass during daylight, night and a transition into rain. Verify grip changes with measurements, legibility from both views and acceptable frame times.
 
+[M7 implementation, measurements and review](../reports/M7.md) covers M7.0–M7.8. The automated regional drives and short GPU samples passed. Human driving and listening checks remain open.
+
 ## M8 · Release candidate
 
 Run the complete validation matrix. Tune streaming and graphics presets on the target machine. Test clean install, offline mode, corrupted cache repair, upgrade and rollback. Review all distribution notices, data offers, attribution and asset provenance. Provide a short player guide, known geographic inaccuracies, actual coverage, storage estimates, build instructions and pack hosting procedure.

@@ -103,13 +103,13 @@ func elevation(x: float,z: float) -> float:
 var custom_start := {}
 var saved_start
 
-func locate(place:Dictionary) -> bool:
+func locate(place:Dictionary,reverse_start:=false) -> bool:
 	var geo = preload("res://places/geo.gd")
 	var p:Vector2 = geo.project(data.origin,place)
 	focus(p,true)
 	var ways:Array = data.roads.duplicate()
 	for band in stream.active.values(): ways.append_array(band.roads)
-	custom_start = geo.nearby(ways,p)
+	custom_start = geo.nearby(ways,p,240.,reverse_start)
 	return not custom_start.is_empty()
 
 func spawn(index: int) -> Transform3D:

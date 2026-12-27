@@ -21,10 +21,13 @@ var source := ""
 var chosen_place := {}
 var star:Button
 var verb:String
+var departure:Label
 
 func setup(host,action:String,enabled:bool):
 	ui = host
 	verb = action
+	if verb=="Drive there":
+		departure = ui.label(self,"",Vector2(0,410),14,Color("80f1c0"))
 	size = Vector2(560,500)
 	var group := ButtonGroup.new()
 	for box in [by_address,by_position]:
@@ -80,11 +83,23 @@ func edit(field:LineEdit,id:String,hint:String,x:int,y:int,w:int):
 	field.text_changed.connect(func(_s):
 		by_address.button_pressed = field==address
 		if field!=address: by_position.button_pressed = true
-		clear_result())
+		clear_result()
+		if field!=address: describe(Geo.coordinates(latitude.text.strip_edges(),longitude.text.strip_edges())))
 	field.text_submitted.connect(func(_s): submit())
 	add_child(field)
 
+func describe(p:Dictionary):
+	if not departure: return
+	departure.text = ""
+	if not p: return
+	var coverage := "Prepared" if Geo.match_region(p)!=300 else "Cache or online"
+	var surface := "paved start" if p.has("start") else "surface at load"
+	var opts:Dictionary = ui.options
+	var direction := "preset" if p.has("start") else ("reverse if two-way" if opts.reverse_start else "road direction")
+	departure.text = "%s · %s · %s · %02d:00 · %s"%[coverage,surface,direction,opts.hour,preload("res://weather.gd").NAMES[opts.weather]]
+
 func clear_result():
+	describe({})
 	edited.emit()
 	if search:
 		search.cancel_request()
@@ -108,6 +123,8 @@ func fill(p:Dictionary):
 	longitude.text = str(p.lon)
 	chosen_place = p
 	notice.text = "%.6f, %.6f"%[p.lat,p.lon]
+	describe(p)
+	if departure: notice.text += "   ·   "+preload("res://vehicles.gd").MODELS[ui.options.model].title
 	update_star()
 
 func update_star():
@@ -128,6 +145,7 @@ func select_result(i:int):
 	edited.emit()
 	if i>=0 and i<matches.size():
 		chosen_place = matches[i]
+		describe(chosen_place)
 		update_star()
 
 func present(list:Array,saving:bool,confirm:=false):

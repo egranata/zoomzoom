@@ -57,7 +57,7 @@ func setup(host):
 	game = host
 	layer = 3
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	launch = button(self,"GPS","Set GPS   G",Vector2(26,303),Vector2(134,44))
+	launch = button(self,"GPS","Set GPS   "+game.key_title("G"),Vector2(26,303),Vector2(134,44))
 	launch.focus_mode = Control.FOCUS_NONE
 	launch.pressed.connect(open)
 	guidance.position = Vector2(450,20)
@@ -120,6 +120,7 @@ func open():
 	game.pressed = ""
 	game.recovery = 0
 	panel.show()
+	game.update_hints()
 	cancel.visible = not destination.is_empty()
 	begin.hide()
 	save.hide()
@@ -187,7 +188,7 @@ func clear():
 	game.street_map.route = PackedVector2Array()
 	game.street_map.ink.queue_redraw()
 	if game.generator(): game.generator().route = PackedVector2Array()
-	launch.text = "Set GPS   G"
+	launch.text = "Set GPS   "+game.key_title("G")
 
 func stop():
 	clear()
@@ -527,7 +528,7 @@ func accept(index:=0):
 	next_eta = 0
 	game.street_map.visible = true
 	guidance.show()
-	launch.text = "GPS   G"
+	launch.text = "GPS   "+game.key_title("G")
 	if panel.visible:
 		drive.release()
 		drive = draft

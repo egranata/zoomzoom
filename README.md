@@ -94,7 +94,17 @@ To reuse the route offline, keep the same aerial setting, leave online access of
 
 ![GPS preview from South Lake Union to the Space Needle](reports/scenery/map-preview.png)
 
-## Keyboard controls
+## Time, weather and controls
+
+Open **Drive settings** to set local solar time, freeze the clock or accelerate it up to 600×. Select Clear, Overcast or Rain. For changing conditions, enable **Changing** and choose a seed. Use **Esc** during a drive to change the hour or weather. Wet roads take time to dry. Allow extra braking distance even after the rain stops.
+
+![South Lake Union at midnight in rain](reports/scenery/m7-seattle.png)
+
+Select a place to preview coverage and departure conditions. **Drive settings** can reverse the starting direction on two-way roads for address and coordinate starts. Suggested starts have fixed approaches. Saved trips restore their own heading and conditions.
+
+Click an action in **Drive settings** and press a letter, digit, Space or F1–F12. Press Esc to cancel capture. **Apply** saves the layout. Arrows and Esc always work. Increase steering response for faster turn-in or camera damping for slower tracking. **Large HUD** enlarges instruments and key driving labels. **Reduced motion** softens vertical movement, removes speed and slip effects from the camera and keeps the turn arrow steady. When a speed is mapped, the instrument panel shows it in mph.
+
+## Default controls
 
 | Key | Action |
 | --- | --- |
@@ -105,6 +115,9 @@ To reuse the route offline, keep the same aerial setting, leave online access of
 | Q / E | Toggle left or right turn signal |
 | F | Set cruise control at the current speed or cancel it |
 | C | Switch between chase and overhead cameras |
+| Right mouse drag | Look around in chase view. Release to recenter. |
+| L | Cycle automatic headlights, on and off |
+| F2 | Cycle generated scenery detail |
 | G | Open GPS to set, change or cancel a destination |
 | M | Toggle the local map, recent trail and trip mileage |
 | F1 | Hide or show driving reminders and map credits |

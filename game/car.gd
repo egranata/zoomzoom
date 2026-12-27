@@ -35,6 +35,7 @@ func drive_force(speed:float, ratio:float) -> float:
 var wheel_data: Array = []
 var gear := 1
 var surface := "asphalt"
+var response := 1.0
 var steer := 0.0
 var speed_mps := 0.0
 const L_PER_GALLON := 3.78541
@@ -211,7 +212,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var weight := mass*9.81
 	var limit:float = spec.steering*0.57 / (1.0 + 0.021 * speed * speed)
 	var slew := 3.0 if steer * turn <= 0 else 1.8
-	steer = move_toward(steer, turn * limit, slew * limit * dt)
+	steer = move_toward(steer, turn * limit, slew * response * limit * dt)
 	if gear > 0:
 		if gear < 6 and speed * spec.ratios[gear-1] > 205.:
 			gear += 1

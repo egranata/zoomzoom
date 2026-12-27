@@ -11,6 +11,11 @@ var resume_check := false
 var motor_audio
 var compact
 var camera: Camera3D
+const Bindings = preload("res://bindings.gd")
+var bindings := Bindings.DEFAULTS.duplicate()
+var looking := false
+var orbit := 0.
+var tilt := 0.
 var camera_height := INF
 var heading := Vector3.FORWARD
 var overhead := false
@@ -55,6 +60,7 @@ var street_map
 var location: Label
 var location_help: Label
 var location_panel: ColorRect
+var limit_sign: Label
 var hints: Label
 var credit: Label
 var show_hints := true
@@ -70,7 +76,7 @@ var has_pavement := false
 var has_stop := false
 var edge_notice_until := 0
 const RETRY_BANNER := "SCENERY UNAVAILABLE     /     Arrow key to retry     /     Esc for main menu"
-const KEYS := {"T":KEY_T,"H":KEY_H,"L":KEY_L,"B":KEY_B,"M":KEY_M,"Q":KEY_Q,"E":KEY_E,"F":KEY_F,"W":KEY_W,"S":KEY_S,"A":KEY_A,"D":KEY_D,"X":KEY_SPACE,"R":KEY_R,"P":KEY_ESCAPE,"C":KEY_C}
+const KEYS := "THLBMQEFWSADXRPC"
 
 func fail(message: String) -> void:
 	push_error(message)
@@ -159,6 +165,10 @@ func choose(start: int):
 	menu = null
 
 func launch(args: PackedStringArray):
+	bindings = Bindings.validate(travel.get("bindings",{}))
+	orbit = 0.
+	tilt = 0.
+	looking = false
 	var paths := {}
 	for flag in ["--replay","--capture","--record"]:
 		var index := args.find(flag)
@@ -243,7 +253,7 @@ func launch(args: PackedStringArray):
 	elif district and not live and menu and menu.location and not menu.offline_start:
 		var place:Dictionary = menu.location
 		var exterior := preload("res://places/geo.gd").match_region(place)==300
-		if not exterior and not place.has("start") and not district.locate(place):
+		if not exterior and not place.has("start") and not district.locate(place,travel.get("reverse_start",false)):
 			# Sparse coverage with no nearby installed road. Try the raw tile.
 			world.remove_child(district)
 			district.queue_free()
@@ -255,6 +265,7 @@ func launch(args: PackedStringArray):
 		else:
 			if "--prepared-only" not in OS.get_cmdline_user_args(): district.extend(place,travel,exterior)
 	car = load("res://car.gd").new()
+	car.response = travel.get("response",100)*.01
 	car.configure(travel.get("model",0))
 	car.damage_enabled = travel.get("damage",true)
 	note_until = 0
@@ -377,7 +388,7 @@ func guard_scenery(at: Vector2, at_spawn := false) -> bool:
 
 func blocked_message() -> String:
 	if has_stop and not blocked_spawn:
-		return "SCENERY UNAVAILABLE     /     Arrow to retry     /     B to go back     /     Esc for menu"
+		return "SCENERY UNAVAILABLE     /     Arrow to retry     /     " + key_title("B") + " to go back     /     Esc for menu"
 	return RETRY_BANNER
 
 func local_stop(target: Transform3D) -> bool:
@@ -632,8 +643,11 @@ func hud() -> void:
 	speed = label(layer,Vector2(39,591),Vector2(104,66),51,"ffffff","0")
 	speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	label(layer,Vector2(152,613),Vector2(60,30),17,"93e2eb","MPH")
+	limit_sign = label(layer,Vector2(221,595),Vector2(84,46),16,"ffffff","")
+	limit_sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status = label(layer,Vector2(51,652),Vector2(252,26),15,"d9e8fc","")
-	hints = label(layer,Vector2(335,655),Vector2(915,35),16,"ffffff","Arrows / WASD  Drive    Space  Handbrake    Q E  Signals    F  Cruise    C  View    Hold R  Reset    Esc  Pause    F1  Hints")
+	var driving := "WASD / Arrows" if bindings.W==KEY_W and bindings.A==KEY_A and bindings.S==KEY_S and bindings.D==KEY_D else "Arrows"
+	hints = label(layer,Vector2(335,655),Vector2(915,35),16,"ffffff",driving+"  Drive   %s  Handbrake   %s %s  Signals    %s  Cruise    %s  View    Hold %s  Reset    %s  Pause    %s  Hints"%[key_title("X"),key_title("Q"),key_title("E"),key_title("F"),key_title("C"),key_title("R"),key_title("P"),key_title("Hints")])
 	hints.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hints.add_theme_constant_override("outline_size",5)
 	banner = label(layer,Vector2(0,77),Vector2(1280,60),28,"ffffff","")
@@ -645,15 +659,30 @@ func hud() -> void:
 	conditions.clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	conditions.clock.add_theme_constant_override("outline_size",5)
 	conditions.update()
+	if travel.get("large",false):
+		for item in [status,limit_sign,service,conditions.clock,hints,location,location_help]:
+			if is_instance_valid(item): item.add_theme_font_size_override("font_size",roundi(item.get_theme_font_size("font_size")*1.22))
+		status.position.x = 39
+		status.size.x = 276
+		cluster.scale = Vector2.ONE*1.2
+		cluster.position.x -= 60
+		hints.text = "Arrows  Drive    %s  Handbrake    %s  View    Hold %s  Reset    %s  Pause    %s  Hints"%[key_title("X"),key_title("C"),key_title("R"),key_title("P"),key_title("Hints")]
+	if hints.get_minimum_size().x>915:
+		hints.text = "Arrows  Drive    %s  Handbrake    %s  Cruise    %s  View    Esc  Pause    %s  Hints"%[key_title("X"),key_title("F"),key_title("C"),key_title("Hints")]
 	road_options(layer)
 	if district and not playback:
 		gps = preload("res://places/gps.gd").new()
 		add_child(gps)
 		gps.setup(self)
+		if travel.get("large",false): gps.guidance.scale.x = .91
 		gps.guidance.visibility_changed.connect(func(): banner.position.y = 106 if gps.guidance.visible else 77)
 	update_hints()
 
 func update_hints() -> void:
+	if get_tree().paused:
+		looking = false
+		orbit = 0.
+		tilt = 0.
 	hints.visible = show_hints
 	traffic_panel.visible = get_tree().paused and not blocked_at.is_finite() and not tunnel_end and not playback and not (gps and gps.panel.visible)
 	if not district: return
@@ -662,27 +691,37 @@ func update_hints() -> void:
 	location_panel.size.y = 67 if show_hints else 40
 	street_map.position.y = 103 if show_hints else 76
 
+func key_title(action:String) -> String:
+	return Bindings.title(bindings[action])
+
 func _input(event: InputEvent) -> void:
-	if playback or not event is InputEventKey or not event.pressed or event.echo: return
+	if playback: return
+	if running and not get_tree().paused and not overhead and not preview:
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+			looking = event.pressed
+		if event is InputEventMouseMotion and looking:
+			orbit = clampf(orbit-event.relative.x*.006,-PI,PI)
+			tilt = clampf(tilt+event.relative.y*.012,-1.5,4.)
+	if not event is InputEventKey or not event.pressed or event.echo: return
 	var code: Key = event.physical_keycode if event.physical_keycode else event.keycode
 	if gps and gps.panel.visible:
 		if code==KEY_ESCAPE:
 			gps.close()
 			get_viewport().set_input_as_handled()
 		return
-	if gps and code==KEY_G:
+	if gps and code==bindings.G:
 		gps.open()
 		get_viewport().set_input_as_handled()
 		return
-	if code == KEY_F2 and running and generator():
+	if code == bindings.Quality and running and generator():
 		generator().set_quality((generator().quality+1)%3)
 		return
-	if code == KEY_F1 and running:
+	if code == bindings.Hints and running:
 		show_hints = not show_hints
 		update_hints()
 		get_viewport().set_input_as_handled()
 		return
-	if code == KEY_ESCAPE:
+	if code == KEY_ESCAPE or (running and code==bindings.P):
 		get_viewport().set_input_as_handled()
 		if menu and menu.planner:
 			menu.planner.leave()
@@ -699,7 +738,7 @@ func _input(event: InputEvent) -> void:
 	if not running: return
 	if get_tree().paused:
 		if tunnel_end: return
-		if code==KEY_B and blocked_at.is_finite() and has_stop and not blocked_spawn:
+		if code==bindings.B and blocked_at.is_finite() and has_stop and not blocked_spawn:
 			# A missing strip can truncate pavement before its first owned cell.
 			var target := mapped_stop
 			if has_pavement and paved_stop.origin.distance_to(car.map_position)<250:
@@ -716,7 +755,7 @@ func _input(event: InputEvent) -> void:
 		update_hints()
 		pressed = "P"
 	for k in KEYS:
-		if code == KEYS[k] or code == ARROWS.get(k,-1): pressed += k
+		if code == bindings[k] or code == ARROWS.get(k,-1): pressed += k
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and running and not playback:
@@ -752,16 +791,16 @@ func fuel_input(keys:String,dt:float):
 		elif not "F" in previous: car.toggle_cruise()
 	if not car.unlimited:
 		service.text = "%.2f gal   /   ~%d mi"%[car.fuel_l/car.L_PER_GALLON,roundi(car.range_miles)]
-		if near: service.text += "     Stop and hold F to fill"
-		elif car.fuel_l<=0.: service.text += "     Empty    /    T to tow"
+		if near: service.text += "     Stop and hold " + key_title("F") + " to fill"
+		elif car.fuel_l<=0.: service.text += "     Empty    /    " + key_title("T") + " to tow"
 	if car.damage_enabled:
 		service.text += "    Condition %d%%"%ceili((1.-car.damage)*100)
-		if car.damage>0.: service.text += "    Stop   /   H repair   T tow"
+		if car.damage>0.: service.text += "    Stop   /   " + key_title("H") + " repair   " + key_title("T") + " tow"
 	if car.linear_velocity.length()<=1. and not car.reset_pending:
 		if "H" in keys and not "H" in previous:
 			car.damage = 0.
 		if "T" in keys and not "T" in previous:
-			if Roadside.tow(self): service_note = "Towed and repaired    /    Hold F at the pump"
+			if Roadside.tow(self): service_note = "Towed and repaired    /    Hold " + key_title("F") + " at the pump"
 			else:
 				car.damage = 0.
 				if not car.unlimited: car.fuel_l = maxf(car.fuel_l,car.L_PER_GALLON)
@@ -778,12 +817,12 @@ func _physics_process(_delta: float) -> void:
 			return
 		keys = playback.get_line().strip_edges().to_upper()
 		for k in keys:
-			if not KEYS.has(k):
+			if not k in KEYS:
 				fail("Unknown replay key at tick %s" % ticks)
 				return
 	else:
 		for k in KEYS:
-			if (k!="P" and Input.is_physical_key_pressed(KEYS[k])) or k in pressed or (k in ARROWS and Input.is_physical_key_pressed(ARROWS[k])):
+			if (k!="P" and Input.is_physical_key_pressed(bindings[k])) or k in pressed or (k in ARROWS and Input.is_physical_key_pressed(ARROWS[k])):
 				keys += k
 		pressed = ""
 	# Command files use P as a pause toggle. Live Escape is a menu action.
@@ -846,16 +885,17 @@ func _physics_process(_delta: float) -> void:
 			var p := Vector2(car.map_position.x,car.map_position.z)
 			if ticks%8 == 0 or last_lookup.distance_squared_to(p)>100:
 				location.text = street_map.road_label(p,-Vector2(car.basis.z.x,car.basis.z.z).normalized())
-				location_help.text = "Mapped roads end nearby" if street_map.near_edge(p) else "M   Map"
+				limit_sign.text = "LIMIT\n%d"%street_map.posted_mph if street_map.posted_mph else ""
+				location_help.text = "Mapped roads end nearby" if street_map.near_edge(p) else key_title("M") + "   Map"
 				if generator() and (live or not generator().chart.installed(p)):
 					var detail:String = ["Auto","Low","High"][generator().quality]
-					location_help.text = "M  Map    /    F2  %s    /    %s    /    %.1f MiB"%[detail,generator().picture,generator().transferred/1048576.]
+					location_help.text = key_title("M")+"  Map    /    "+key_title("Quality")+"  %s    /    %s    /    %.1f MiB"%[detail,generator().picture,generator().transferred/1048576.]
 				if not street_map.inside(p) and not generator():
-					location_help.text = "Beyond map   /   B to return to mapped area" if has_stop else "Beyond mapped roads"
+					location_help.text = "Beyond map   /   " + key_title("B") + " to return to mapped area" if has_stop else "Beyond mapped roads"
 				if not generator() and not Rect2(district.terrain_grid.bounds).grow(-180).has_point(p):
 					location_help.text = "Terrain ends ahead   /   Turn back"
 				if ticks<edge_notice_until: location_help.text = "Terrain limit   /   Turned back nearby"
-				if preview: location_help.text = ("Crossings" if approach==10 else "Hunter Bay Coffee")+"    /    ↑ or W to drive"
+				if preview: location_help.text = ("Crossings" if approach==10 else "Hunter Bay Coffee")+"    /    ↑ or " + key_title("W") + " to drive"
 				elif approach==9 and p.distance_to(Vector2(-836,424))<165:
 					location_help.text = "Missoula city limits    /    Northbound US 93"
 				last_lookup = p
@@ -876,7 +916,7 @@ func _physics_process(_delta: float) -> void:
 		flash = turn_signal != 0 and signal_ticks % 40 < 20
 		signal_ticks += 1
 		var target := roundi(core.call("mph",car.cruise_speed)) if car.cruise_active else 0
-		cluster.update_state(car.parking,target,turn_signal if flash else 0)
+		cluster.update_state(car.parking,target,turn_signal if flash or travel.get("reduced",false) else 0)
 		compact.signal_lights(turn_signal if flash else 0)
 		if traffic:
 			if car.reset_pending:
@@ -890,7 +930,7 @@ func _physics_process(_delta: float) -> void:
 	ticks += 1
 	var mph: float = core.call("mph",absf(car.speed_mps))
 	speed.text = str(roundi(mph))
-	status.text = "%s     /     %s     /     %d RPM" % ["R" if car.gear<0 else "D"+str(car.gear),car.surface.to_upper(),car.rpm]
+	status.text = "%s   /   %s   /   %d RPM" % ["R" if car.gear<0 else "D"+str(car.gear),car.surface.to_upper(),car.rpm]
 	banner.text = "PAUSED     /     Arrow key to resume     /     Esc for main menu" if get_tree().paused else ("RESETTING   %d%%" % mini(100,recovery*100/60) if recovery>0 else "")
 	if tunnel_end: banner.text = "TUNNEL NOT AVAILABLE     /     Esc for main menu"
 	if blocked_at.is_finite(): banner.text = blocked_message()
@@ -923,13 +963,15 @@ func view(delta: float) -> void:
 	var f: Vector3 = -car.basis.z
 	f.y = 0
 	var travel_axis:Vector3 = car.linear_velocity.slide(Vector3.UP)
-	if car.speed_mps>4. and f.dot(travel_axis)>0.:
+	var reduced:bool = travel.get("reduced",false)
+	var damping:float = travel.get("damping",100)*.01
+	if not reduced and car.speed_mps>4. and f.dot(travel_axis)>0.:
 		f = f.lerp(travel_axis.normalized(),.28*smoothstep(4.,20.,car.speed_mps))
 	if f.length_squared()>.01:
-		heading = heading.rotated(Vector3.UP,heading.signed_angle_to(f.normalized(),Vector3.UP)*(1-exp(-9*delta))).normalized()
+		heading = heading.rotated(Vector3.UP,heading.signed_angle_to(f.normalized(),Vector3.UP)*(1-exp(-9*delta/damping))).normalized()
 	var pos: Vector3 = car.position
 	if absf(pos.y-camera_height)>1.5 or car.reset_pending: camera_height = pos.y
-	camera_height = lerpf(camera_height,pos.y,1.-exp(-15.*delta))
+	camera_height = lerpf(camera_height,pos.y,1.-exp((-6. if reduced else -15.)*delta/damping))
 	pos.y = camera_height
 	if preview:
 		var coffee := approach==11
@@ -941,8 +983,8 @@ func view(delta: float) -> void:
 	camera.fov = 58 if overhead else 65
 	var gaze := heading
 	var pitch := 0.
-	var back := 6.9+.7*smoothstep(12.,44.,absf(car.speed_mps))
-	if not overhead and district and district.seattle and district.enhanced and approach in [5,6]:
+	var back := 6.9 if reduced else 6.9+.7*smoothstep(12.,44.,absf(car.speed_mps))
+	if not reduced and not overhead and district and district.seattle and district.enhanced and approach in [5,6]:
 		# Brief establishing angle. Blend back into the normal chase view
 		# as the car leaves the landmark start, without changing steering.
 		var weight := 1.-smoothstep(0.,35.,car.map_position.distance_to(car.start_transform.origin))
@@ -950,7 +992,15 @@ func view(delta: float) -> void:
 		pitch = weight*(3.10 if approach==5 else 1.8)
 		back += weight*3.1
 		if approach==5: camera.fov += weight*8.
-	var eye := pos - gaze*back + Vector3.UP*2.85
+	if overhead:
+		looking = false
+		orbit = 0.
+		tilt = 0.
+	elif not looking:
+		orbit = lerpf(orbit,0.,1.-exp(-8.*delta/damping))
+		tilt = lerpf(tilt,0.,1.-exp(-8.*delta/damping))
+	gaze = gaze.rotated(Vector3.UP,orbit)
+	var eye := pos - gaze*back + Vector3.UP*(2.85+tilt)
 	if overhead:
 		eye = pos + Vector3.UP*23 - heading*5
 	else:

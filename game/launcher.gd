@@ -42,7 +42,7 @@ func _ready():
 	side.position = Vector2(676,0)
 	side.size = Vector2(604,720)
 	home.add_child(side)
-	button(home,"Conditions","Time and weather",Vector2(64,29),Vector2(245,45)).pressed.connect(conditions_panel)
+	button(home,"Conditions","Drive settings",Vector2(64,29),Vector2(245,45)).pressed.connect(conditions_panel)
 	label(home,"Where would you like to start?",Vector2(62,85),34,WHITE)
 	options = Geo.prefs().options
 	garage_button = button(home,"Garage","Garage   /   "+preload("res://vehicles.gd").MODELS[options.model].title,Vector2(327,29),Vector2(274,45))
@@ -131,6 +131,8 @@ func back():
 		return
 	clear_panel()
 	home.show()
+	if picker.chosen_place: picker.fill(picker.chosen_place)
+	elif picker.by_position.button_pressed: picker.describe(Geo.coordinates(picker.latitude.text,picker.longitude.text))
 
 func show_trips():
 	if busy or not home.visible: return
